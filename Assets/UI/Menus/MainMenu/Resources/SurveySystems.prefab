@@ -80,7 +80,8 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   gameManager: {fileID: 11400002}
-  eventDefinitions: []
+  eventDefinitions:
+  - {fileID: 11400000, guid: 35d5888fe64043c2b15a809c1964e05a, type: 2}
   spookChanceAtZeroWeirdness: 0.03
   spookChanceAtMaxWeirdness: 1
   minimumSecondsBetweenSpooks: 30

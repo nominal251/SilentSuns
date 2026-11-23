@@ -30,6 +30,13 @@ Shader "Silent Suns/Terminal CRT"
         _Warmup ("Power settling", Float) = 0
         _SyncRipple ("Brief screen ripple", Float) = 0
         _SyncPhase ("Ripple travel", Float) = 0
+        _ArchiveFault ("Archive read failure", Float) = 0
+        _ArchiveTime ("Archive audio cursor", Float) = 0
+        _ArchiveMode ("Archive failure mode", Float) = 0
+        _ArchiveExit ("Archive signal loss", Float) = 0
+        _ArchiveCollapse ("Archive raster collapse", Float) = 0
+        _ArchivePossession ("Archive display override", Float) = 0
+        _ArchiveTint ("Archive override ink", Color) = (0.95, 0.12, 0.10, 1)
         _DisplayBrightness ("Overlay brightness", Float) = 0
         _DisplayContrast ("Overlay contrast", Float) = 1
         _ClearDisplay ("Settings and calibration", Float) = 0
@@ -50,6 +57,10 @@ Shader "Silent Suns/Terminal CRT"
             float _ShipOverlay, _GameplayBlend, _Dormant, _WakePulse;
             float _HandoffFault, _SignalLevel;
             float _SyncRipple, _SyncPhase;
+            float _ArchiveFault, _ArchiveTime, _ArchiveMode;
+            float _ArchiveExit, _ArchiveCollapse;
+            float _ArchivePossession;
+            half4 _ArchiveTint;
             float4 _MainTex_TexelSize, _DisturbanceRegion;
             float _Power, _RespectSourceAlpha, _ContentFit;
             float _Curvature, _ScanStrength, _ScanLines, _PhosphorStrength, _Glow, _Persistence;
@@ -85,6 +96,8 @@ Shader "Silent Suns/Terminal CRT"
                         clean = max(0, (clean - .18) * _DisplayContrast + .18) * exp2(_DisplayBrightness * 2);
                         cleanAlpha = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a;
                     }
+                    clean = lerp(clean, lerp(half3(.002, .0015, .0018), _ArchiveTint.rgb,
+                        pow(saturate(dot(max(clean, 0), half3(.2126, .7152, .0722))), .8)), _ArchivePossession);
                     if (_ShipOverlay > .5)
                         return half4(clean * _Power * _SignalLevel, 1 - _GameplayBlend);
                     return half4(clean, cleanAlpha * _Power);
@@ -102,6 +115,32 @@ Shader "Silent Suns/Terminal CRT"
                 float rippleY = uv.y - lerp(-.1, 1.1, _SyncPhase);
                 float rippleBand = exp(-rippleY * rippleY * 90);
                 uv.x += sin(rippleY * 35) * rippleBand * .006 * _SyncRipple * _InterferenceStrength;
+                // Damaged reads pull horizontal slices out of alignment. The sound's sample cursor
+                // drives the drift; its envelope brings it back to rest between sounds.
+                // Protect the title and navigation; concentrate damage in the unreadable document.
+                float documentMask = smoothstep(.28, .38, uv.x) * smoothstep(.08, .16, uv.y) * (1 - smoothstep(.63, .78, uv.y));
+                float archive = _ArchiveFault * _InterferenceStrength * documentMask;
+                float sector = floor(uv.y * 27);
+                float tick = floor(_ArchiveTime * 4);
+                float ease = smoothstep(0, 1, frac(_ArchiveTime * 4));
+                float tear = lerp(Hash(float2(sector, tick)), Hash(float2(sector, tick + 1)), ease) - .5;
+                float torn = step(.48, Hash(float2(sector, 73)));
+                if (_ArchiveMode > .5 && _ArchiveMode < 1.5)
+                {
+                    torn = step(.45, frac(uv.y * 12));
+                    tear = sin(_ArchiveTime * 3 + floor(uv.y * 12) * .7) * .38;
+                }
+                else if (_ArchiveMode > 2.5)
+                {
+                    torn = step(.67, Hash(float2(floor(uv.y * 19), 31)));
+                    tear *= 1.3;
+                }
+                else if (_ArchiveMode > 1.5)
+                {
+                    torn = .65 + .35 * sin(uv.y * 45);
+                    tear = sin(uv.y * 31 - _ArchiveTime * 4) * .36;
+                }
+                uv.x += tear * torn * archive * .075;
                 float2 pixel = floor(input.positionCS.xy);
                 float frame = floor(_DisplayTime * 24);
 
@@ -117,9 +156,16 @@ Shader "Silent Suns/Terminal CRT"
                 // Larger horizontal hold failures are exclusive to the instrument handoff.
                 uv.x += (Hash(float2(rowBlock, frame)) - .5) * diagnosticBand * handoff * .15;
                 if (handoff > .001) uv.y = frac(uv.y + handoff * .09 * sin(_DisplayTime * 6.1));
+                float loss = _ArchiveExit * _InterferenceStrength;
+                float overloadTick = floor(_DisplayTime * 18);
+                float peak = smoothstep(.55, 1, _ArchiveExit) * _InterferenceStrength;
+                float rowDamage = Hash(float2(floor(uv.y * 47), overloadTick)) - .5;
+                uv.x += sin(uv.y * 21 - _ArchiveTime * 8) * loss * .008;
+                uv.x += (sin(uv.y * 103 - _ArchiveTime * 17) * .006 + rowDamage * .03) * peak;
                 // The deflection field opens, then the focus and horizontal hold settle.
                 float heating = 1 - _Warmup;
                 float rasterHeight = lerp(.08, 1, smoothstep(0, .46, heating));
+                rasterHeight *= lerp(1, .035, _ArchiveCollapse);
                 float rasterAperture = 1 - smoothstep(rasterHeight - .025, rasterHeight, abs(curved.y));
                 uv.y = (uv.y - .5) / rasterHeight + .5;
                 uv.x += _Warmup * _Warmup * sin(uv.y * 23 + _DisplayTime * 19) * .002;
@@ -127,6 +173,11 @@ Shader "Silent Suns/Terminal CRT"
                 float edge = smoothstep(0.55, 1, max(abs(glass.x), abs(glass.y)));
                 float2 split = float2(_MainTex_TexelSize.x * (_Convergence * edge + _Warmup * 1.6 + fault * 2.4), 0);
                 half3 screen = half3(Sample(uv - split).r, center.g, Sample(uv + split).b);
+                half3 lossEcho = Sample(uv + float2(.018 * loss, -.002 * loss));
+                screen = lerp(screen, max(screen * .86, lossEcho * .62), loss * .6);
+                half3 archiveEcho = Sample(uv + float2((_ArchiveMode > .5 && _ArchiveMode < 1.5 ? .022 : .009) * archive, 0));
+                screen = lerp(screen, max(screen, archiveEcho * .65), archive * torn * .38);
+                screen *= 1 - archive * torn * .08;
 
                 // Emission bleeds only around bright strokes; the original letter shape stays sharp.
                 float2 texel = _MainTex_TexelSize.xy;
@@ -169,6 +220,9 @@ Shader "Silent Suns/Terminal CRT"
                 screen *= 1 - rim * 0.35;
                 float settling = 1 + _Warmup * .055 * sin(_DisplayTime * 17);
                 screen = lerp(screen, neighbors, _Warmup * .42) * settling;
+                // The archive override is an immediate red phosphor switch.
+                float ink = pow(saturate(dot(max(screen, 0), half3(.2126, .7152, .0722))), .8);
+                screen = lerp(screen, lerp(half3(.002, .0015, .0018), _ArchiveTint.rgb, ink), _ArchivePossession);
                 // Invitation ripples are drawn in the source UI and illuminate the real casing.
                 // Reveal the original material underneath instead of approximating its HDR
                 // emission/room lighting by sampling its texture in this unlit shader.

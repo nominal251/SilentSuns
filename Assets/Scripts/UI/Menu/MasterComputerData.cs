@@ -17,6 +17,17 @@ namespace SilentSuns.Menu
         private readonly List<MasterComputerRecord> logs = new List<MasterComputerRecord>();
         private readonly List<MasterComputerRecord> tools = new List<MasterComputerRecord>();
         private readonly List<Alert> alerts = new List<Alert>();
+        private readonly List<MasterComputerRecord> corruptedLogs = new List<MasterComputerRecord>();
+        private object corruptionOwner;
+        public bool CorruptionActive => corruptionOwner != null;
+        public float CorruptionSignal { get; private set; }
+        public float CorruptionPosition { get; private set; }
+        public bool CorruptionEnding { get; private set; }
+        public bool CorruptionExitMessage { get; private set; }
+        public float CorruptionBlackout { get; private set; }
+        public float CorruptionExitGlitch { get; private set; }
+        public float CorruptionExitCollapse { get; private set; }
+        public event Action CorruptedReadAttempted;
         private GameManager game;
         private bool hullWarning;
         private bool intrusionShown;
@@ -35,6 +46,81 @@ namespace SilentSuns.Menu
             }
         }
         public event Action Changed;
+
+        public bool BeginCorruption(object owner)
+        {
+            if (owner == null || CorruptionActive) return false;
+            corruptionOwner = owner;
+            Changed?.Invoke();
+            return true;
+        }
+
+        public void RevealCorruptedLog(object owner)
+        {
+            if (owner == null || corruptionOwner != owner || CorruptionEnding || corruptedLogs.Count >= 4) return;
+            var record = ScriptableObject.CreateInstance<MasterComputerRecord>();
+            record.hideFlags = HideFlags.DontSave;
+            record.type = MasterComputerRecord.RecordType.Log;
+            record.id = "corrupted-" + Guid.NewGuid().ToString("N");
+            record.title = "[REDACTED]";
+            corruptedLogs.Add(record);
+            logs.Add(record);
+            Changed?.Invoke();
+        }
+
+        public bool IsCorrupted(MasterComputerRecord record) => record != null && corruptedLogs.Contains(record);
+        public int CorruptionVariant(MasterComputerRecord record) => record == null ? -1 : corruptedLogs.IndexOf(record);
+
+        public void AttemptCorruptedRead(MasterComputerRecord record)
+        {
+            if (!CorruptionEnding && IsCorrupted(record)) CorruptedReadAttempted?.Invoke();
+        }
+
+        public void SetCorruptionEnding(object owner, float blackout, float glitch, float collapse = 0, bool message = false)
+        {
+            if (owner == null || corruptionOwner != owner) return;
+            CorruptionEnding = true;
+            CorruptionExitMessage = message;
+            CorruptionBlackout = Mathf.Clamp01(blackout);
+            CorruptionExitGlitch = Mathf.Clamp01(glitch);
+            CorruptionExitCollapse = Mathf.Clamp01(collapse);
+        }
+
+        public void ClearCorruptedRecords(object owner)
+        {
+            if (owner == null || corruptionOwner != owner) return;
+            foreach (var record in corruptedLogs)
+            {
+                logs.Remove(record);
+                Destroy(record);
+            }
+            corruptedLogs.Clear();
+            Changed?.Invoke();
+        }
+
+        public void SetCorruptionSignal(object owner, float strength, float position)
+        {
+            if (owner == null || corruptionOwner != owner) return;
+            CorruptionSignal = Mathf.Clamp01(strength);
+            CorruptionPosition = position;
+        }
+
+        public void EndCorruption(object owner)
+        {
+            if (owner == null || corruptionOwner != owner) return;
+            foreach (var record in corruptedLogs)
+            {
+                logs.Remove(record);
+                Destroy(record);
+            }
+            corruptedLogs.Clear();
+            corruptionOwner = null;
+            CorruptionEnding = false;
+            CorruptionExitMessage = false;
+            CorruptionBlackout = CorruptionExitGlitch = CorruptionExitCollapse = 0;
+            CorruptionSignal = CorruptionPosition = 0;
+            Changed?.Invoke();
+        }
 
         // One in 1,000 eligible starts by default. Reopening quickly cannot reroll it.
         // Once it happens, it cannot happen again until a new run.
@@ -124,6 +210,7 @@ namespace SilentSuns.Menu
 
         private void ResetRun()
         {
+            EndCorruption(corruptionOwner);
             logs.Clear(); tools.Clear(); alerts.Clear(); hullWarning = intrusionShown = false; nextStartupRoll = 0;
             Changed?.Invoke();
         }
@@ -140,6 +227,6 @@ namespace SilentSuns.Menu
                 game.Resources.HullChanged -= HullChanged;
             }
         }
-        private void OnDestroy() => Disconnect();
+        private void OnDestroy() { EndCorruption(corruptionOwner); Disconnect(); }
     }
 }
