@@ -6,15 +6,15 @@ public class AreaHeater : MonoBehaviour
     [SerializeField] private BodyTemp playerTempScript;
 
     [Header("Heater Parameters")]
-    [SerializeField] private float cooldown = 5;
-    [SerializeField] private int heaterIntensity = 2;
+    [SerializeField, Tooltip("How often cold stacks are removed.")] private float tickInterval = 5;
+    [SerializeField, Tooltip("How many cold stacks are removed.")] private int stacksPerTick = 2;
 
     private float currentCooldown;
     private bool playerInArea;
 
     private void Awake()
     {
-        currentCooldown = cooldown;
+        currentCooldown = tickInterval;
     }
 
     void Start()
@@ -30,8 +30,8 @@ public class AreaHeater : MonoBehaviour
             currentCooldown -= Time.deltaTime;
             if (currentCooldown > 0)
             {
-                playerTempScript.changeColdStacks(-heaterIntensity);
-                currentCooldown += cooldown;
+                playerTempScript.changeColdStacks(-stacksPerTick);
+                currentCooldown += tickInterval;
             }
         }
     }
@@ -49,7 +49,7 @@ public class AreaHeater : MonoBehaviour
         if (other.tag == "Player")
         {
             playerInArea = false;
-            currentCooldown = cooldown;
+            currentCooldown = tickInterval;
         }
     }
 }
