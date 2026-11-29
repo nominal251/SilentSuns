@@ -3,6 +3,8 @@ public class WolfScript : EnemyBase
 {
     private PlayerMovement playerMovement;
 
+    private float timer = 0f;
+
     private enum States
     {
         Roam,
@@ -50,17 +52,35 @@ public class WolfScript : EnemyBase
                 if (DistanceToPlayer() <= 5f)
                 {
                     if (playerMovement.distanceMoved >= 0.06f) { enemyStates = States.Hunt; }
-                    else { enemyStates = States.Search; }
                 }
                 else if (DistanceToPlayer() <= 12f)
                 {
                     if (playerMovement.distanceMoved >= 0.06f) { enemyStates = States.Hunt; }
+                    else { enemyStates = States.Search; }
                 }
                 break;
             case States.Search:
+                timer += Time.deltaTime;
+                if (DistanceToPlayer() <= 4f)
+                {
+                    enemyStates = States.Hunt;
+                    timer = 0f;
+                }
+                else if (timer >= 10f)
+                {
+                    enemyStates = States.Roam;
+                    timer = 0f;
+                }
                 break;
             case States.Hunt:
-
+                if (DistanceToPlayer() >= 12f && playerMovement.distanceMoved <= 0.06)
+                {
+                    enemyStates = States.Search;
+                }
+                else if (DistanceToPlayer() >= 18f)
+                {
+                    enemyStates = States.Search;
+                }
                 break;
         }
 
@@ -77,8 +97,8 @@ public class WolfScript : EnemyBase
             case States.Search:
                 break;
             case States.Hunt:
-                agent.speed = moveSpeedHolder;
-                agent.SetDestination(playerTransform.position);
+                //agent.speed = moveSpeedHolder;
+                //agent.SetDestination(playerTransform.position);
                 break;
         }
     }
