@@ -7,7 +7,7 @@ using System.Linq;
 public class EnemySpawner : MonoBehaviour
 {
     [Header("Enemy Array")]
-    [Tooltip("Place your EnemyDefinition scriptable objects that you would like to spawn randomly here")]
+    [Tooltip("Place your EnemyDefinition scriptable objects that you would like to spawn randomly here\n If your enemies are not spawning, but your enemiesToSpawn list is filling up, you probably do not have enough spawn points in the randonm spawn point array")]
     [SerializeField] private EnemyDefinitions[] spawnableEnemies;
 
     [Header("Enemy Random Spawn Array")]
@@ -22,7 +22,7 @@ public class EnemySpawner : MonoBehaviour
     [Tooltip("Create GameObject in world and drag it here at same index as the enemy you would like to spawn with this transform")]
     [SerializeField] private Transform[] setSpawnPoints;
 
-    private List<EnemyDefinitions> enemiesToSpawn = new List<EnemyDefinitions>(); //list of the enemies that we want to spawn
+    [SerializeField] private List<EnemyDefinitions> enemiesToSpawn = new List<EnemyDefinitions>(); //list of the enemies that we want to spawn
 
     [Header("Planet Variables")]
     [SerializeField] private int totalPlanetBudget;
@@ -94,13 +94,23 @@ public class EnemySpawner : MonoBehaviour
     {
         int totalToSpawn = enemiesToSpawn.Count;
 
+        if (totalToSpawn > randomSpawnPoints.Length) //if there are more enemies to spawn then spawn points, do not continue or it will break
+        {
+            Debug.Log("Please add more spawn points to Random Spawn Points array");
+            return;
+        }
+
+        List<Transform> availableSpawnPoints = new List<Transform>(randomSpawnPoints); //copies array into list so we can modify the used spawns
+
         for (int i = 0; i < totalToSpawn; i++) //loops through what can spawn and spawns them all at random points
         {
-            int tmpSpawn = Random.Range(0, randomSpawnPoints.Length);
+            int tmpSpawn = Random.Range(0, availableSpawnPoints.Count);
 
-            Transform spawnTrans = randomSpawnPoints[tmpSpawn];
+            Transform spawnTrans = availableSpawnPoints[tmpSpawn];
 
             Instantiate(enemiesToSpawn[i].prefab, spawnTrans.position, spawnTrans.rotation);
+
+            availableSpawnPoints.RemoveAt(tmpSpawn);
         }
 
         int setToSpawn = setSpawnEnemies.Length;
