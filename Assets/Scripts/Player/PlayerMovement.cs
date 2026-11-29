@@ -27,7 +27,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float groundCheckDistance = 0.15f;
     [SerializeField] private LayerMask groundMask = ~0;
 
-    [SerializeField]private CapsuleCollider playerCollider;
+    [SerializeField] private CapsuleCollider playerCollider;
     private Rigidbody rBody;
     private Collider bodyCollider;
     private GameObject camera;
@@ -50,6 +50,7 @@ public class PlayerMovement : MonoBehaviour
     private bool wasInsideCircle = true;
     private GameManager game;
     private ResourceManager resources;
+    public float distanceMoved;
 
 
     public bool IsOnFoot => isGravityOn;
@@ -295,7 +296,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void TrackDistance()
     {
-        float distanceMoved = Vector3.Distance(previousPosition, rBody.position);
+        distanceMoved = Vector3.Distance(previousPosition, rBody.position);
         previousPosition = rBody.position;
         if (!CanUseSuitOxygen) return;
         if (resources != null)

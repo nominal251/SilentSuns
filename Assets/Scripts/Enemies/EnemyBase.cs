@@ -70,7 +70,6 @@ public class EnemyBase : MonoBehaviour
     {
         if (playerTransform != null) return true;
 
-        // Prefer the player that actually has PlayerMovement, in case another object shares the tag.
         var movement = FindFirstObjectByType<PlayerMovement>();
         player = movement != null ? movement.gameObject : GameObject.FindWithTag("Player");
         if (player == null) return false;
