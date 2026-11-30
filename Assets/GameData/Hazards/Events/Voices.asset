@@ -22,4 +22,4 @@ MonoBehaviour:
   oncePerRun: 0
   oncePerSystem: 1
   maxTriggersPerRun: 0
-  eventPrefab: {fileID: 0}
+  eventPrefab: {fileID: 2830110310688160842, guid: d0b68f850b220d7439921722da7e6453, type: 3}
