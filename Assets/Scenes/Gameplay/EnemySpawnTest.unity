@@ -9777,6 +9777,13 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 192
   moveSpeed: 3
+  searchRadius: 6
+  searchPointCount: 3
+  searchSpeedMultiplier: 0.7
+  roamWaitMin: 2
+  roamWaitMax: 5
+  roamSpeedMultiplier: 0.5
+  roamRange: 5
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
