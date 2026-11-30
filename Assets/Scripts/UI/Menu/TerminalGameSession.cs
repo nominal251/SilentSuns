@@ -133,7 +133,7 @@ namespace SilentSuns.Menu
 
         private void RefreshEventGate()
         {
-            events.Suspended = !IsPlaying || TerminalPause.BlocksGameplayInput;
+            events.Suspended = !IsPlaying || TerminalPause.BlocksGameplayInput || DerelictShipEvent.PowerInterrupted;
         }
 
         private void QueueFailure() { failurePending = true; }
