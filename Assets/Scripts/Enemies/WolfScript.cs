@@ -2,10 +2,18 @@ using UnityEngine;
 using UnityEngine.AI;
 public class WolfScript : EnemyBase
 {
-    [SerializeField] private float roamRange = 15f;
+    [Header("Search Stats")]
     [SerializeField] private float searchRadius = 6f;
     [SerializeField] private int searchPointCount = 3;
     [SerializeField] private float searchSpeedMultiplier = 0.7f;
+    [Header("Roam Stats")]
+    [SerializeField] private float roamWaitMin = 2f;
+    [SerializeField] private float roamWaitMax = 5f;
+    [SerializeField] private float roamSpeedMultiplier = 0.5f;
+    [SerializeField] private float roamRange = 15f;
+
+    private float roamWaitTimer;
+    private bool isWaiting;
 
     private Vector3 lastKnownPosition;
     private int pointsSearched;
@@ -43,17 +51,6 @@ public class WolfScript : EnemyBase
 
     private void EnemyLogic()
     {
-        //switch (DistanceToPlayer())
-        //{
-        //    case < 4f: //if distance is less than 4f, set state to hunt
-        //        enemyStates = States.Hunt;
-        //        break;
-        //    case < 12f: //if distance is less than 12f, check movement speed and set state based on speed
-        //        if (playerMovement.distanceMoved >= 0.06f) { enemyStates = States.Hunt; }
-        //        else { enemyStates = States.Search; }
-        //        break;
-        //}
-
         switch (enemyStates)
         {
             case States.Roam: //during roam state
@@ -99,6 +96,7 @@ public class WolfScript : EnemyBase
         switch (enemyStates)
         {
             case States.Roam: //roams and stops to eat
+                RoamMethod();
                 break;
             case States.Search: //searches a few points near where you are
                 SearchMethod();
@@ -112,11 +110,11 @@ public class WolfScript : EnemyBase
 
     private void SearchMethod()
     {
-        if (!HasArrived(agent)) return;
-        if (pointsSearched >= searchPointCount) return;
+        if (!HasArrived(agent)) return; //if the agent has not arrived stop
+        if (pointsSearched >= searchPointCount) return; //if the agent has searched mthe amount of points it should stop
 
-        Vector3 randomPoint = lastKnownPosition + Random.insideUnitSphere * searchRadius;
-        if (NavMesh.SamplePosition(randomPoint, out NavMeshHit hit, searchRadius, NavMesh.AllAreas))
+        Vector3 randomPoint = lastKnownPosition + Random.insideUnitSphere * searchRadius; //creates a random point in a sphere around to search
+        if (NavMesh.SamplePosition(randomPoint, out NavMeshHit hit, searchRadius, NavMesh.AllAreas)) //finds random point in sphere based on random point and moves toward
         {
             agent.SetDestination(hit.position);
             pointsSearched++;
@@ -148,7 +146,7 @@ public class WolfScript : EnemyBase
 
         if (newState == States.Search)
         {
-            lastKnownPosition = playerTransform.position; //remember where it "heard" the player and move there
+            lastKnownPosition = playerTransform.position; //remember where it "heard" the player
             pointsSearched = 0;
             agent.speed = moveSpeedHolder * searchSpeedMultiplier;
             agent.SetDestination(lastKnownPosition);
@@ -162,5 +160,32 @@ public class WolfScript : EnemyBase
     private float DistanceToPlayer()
     {
         return Vector3.Distance(player.transform.position, transform.position);
+    }
+
+    private void RoamMethod()
+    {
+        if (!HasArrived(agent)) return;
+
+        if (!isWaiting) //waiting for eating animation
+        {
+            isWaiting = true;
+            roamWaitTimer = Random.Range(roamWaitMin, roamWaitMax);
+        }
+
+        roamWaitTimer -= Time.deltaTime;
+        if (roamWaitTimer <= 0f) //once timer is done pick another point and move there
+        {
+            isWaiting = false;
+            PickRoamPoint();
+        }
+    }
+
+    private void PickRoamPoint()
+    {
+        Vector3 randomPoint = transform.position + Random.insideUnitSphere * roamRange;
+        if (NavMesh.SamplePosition(randomPoint, out NavMeshHit hit, roamRange, NavMesh.AllAreas))
+        {
+            agent.SetDestination(hit.position);
+        }
     }
 }
