@@ -62,4 +62,10 @@ public class Button : MonoBehaviour, Interactable
         buttonActive = true;
         RefreshMat();
     }
+
+    public void SetButtonActive(bool active)
+    {
+        buttonActive = active;
+        RefreshMat();
+    }
 }
