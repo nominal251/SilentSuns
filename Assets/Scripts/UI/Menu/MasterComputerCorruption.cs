@@ -30,12 +30,16 @@ namespace SilentSuns.Menu
         public void Begin(GameEventContext context)
         {
             if (started) return;
-            foreach (var candidate in FindObjectsByType<MasterComputerDisplay>(FindObjectsSortMode.None))
+            display = context.Source == null ? null : context.Source.GetComponent<MasterComputerDisplay>();
+            if (display == null)
             {
-                if (candidate.UI != null && candidate.UI.Ready && candidate.UI.InUse && candidate.UI.Data != null)
-                { display = candidate; break; }
+                foreach (var candidate in FindObjectsByType<MasterComputerDisplay>(FindObjectsSortMode.None))
+                {
+                    if (candidate.UI != null && candidate.UI.Ready && candidate.UI.InUse && candidate.UI.Data != null)
+                    { display = candidate; break; }
+                }
             }
-            if (display == null || sounds == null || sounds.Length == 0)
+            if (display == null || display.UI == null || display.UI.Data == null || sounds == null || sounds.Length == 0)
             { Destroy(gameObject); return; }
             data = display.UI.Data;
             if (!data.BeginCorruption(this)) { data = null; Destroy(gameObject); return; }
