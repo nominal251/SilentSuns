@@ -5,6 +5,8 @@ using System.Linq;
 using NUnit.Framework;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.Rendering.Universal;
@@ -52,6 +54,52 @@ namespace SilentSuns.Menu.Tests
    LogAssert.ignoreFailingMessages=oldIgnore;
    yield return null;
   }
+  [UnityTest] public IEnumerator ShipTestKeysStartTheSelectedEventBeforeInteraction()
+  {
+   var settings = InputSystem.settings;
+   var background = settings.backgroundBehavior;
+   var editorInput = settings.editorInputBehaviorInPlayMode;
+   settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+   settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+   var keyboard = InputSystem.AddDevice<Keyboard>();
+   var display = Object.FindFirstObjectByType<MasterComputerDisplay>();
+   try
+   {
+    Assert.That(display.UI.InUse, Is.False);
+    Assert.That(display.UI.Data, Is.Not.Null);
+    Assert.That(events.Suspended, Is.False);
+    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit1));
+    yield return null;
+    yield return null;
+    Assert.That(display.UI.Data.CorruptionActive, Is.True);
+    Assert.That(display.UI.InUse, Is.False);
+    var corruption = Object.FindFirstObjectByType<MasterComputerCorruption>();
+    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit2));
+    yield return null;
+    yield return null;
+    Assert.That(DerelictShipEvent.Active, Is.Null);
+    corruption.Finish();
+    for (int attempt = 0; attempt < 2; attempt++)
+    {
+     InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+     yield return null;
+     InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Digit2));
+     yield return null;
+     yield return null;
+     Assert.That(DerelictShipEvent.PowerInterrupted, Is.True);
+     DerelictShipEvent.Active.Finish();
+    }
+   }
+   finally
+   {
+    InputSystem.RemoveDevice(keyboard);
+    settings.backgroundBehavior = background;
+    settings.editorInputBehaviorInPlayMode = editorInput;
+    var corruption = Object.FindFirstObjectByType<MasterComputerCorruption>();
+    if (corruption != null) corruption.Finish();
+   }
+  }
+
   [UnityTest] public IEnumerator NavigationStartsOnceAndRestoresOnInterruption()
   {
    var cameraData=camera.GetUniversalAdditionalCameraData();
