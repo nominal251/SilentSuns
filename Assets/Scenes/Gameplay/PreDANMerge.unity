@@ -20,13 +20,13 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
+  m_AmbientSkyColor: {r: 0, g: 0, b: 0, a: 1}
   m_AmbientEquatorColor: {r: 0.114, g: 0.125, b: 0.133, a: 1}
   m_AmbientGroundColor: {r: 0.047, g: 0.043, b: 0.035, a: 1}
-  m_AmbientIntensity: 0.41
+  m_AmbientIntensity: 0
   m_AmbientMode: 0
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 109c52142fcba634eb40563d25a850b6, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -7060,6 +7060,11 @@ Transform:
   - {fileID: 963310424}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &505477519 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7291056753521580705, guid: 279a003a574b3b140b32c8074826bb58, type: 3}
+  m_PrefabInstance: {fileID: 232609909}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &508655682
 GameObject:
   m_ObjectHideFlags: 0
@@ -14887,7 +14892,19 @@ MonoBehaviour:
   requiresEnable: 0
   onInteracted:
     m_PersistentCalls:
-      m_Calls: []
+      m_Calls:
+      - m_Target: {fileID: 1691713796}
+        m_TargetAssemblyTypeName: LightsOutEvent, Assembly-CSharp
+        m_MethodName: StartTimedevent
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!65 &1196018599
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -21171,6 +21188,17 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
+--- !u!114 &1691713796 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+  m_PrefabInstance: {fileID: 5947894118614547091}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 348f9e954078b9f448823146218a17cf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::LightsOutEvent
 --- !u!1 &1717270544
 GameObject:
   m_ObjectHideFlags: 0
@@ -25023,10 +25051,10 @@ Light:
   serializedVersion: 13
   m_Type: 0
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 1
+  m_Intensity: 4
   m_Range: 10
-  m_SpotAngle: 63.754288
-  m_InnerSpotAngle: 21.80208
+  m_SpotAngle: 66.82286
+  m_InnerSpotAngle: 18.7335
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 0
@@ -27454,6 +27482,58 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 2028550834}
     - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: lightsOutMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: 24177a26e13d86640afe7584de5ba8f1, type: 2}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: screens.Array.size
+      value: 10
+      objectReference: {fileID: 0}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[0]'
+      value: 
+      objectReference: {fileID: 505477519}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[1]'
+      value: 
+      objectReference: {fileID: 1838835461}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[2]'
+      value: 
+      objectReference: {fileID: 2099611147}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[3]'
+      value: 
+      objectReference: {fileID: 613419853}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[4]'
+      value: 
+      objectReference: {fileID: 1348837663}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[5]'
+      value: 
+      objectReference: {fileID: 1898645871}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[6]'
+      value: 
+      objectReference: {fileID: 2058062814}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[7]'
+      value: 
+      objectReference: {fileID: 276005632}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[8]'
+      value: 
+      objectReference: {fileID: 76305785}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'screens.Array.data[9]'
+      value: 
+      objectReference: {fileID: 683086559}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: lightsToRemove.Array.size
+      value: 17
+      objectReference: {fileID: 0}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
       propertyPath: 'lightsToRemove.Array.data[0]'
       value: 
       objectReference: {fileID: 232609911}
@@ -27517,6 +27597,10 @@ PrefabInstance:
       propertyPath: 'lightsToRemove.Array.data[15]'
       value: 
       objectReference: {fileID: 1431671084}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: 'lightsToRemove.Array.data[16]'
+      value: 
+      objectReference: {fileID: 410087040}
     - target: {fileID: 7598510956518840811, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
