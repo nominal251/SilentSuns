@@ -130,6 +130,7 @@ MonoBehaviour:
   playerCollider: {fileID: 2701412473977605090}
   oxygenRegenRate: 10
   maxTotalDistance: 900
+  distanceMoved: 0
 --- !u!114 &5373841226381726112
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -224,7 +225,7 @@ GameObject:
   - component: {fileID: 2701412473977605090}
   m_Layer: 0
   m_Name: Player Body
-  m_TagString: Untagged
+  m_TagString: PlayerBody
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0

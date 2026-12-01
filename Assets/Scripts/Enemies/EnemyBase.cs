@@ -18,6 +18,7 @@ public class EnemyBase : MonoBehaviour
     protected Transform playerTransform;
     protected GameObject player;
     protected NavMeshAgent agent;
+    protected PlayerHealth playerHealth;
 
     protected virtual void Awake()
     {
@@ -61,6 +62,7 @@ public class EnemyBase : MonoBehaviour
         if (player != null)
         {
             playerTransform = player.transform;
+            playerHealth = player.GetComponent<PlayerHealth>();
         }
 
         agent = GetComponent<NavMeshAgent>(); //finds the navmeshagent
@@ -70,7 +72,6 @@ public class EnemyBase : MonoBehaviour
     {
         if (playerTransform != null) return true;
 
-        // Prefer the player that actually has PlayerMovement, in case another object shares the tag.
         var movement = FindFirstObjectByType<PlayerMovement>();
         player = movement != null ? movement.gameObject : GameObject.FindWithTag("Player");
         if (player == null) return false;
