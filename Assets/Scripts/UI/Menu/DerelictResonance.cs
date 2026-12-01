@@ -22,6 +22,8 @@ namespace SilentSuns.Menu
         { departureAge=0; ripple.BeginDeparture(position,direction); }
         public float ScreenResponse(Bounds bounds,float audible)
         { return ripple.ScreenResponse(bounds,redAge,previousAge,departureAge,audible); }
+        public float VisorResponse(Vector2 viewport)
+        { return ripple.VisorResponse(viewport, redAge, previousAge, departureAge, departureAge < 0 ? 1 : 0); }
         private const float SamplesPerSecond = 20;
         public float Strength { get; private set; }
         public float RedPulse { get; private set; }

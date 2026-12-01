@@ -1,4 +1,5 @@
 using System.Globalization;
+using SilentSuns.Menu;
 using TMPro;
 using UnityEngine;
 
@@ -30,17 +31,19 @@ public sealed class HelmetVitals : MonoBehaviour
     private void OnEnable()
     {
         display = GetComponent<Canvas>();
+        if (!source) source = GetComponentInParent<PlayerHealth>();
         mount = transform.parent ? transform.parent.GetComponent<Camera>() : null;
+        // The ship player mounts the HUD on the player root beside its camera.
+        if (!mount && source && transform.parent == source.transform)
+            mount = source.GetComponentInChildren<Camera>(true);
         // A camera-mounted suit display is drawn after the scene's damage vignette.
         display.renderMode = mount ? RenderMode.ScreenSpaceOverlay : RenderMode.WorldSpace;
         if (mount) display.targetDisplay = mount.targetDisplay;
-        if (!source) source = GetComponentInParent<PlayerHealth>();
         if (source)
         {
             source.OnHealthChanged += Refresh;
             Refresh();
         }
-        display.enabled = source != null;
         PositionReadout();
     }
 
@@ -59,16 +62,35 @@ public sealed class HelmetVitals : MonoBehaviour
 
     private void PositionReadout()
     {
+        display.enabled = source && (!mount || mount.isActiveAndEnabled) &&
+            !TerminalShipIntro.IsActive && !(TerminalToolInput.CurrentTool is MasterComputerStation);
+        if (!display.enabled) return;
         RectTransform panel = meter.rectTransform;
         Vector2 position = meterOrigin + meter.ReadoutOffset;
         if (mount)
         {
-            display.enabled = source && mount.isActiveAndEnabled;
             Rect viewport = mount.pixelRect;
+            if (viewport.width <= 0 || viewport.height <= 0) return;
             float scale = Mathf.Min(viewport.height * viewportHeight / panel.rect.height,
                 viewport.width * .48f / panel.rect.width);
-            panel.localScale = Vector3.one * scale;
             position = viewport.position + Vector2.Scale(viewport.size, viewportAnchor) + position * scale;
+            Vector3 stretch = Vector3.one;
+            var encounter = DerelictShipEvent.Active;
+            if (encounter != null && !GamePreferences.ReducedMotion)
+            {
+                // Sample both ends so the readout bends as the pressure wave crosses it.
+                Vector2 left = viewportAnchor + Vector2.up * (.5f * panel.rect.height * scale / viewport.height);
+                Vector2 right = left + Vector2.right * (panel.rect.width * scale / viewport.width);
+                float near = encounter.VisorResponse(left);
+                float far = encounter.VisorResponse(right);
+                float bend = far - near;
+                position += scale * new Vector2(5f * near, -2f * near);
+                stretch.x += .045f * bend;
+                stretch.y -= .10f * Mathf.Max(near, far);
+                panel.localRotation = Quaternion.Euler(0, 0, 1.4f * bend);
+            }
+            else panel.localRotation = Quaternion.identity;
+            panel.localScale = stretch * scale;
         }
         panel.anchoredPosition = position;
     }
