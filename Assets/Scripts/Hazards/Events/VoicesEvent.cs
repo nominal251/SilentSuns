@@ -21,7 +21,7 @@ public class VoicesEvent : MonoBehaviour
     {
         if(audioSource == null)
         {
-
+            audioSource = gameObject.GetComponent<AudioSource>();
         }
     }
 
