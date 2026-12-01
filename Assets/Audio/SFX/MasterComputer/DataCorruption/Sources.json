@@ -1,0 +1,98 @@
+{
+  "license": "Pixabay Content License",
+  "licenseUrl": "https://pixabay.com/service/license-summary/",
+  "processing": "First 8 seconds maximum; mono 32 kHz PCM; 100 Hz high-pass, 4.5 kHz low-pass, 3:1 compression, -22 LUFS target, -6 dBTP ceiling; 120 ms fade-in and 600 ms fade-out. Original files retained outside the project.",
+  "sourceNote": "Pixabay labels DialupHandshake (380364) as AI generated.",
+  "clips": [
+    {
+      "name": "ShortTechFailure",
+      "id": 423421,
+      "guid": "23d35af4eddf482e862ffe3878785ec5",
+      "source": "virtual_vibes-short-tech-failure-423421.mp3",
+      "url": "https://pixabay.com/sound-effects/film-special-effects-short-tech-failure-423421/",
+      "duration": 2.04,
+      "peakDB": -12.71
+    },
+    {
+      "name": "ComputerBuzzGlitch",
+      "id": 423423,
+      "guid": "d3e2662c4d984aba8fd434a35e4b8611",
+      "source": "virtual_vibes-computer-buzz-glitch-423423.mp3",
+      "url": "https://pixabay.com/sound-effects/computer-buzz-glitch-423423/",
+      "duration": 2.04,
+      "peakDB": -14.48
+    },
+    {
+      "name": "DataTransferNoise",
+      "id": 423422,
+      "guid": "9751b2eba15e423ab411b6ebe27f5751",
+      "source": "virtual_vibes-data-transfer-noise-423422.mp3",
+      "url": "https://pixabay.com/sound-effects/film-special-effects-data-transfer-noise-423422/",
+      "duration": 2.04,
+      "peakDB": -13.2
+    },
+    {
+      "name": "QuickErrorSignal",
+      "id": 423420,
+      "guid": "ad063614fdcb469597930d9175bda590",
+      "source": "virtual_vibes-quick-error-signal-423420.mp3",
+      "url": "https://pixabay.com/sound-effects/film-special-effects-quick-error-signal-423420/",
+      "duration": 2.04,
+      "peakDB": -11.66
+    },
+    {
+      "name": "Failure",
+      "id": 25179,
+      "guid": "e2cf1190190142e492a55a7d8fb6819f",
+      "source": "freesound_community-failure-25179.mp3",
+      "url": "https://pixabay.com/sound-effects/film-special-effects-failure-25179/",
+      "duration": 8.0,
+      "peakDB": -6.04
+    },
+    {
+      "name": "ErrorFX",
+      "id": 609325,
+      "guid": "078ae18f7af142f8b23890e4dd8a6b6c",
+      "source": "dbsound-error-fx-609325.mp3",
+      "url": "https://pixabay.com/sound-effects/film-special-effects-error-fx-609325/",
+      "duration": 1.176,
+      "peakDB": -11.79
+    },
+    {
+      "name": "SystemFailure",
+      "id": 223608,
+      "guid": "2aae51c715354d0ba223ccc0a436fad9",
+      "source": "jellyfishsorbet-systemfailure-223608.mp3",
+      "url": "https://pixabay.com/sound-effects/technology-systemfailure-223608/",
+      "duration": 8.0,
+      "peakDB": -6.02
+    },
+    {
+      "name": "MRIfromScrew",
+      "id": 52510,
+      "guid": "86aa39fdb6cf4b02aef24eb0768f1984",
+      "source": "freesound_community-mrifromscrew-52510.mp3",
+      "url": "https://pixabay.com/sound-effects/film-special-effects-mrifromscrew-52510/",
+      "duration": 8.0,
+      "peakDB": -6.74
+    },
+    {
+      "name": "DialupHandshake",
+      "id": 380364,
+      "guid": "c2c0eb2549ff4fa68331199e4f2f4f28",
+      "source": "gargamel10-dial-up-modem-handshake-sound-effect-380364.mp3",
+      "url": "https://pixabay.com/sound-effects/film-special-effects-dial-up-modem-handshake-sound-effect-380364/",
+      "duration": 6.191,
+      "peakDB": -10.2
+    },
+    {
+      "name": "DataTransferSynth",
+      "id": 25635,
+      "guid": "ed8427d27fa048bca779de345c139ae0",
+      "source": "freesound_community-modular-synth-8-bit-data-transfer-simulation-25635.mp3",
+      "url": "https://pixabay.com/sound-effects/technology-modular-synth-8-bit-data-transfer-simulation-25635/",
+      "duration": 8.0,
+      "peakDB": -13.57
+    }
+  ]
+}

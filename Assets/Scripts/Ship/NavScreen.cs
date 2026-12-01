@@ -9,6 +9,7 @@ public class NavScreen : MonoBehaviour
     public Transform shipPos;
 
     private bool isMoving = false;
+    private bool startWasPressed;
 
     public Button leftButton;
     public Button rightButton;
@@ -35,8 +36,15 @@ public class NavScreen : MonoBehaviour
 
     void Update()
     {
-        if (Keyboard.current == null)
-            return;
+        bool pressed = startButton.activated;
+        bool started = pressed && !startWasPressed;
+        startWasPressed = pressed;
+        if (SilentSuns.Menu.DerelictShipEvent.PowerInterrupted) return;
+        if (started)
+        {
+            isMoving = true;
+            if (SilentSuns.Menu.DerelictShipEvent.TryStartNavigation(transform)) return;
+        }
 
         // horizontal line up/down
         if (upButton.activated && !isMoving)

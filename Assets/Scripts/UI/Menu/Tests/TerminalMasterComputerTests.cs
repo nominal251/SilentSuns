@@ -35,7 +35,7 @@ namespace SilentSuns.Menu.Tests
 
         private IEnumerator OpenMaster()
         {
-            yield return SceneManager.LoadSceneAsync("SampleScene");
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
             yield return null;
             var camera = Camera.main;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Ship/MasterComputer/MasterComputer.prefab");

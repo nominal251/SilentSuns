@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &730422417058248250
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 8075934421511030009}
+  - component: {fileID: 7702915867809658539}
+  m_Layer: 0
+  m_Name: DerelictShip
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &8075934421511030009
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730422417058248250}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7702915867809658539
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 730422417058248250}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b515cd04f0264c4990d12cbcb12958a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: SilentSuns.Menu::SilentSuns.Menu.DerelictShipEvent
+  holdDuration: 33.5
+  departureDuration: 0.65
+  distance: 12
+  cubeSize: 1.6
+  verticalOffset: 0
+  hullMaterial: {fileID: 2100000, guid: 50b94c710e22c3c42bcd0c636d40517d, type: 2}
+  trailMaterial: {fileID: 2100000, guid: 569c0867b877f554e95271e46fc93912, type: 2}
+  hazeMaterial: {fileID: 2100000, guid: c73472f8212624d4c8b89e199d59343f, type: 2}
+  rippleMaterial: {fileID: 2100000, guid: 2601b39099027eb448177f59873c65f8, type: 2}
+  interferenceMaterial: {fileID: 2100000, guid: 16ead86cbe756a94bbbde5deba33fabf, type: 2}
+  powerFailure: {fileID: 8300000, guid: 2aae51c715354d0ba223ccc0a436fad9, type: 3}
+  presence: {fileID: 8300000, guid: 7782bf7e8a206b14aa3338ef449e7f70, type: 3}
+  powerReturn: {fileID: 8300000, guid: 31ca86b39bc1ec048be1b98d84641c48, type: 3}
+  arrivalSound: {fileID: 8300000, guid: ae159bc53a315c1428fd1199c170a7a2, type: 3}
+  departureSound: {fileID: 8300000, guid: 3de191e09961fd14eab4af21dd496fed, type: 3}
+  alienRoar: {fileID: 8300000, guid: c9f9b2c2a7cd98b4fb9aeeb83136c2e0, type: 3}
+  volume: 0.22
+  hullRumble: {fileID: 8300000, guid: e3b7643c945e47a688a232eb29826ee7, type: 3}

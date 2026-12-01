@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &100000
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 400000}
+  - component: {fileID: 11400000}
+  m_Layer: 0
+  m_Name: DataCorruption
+  m_TagString: Untagged
+  m_IsActive: 1
+--- !u!4 &400000
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 100000}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e5104685f8804707b7a8b329abca81cc, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  sounds:
+  - {fileID: 8300000, guid: 23d35af4eddf482e862ffe3878785ec5, type: 3}
+  - {fileID: 8300000, guid: d3e2662c4d984aba8fd434a35e4b8611, type: 3}
+  - {fileID: 8300000, guid: 9751b2eba15e423ab411b6ebe27f5751, type: 3}
+  - {fileID: 8300000, guid: ad063614fdcb469597930d9175bda590, type: 3}
+  - {fileID: 8300000, guid: e2cf1190190142e492a55a7d8fb6819f, type: 3}
+  - {fileID: 8300000, guid: 078ae18f7af142f8b23890e4dd8a6b6c, type: 3}
+  - {fileID: 8300000, guid: 2aae51c715354d0ba223ccc0a436fad9, type: 3}
+  - {fileID: 8300000, guid: 86aa39fdb6cf4b02aef24eb0768f1984, type: 3}
+  - {fileID: 8300000, guid: c2c0eb2549ff4fa68331199e4f2f4f28, type: 3}
+  - {fileID: 8300000, guid: ed8427d27fa048bca779de345c139ae0, type: 3}
+  duration: 34
+  dropoutDuration: 2.6
+  volume: 0.32
+  recordCount: 4
+  quietInterval: {x: 2.5, y: 4.5}
