@@ -1,0 +1,470 @@
+
+using System;
+using System.Collections;
+using UnityEngine;
+
+public class ExcavationDrillObjective : Objective
+{
+    private enum DrillState
+    {
+        Inactive,
+        Placed,
+        Operating,
+        Completed,
+        Returning
+    }
+
+    [Header("Interaction")]
+    [SerializeField] private Button button;
+    [SerializeField] private FlipSwitch2 depositSwitch;
+
+    [Header("Components")]
+    [SerializeField] private Rigidbody drillBody;
+    [SerializeField] private Collider drillCollider;
+    [SerializeField] private Renderer drillRenderer;
+
+    [Header("Placement")]
+    [SerializeField] private Collider[] placementZones;
+    [SerializeField] private LayerMask groundMask;
+    [SerializeField, Min(0f)] private float groundClearance = 0.2f;
+    [SerializeField] private float rayStartHeight = 3f;
+    [SerializeField] private float rayDistance = 10f;
+
+    [Header("Excavation")]
+    [SerializeField, Min(1f)] private float excavationSeconds = 15f;
+
+    [Header("Return Animation")]
+    [SerializeField, Min(0.1f)] private float returnDuration = 1.25f;
+    [SerializeField] private float returnRotation = 360f;
+    [SerializeField] private float scalePulse = 0.15f;
+
+    [Header("State Colors")]
+    [SerializeField] private Color inactiveColor = Color.gray;
+    [SerializeField] private Color placedColor = Color.blue;
+    [SerializeField] private Color operatingColor = new Color(1f, 0.5f, 0f);
+    [SerializeField] private Color completedColor = Color.green;
+    [SerializeField] private Color returningColor = new Color(0.6f, 0.3f, 1f);
+
+    private DrillState state = DrillState.Inactive;
+
+    private Material drillMaterial;
+
+    private float remainingSeconds;
+    private int lastDisplayedSecond = -1;
+
+    private Vector3 startingPosition;
+    private Quaternion startingRotation;
+    private Vector3 startingScale;
+    private bool insideDepositZone;
+    private bool sampleRetrieved;
+
+    public event Action<string> ProgressTextChanged;
+
+    private void Awake()
+    {
+        Debug.Log($"DRILL INITIALIZED | Button assigned: {button != null} | Renderer assigned: {drillRenderer != null}");
+        
+        if (drillBody == null)
+            drillBody = GetComponent<Rigidbody>();
+
+        if (drillCollider == null)
+            drillCollider = GetComponent<Collider>();
+
+        if (drillRenderer == null)
+            drillRenderer = GetComponent<Renderer>();
+
+        if (drillRenderer != null)
+            drillMaterial = drillRenderer.material;
+
+        startingPosition = transform.position;
+        startingRotation = transform.rotation;
+        startingScale = transform.localScale;
+
+        if (button != null)
+            button.onInteracted.AddListener(HandleInteract);
+        else
+            Debug.LogWarning("Excavation drill has no Button", this);
+
+        UpdateVisuals();
+
+        if (depositSwitch != null)
+            depositSwitch.onInteracted.AddListener(HandleDepositSwitch);
+        else
+            Debug.LogWarning("Excavation drill has no deposit switch assigned", this);
+    }
+
+    private void Start()
+    {
+        // register with the objective system in this scene
+        foreach (ObjectiveSystem system in
+                 FindObjectsByType<ObjectiveSystem>(FindObjectsInactive.Include))
+        {
+            if (system.gameObject.scene != gameObject.scene)
+                continue;
+
+            system.Register(this);
+            break;
+        }
+
+        NotifyProgress();
+    }
+
+    private void OnDestroy()
+    {
+        if (button != null)
+            button.onInteracted.RemoveListener(HandleInteract);
+
+        if (depositSwitch != null)
+            depositSwitch.onInteracted.RemoveListener(HandleDepositSwitch);
+    }
+
+    private void Update()
+    {
+        // only count while the drill is operating
+        if (state != DrillState.Operating || !IsRunning)
+            return;
+
+        remainingSeconds = Mathf.Max(
+            0f,
+            remainingSeconds - Time.deltaTime
+        );
+
+        int displayedSecond = Mathf.CeilToInt(remainingSeconds);
+
+        if (displayedSecond != lastDisplayedSecond)
+        {
+            lastDisplayedSecond = displayedSecond;
+            NotifyProgress();
+        }
+
+        if (remainingSeconds <= 0f)
+            FinishExcavation();
+    }
+
+    public override string GetProgressText()
+    {
+        if (IsComplete)
+            return "Sample retrieved";
+
+        switch (state)
+        {
+            case DrillState.Inactive:
+                return "Carry drill to excavation site";
+
+            case DrillState.Placed:
+                return "Activate excavation drill";
+
+            case DrillState.Operating:
+                return $"Excavating - {FormatTime(remainingSeconds)}";
+
+            case DrillState.Completed:
+                return "Sample ready - return to drill";
+
+            case DrillState.Returning:
+                return "Retrieving sample";
+
+            default:
+                return "Excavation pending";
+        }
+    }
+    private void HandleInteract()
+    {
+        Debug.Log(
+            $"DRILL INTERACTION RECEIVED | State: {state} | Running: {IsRunning}"
+        );
+
+        if (!IsRunning || IsComplete)
+        {
+            Debug.LogWarning(
+                $"Drill interaction rejected | Running: {IsRunning} | Complete: {IsComplete}"
+            );
+            return;
+        }
+
+        switch (state)
+        {
+            case DrillState.Inactive:
+
+                Debug.Log("Checking placement zone");
+
+                if (!IsInsidePlacementZone())
+                {
+                    Debug.LogWarning("Drill is not inside a valid placement zone");
+                    return;
+                }
+
+                Debug.Log("Placement zone accepted");
+                PlaceDrill();
+                break;
+
+            case DrillState.Placed:
+
+                Debug.Log("Starting excavation");
+                StartExcavation();
+                break;
+
+            case DrillState.Operating:
+
+                Debug.Log("Drill is currently operating");
+                break;
+
+            case DrillState.Completed:
+
+                Debug.Log("Starting sample retrieval");
+                StartCoroutine(ReturnToInactive());
+                break;
+        }
+    }
+
+    private bool IsInsidePlacementZone()
+    {
+        if (drillCollider == null || placementZones == null)
+            return false;
+
+        foreach (Collider zone in placementZones)
+        {
+            if (zone == null || !zone.enabled)
+                continue;
+
+            if (zone.bounds.Intersects(drillCollider.bounds))
+                return true;
+        }
+
+        return false;
+    }
+
+    private bool GetGroundPosition(out Vector3 position)
+    {
+        position = transform.position;
+
+        Vector3 origin = transform.position + Vector3.up * rayStartHeight;
+
+        if (!Physics.Raycast(
+                origin,
+                Vector3.down,
+                out RaycastHit hit,
+                rayDistance,
+                groundMask,
+                QueryTriggerInteraction.Ignore))
+        {
+            return false;
+        }
+
+        float halfHeight = drillCollider.bounds.extents.y;
+
+        position.y = hit.point.y + halfHeight + groundClearance;
+
+        return true;
+    }
+
+    private void PlaceDrill()
+    {
+        if (!GetGroundPosition(out Vector3 placementPosition))
+        {
+            Debug.LogWarning("Unable to find ground beneath the drill", this);
+            return;
+        }
+
+        // stop physics while the drill is deployed
+        if (drillBody != null)
+        {
+            drillBody.linearVelocity = Vector3.zero;
+            drillBody.angularVelocity = Vector3.zero;
+            drillBody.useGravity = false;
+            drillBody.isKinematic = true;
+        }
+
+        transform.position = placementPosition;
+
+        state = DrillState.Placed;
+
+        UpdateVisuals();
+        NotifyProgress();
+    }
+
+    private void StartExcavation()
+    {
+        state = DrillState.Operating;
+
+        remainingSeconds = excavationSeconds;
+        lastDisplayedSecond = Mathf.CeilToInt(remainingSeconds);
+
+        UpdateVisuals();
+        NotifyProgress();
+    }
+
+    private void FinishExcavation()
+    {
+        state = DrillState.Completed;
+        remainingSeconds = 0f;
+
+        UpdateVisuals();
+        NotifyProgress();
+
+        Debug.Log("Excavation completed. Sample ready for retrieval.");
+    }
+
+    private IEnumerator ReturnToInactive()
+    {
+        state = DrillState.Returning;
+
+        UpdateVisuals();
+        NotifyProgress();
+
+        float elapsed = 0f;
+
+        Vector3 originalScale = transform.localScale;
+        Quaternion originalRotation = transform.rotation;
+
+        // simulate a short mechanical retraction animation
+        while (elapsed < returnDuration)
+        {
+            float progress = elapsed / returnDuration;
+            float pulse = 1f + Mathf.Sin(progress * Mathf.PI) * scalePulse;
+
+            transform.localScale = originalScale * pulse;
+
+            transform.rotation = originalRotation *
+                Quaternion.Euler(0f, returnRotation * progress, 0f);
+
+            elapsed += Time.deltaTime;
+            yield return null;
+        }
+
+        // restore the original cube dimensions
+        transform.localScale = originalScale;
+        transform.rotation = originalRotation;
+
+        state = DrillState.Inactive;
+        sampleRetrieved = true;
+
+        UpdateVisuals();
+
+        // release the drill and allow it to fall
+        if (drillBody != null)
+        {
+            drillBody.useGravity = true;
+            drillBody.isKinematic = false;
+            drillBody.linearVelocity = Vector3.zero;
+            drillBody.angularVelocity = Vector3.zero;
+            drillBody.WakeUp();
+        }
+
+        NotifyProgress();
+    }
+
+    private void UpdateVisuals()
+    {
+        if (drillMaterial == null)
+            return;
+
+        switch (state)
+        {
+            case DrillState.Inactive:
+                drillMaterial.color = inactiveColor;
+                break;
+
+            case DrillState.Placed:
+                drillMaterial.color = placedColor;
+                break;
+
+            case DrillState.Operating:
+                drillMaterial.color = operatingColor;
+                break;
+
+            case DrillState.Completed:
+                drillMaterial.color = completedColor;
+                break;
+
+            case DrillState.Returning:
+                drillMaterial.color = returningColor;
+                break;
+        }
+    }
+
+    private void NotifyProgress()
+    {
+        ProgressTextChanged?.Invoke(GetProgressText());
+    }
+
+    private static string FormatTime(float seconds)
+    {
+        int totalSeconds = Mathf.CeilToInt(seconds);
+
+        return $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";
+    }
+
+    protected override void OnObjectiveComplete()
+    {
+        NotifyProgress();
+    }
+
+    protected override void OnObjectiveReset()
+    {
+        StopAllCoroutines();
+
+        state = DrillState.Inactive;
+        remainingSeconds = 0f;
+        lastDisplayedSecond = -1;
+
+        transform.SetPositionAndRotation(
+            startingPosition,
+            startingRotation
+        );
+
+        transform.localScale = startingScale;
+
+        if (drillBody != null)
+        {
+            drillBody.linearVelocity = Vector3.zero;
+            drillBody.angularVelocity = Vector3.zero;
+            drillBody.isKinematic = false;
+            drillBody.useGravity = true;
+            drillBody.WakeUp();
+        }
+
+        sampleRetrieved = false;
+        insideDepositZone = false;
+
+        UpdateVisuals();
+        NotifyProgress();
+    }
+
+    public void SetInsideDepositZone(bool inside)
+    {
+        insideDepositZone = inside;
+    }
+
+    private void HandleDepositSwitch()
+    {
+        //only deposit when the switch is turned on
+        if (depositSwitch == null || !depositSwitch.isOn)
+            return;
+
+        if (state != DrillState.Inactive || IsComplete)
+            return;
+
+        if (!insideDepositZone)
+        {
+            Debug.Log("Cannot deposit drill: drill is not in the deposit zone.");
+            return;
+        }
+        if (!sampleRetrieved)
+        {
+            Debug.Log("Cannot deposit drill: excavation sample has not been retrieved.");
+            return;
+        }
+        DepositDrill();
+    }
+
+    private void DepositDrill()
+    {
+        Debug.Log("Drill successfully deposited!");
+
+        //mark the objective complete before hiding the object
+        Complete();
+
+        //delete the drill for now, maybe an animation or something semester 2
+        gameObject.SetActive(false);
+    }
+}
