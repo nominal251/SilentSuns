@@ -18,6 +18,7 @@ public class EnemyBase : MonoBehaviour
     protected Transform playerTransform;
     protected GameObject player;
     protected NavMeshAgent agent;
+    protected PlayerHealth playerHealth;
 
     protected virtual void Awake()
     {
@@ -61,6 +62,7 @@ public class EnemyBase : MonoBehaviour
         if (player != null)
         {
             playerTransform = player.transform;
+            playerHealth = player.GetComponent<PlayerHealth>();
         }
 
         agent = GetComponent<NavMeshAgent>(); //finds the navmeshagent
