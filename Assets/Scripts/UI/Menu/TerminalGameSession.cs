@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace SilentSuns.Menu
@@ -13,6 +14,40 @@ namespace SilentSuns.Menu
         private bool introShipLoaded;
         private bool sceneAlreadyLoading;
         private bool failurePending;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [SerializeField] private GameEventDefinition corruptionTestEvent;
+        [SerializeField] private GameEventDefinition derelictTestEvent;
+
+        private void CheckShipTestKeys()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return;
+            bool corruption = keyboard.digit1Key.wasPressedThisFrame;
+            if (!corruption && !keyboard.digit2Key.wasPressedThisFrame) return;
+            var scene = SceneManager.GetActiveScene();
+            if (scene.name != TerminalShipIntro.ShipScene || events.Suspended || failurePending ||
+                TerminalShipIntro.BlocksInput || TerminalTransition.IsActive ||
+                (game.Phase != GameManager.GamePhase.SystemExploration && game.Phase != GameManager.GamePhase.SystemComplete)) return;
+
+            var data = game.GetComponent<MasterComputerData>();
+            if (data != null && data.CorruptionActive) return;
+            if (corruption)
+            {
+                foreach (var display in FindObjectsByType<MasterComputerDisplay>(FindObjectsSortMode.None))
+                {
+                    if (display.gameObject.scene != scene || display.UI == null || display.UI.Data == null) continue;
+                    events.TryDevTestSpecific(corruptionTestEvent, MasterComputerCorruption.TriggerId, display.transform);
+                    return;
+                }
+            }
+            else if (Camera.main != null)
+            {
+                var window = DerelictShipEvent.FindWindow(scene);
+                if (window != null)
+                    events.TryDevTestSpecific(derelictTestEvent, DerelictShipEvent.TriggerId, window.transform);
+            }
+        }
+#endif
 
         public static string RestartScene { get; private set; } = "PreDANMerge";
         public static bool IsSurveyScene(string name) => name == "PreDANMerge"
@@ -145,6 +180,9 @@ namespace SilentSuns.Menu
         private void Update()
         {
             RefreshEventGate();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            CheckShipTestKeys();
+#endif
             if (!failurePending || events.Suspended) return;
             failurePending = false;
             if (game.Resources.IsOxygenDepleted || game.Resources.HullPips == 0)

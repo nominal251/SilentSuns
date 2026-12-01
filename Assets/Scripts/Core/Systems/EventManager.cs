@@ -174,6 +174,15 @@ public class EventManager : MonoBehaviour
         return StartEvent(selected, triggerId, source, false);
     }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    public bool TryDevTestSpecific(GameEventDefinition definition, string triggerId, Transform source)
+    {
+        if (Suspended || Time.timeScale <= 0) return false;
+        EnsureSystemTracking();
+        return StartEvent(definition, triggerId, source, false);
+    }
+#endif
+
     //Starts an event after it has passed normal eligibility or been selected by the forced test path
     private bool StartEvent(GameEventDefinition definition, string triggerId, Transform source, bool updateSpookCooldown)
     {
