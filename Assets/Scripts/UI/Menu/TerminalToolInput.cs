@@ -13,6 +13,7 @@ namespace SilentSuns.Menu
         private static CursorLockMode previousLock;
         private static bool previousVisible;
         private static int releaseFrame = -1;
+        public static UnityEngine.Object CurrentTool => owner;
         public static bool BlocksInput => owner != null || Time.frameCount <= releaseFrame;
 
         public static void Begin(UnityEngine.Object tool, Action closeTool, Action exitOnEscape = null)

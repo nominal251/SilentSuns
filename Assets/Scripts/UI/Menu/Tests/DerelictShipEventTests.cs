@@ -100,6 +100,50 @@ namespace SilentSuns.Menu.Tests
    }
   }
 
+  [UnityTest] public IEnumerator VitalsLeaveTheComputerViewAndRespondToShipPressure()
+  {
+   var panel = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Single(t => t.name == "Condition display");
+   var hud = panel.GetComponentInParent<Canvas>();
+   Assert.That(hud.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+   var computer = Object.FindFirstObjectByType<MasterComputerDisplay>();
+   var station = computer.GetComponentsInChildren<MonoBehaviour>().First(b => b != null && b.GetType().Name == "MasterComputerStation");
+   Vector3 navPosition = camera.transform.position;
+   camera.transform.position = computer.Screen.bounds.center - computer.Screen.transform.forward;
+   station.GetType().GetMethod("Interact").Invoke(station, new object[]{camera.gameObject});
+   yield return null;
+   yield return null;
+   Assert.That(computer.UI.InUse, Is.True);
+   Assert.That(hud.enabled, Is.False);
+   Assert.That(TerminalToolInput.TryExitOnEscape(), Is.True);
+   yield return null;
+   Assert.That(hud.enabled, Is.False);
+   yield return new WaitForSecondsRealtime(.75f);
+   Assert.That(hud.enabled, Is.True);
+   camera.transform.position = navPosition;
+   var normalScale = panel.localScale;
+   var percent = panel.Find("Percentage").GetComponent<TMPro.TMP_Text>();
+   string initialReading = percent.text;
+   bool reduced = GamePreferences.ReducedMotion;
+   try
+   {
+    GamePreferences.SetReducedMotion(false);
+    Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform), Is.True);
+    float deadline = Time.time + 12f;
+    while (panel.localScale.y > normalScale.y * .98f && Time.time < deadline) yield return null;
+    Assert.That(panel.localScale.y, Is.LessThan(normalScale.y * .98f));
+    Assert.That(percent.text, Is.EqualTo(initialReading));
+    GamePreferences.SetReducedMotion(true);
+    yield return null;
+    yield return null;
+    Assert.That(panel.localScale, Is.EqualTo(normalScale));
+    DerelictShipEvent.Active.Finish();
+    GamePreferences.SetReducedMotion(false);
+    yield return null;
+    Assert.That(panel.localScale, Is.EqualTo(normalScale));
+   }
+   finally { GamePreferences.SetReducedMotion(reduced); }
+  }
+
   [UnityTest] public IEnumerator NavigationStartsOnceAndRestoresOnInterruption()
   {
    var cameraData=camera.GetUniversalAdditionalCameraData();
