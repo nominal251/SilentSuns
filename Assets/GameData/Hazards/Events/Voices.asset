@@ -17,7 +17,7 @@ MonoBehaviour:
   designerNotes: 
   minimumWeirdness: 10
   maximumWeirdness: 70
-  selectionWeight: 2
+  selectionWeight: 3
   triggerIds: []
   oncePerRun: 0
   oncePerSystem: 1
