@@ -1,0 +1,55 @@
+DERELICT ENCOUNTER SOUND CREDITS
+
+Alien Spaceship Roar - FNX_Sound
+https://pixabay.com/sound-effects/film-special-effects-alien-spaceship-roar-287340/
+License: Pixabay Content License
+https://pixabay.com/service/license-summary/
+Used in AlienRoar.wav and HullRumble.wav. Five-pass edit with pitch reduction, EQ, compression, echoes and fades. HullRumble reinforces the same recording with low-pass filtering, bass EQ and layered sampled bass. Playback gains rise through the encounter.
+The source page marks this recording as Content ID registered. Keep the source and license information for video claims if needed.
+
+Airplane Taking Off - SouthBaySounds
+https://pixabay.com/sound-effects/film-special-effects-airplane-taking-off-214796/
+License: Pixabay Content License
+https://pixabay.com/service/license-summary/
+Used in Arrival.wav and Resonance.wav. Edited excerpts with pitch reduction, filtering and fades. Resonance is a quiet crossfaded loop.
+
+Spaceship Engine Starting Up - ezanarini
+https://pixabay.com/sound-effects/film-special-effects-spaceship-engine-starting-up-307694/
+License: Pixabay Content License
+https://pixabay.com/service/license-summary/
+Used in Departure.wav for the engine pressure buildup. Lowered pitch, adjusted duration, EQ and volume envelope.
+
+Spaceship Cruising, UFO - BurghRecords (Freesound), via freesound_community
+https://pixabay.com/sound-effects/film-special-effects-spaceship-cruising-ufo-7176/
+License: Pixabay Content License
+https://pixabay.com/service/license-summary/
+Used in Departure.wav for the low buildup layer and launch rush. Edited excerpt, bass EQ, variable playback rate, release envelope and peak limiting. The rush drops in pitch and fades after launch.
+
+SystemFailure - JellyfishSorbet
+https://pixabay.com/sound-effects/technology-systemfailure-223608/
+License: Pixabay Content License
+https://pixabay.com/service/license-summary/
+Used for power loss and unsuccessful restart attempts. Shared processed asset: Assets/Audio/SFX/MasterComputer/DataCorruption/SystemFailure.wav. Original processing and attribution are listed in that folder's Sources.json.
+
+CRT monitor turns on - Darklanlan
+https://commons.wikimedia.org/wiki/File:CRT_monitor_turns_on.ogg
+License: CC0 1.0 Universal Public Domain Dedication
+https://creativecommons.org/publicdomain/zero/1.0/
+Used for the successful restart. Shared edited asset: Assets/Audio/SFX/Menu/Hardware/CRTPowerOn.wav. Original processing and attribution are listed in that folder's Sources.json.
+
+Source pages checked November 23, 2026. Pixabay permits free use and adaptation under its Content License, including use within a game; the recordings cannot be redistributed or sold on a standalone basis. CC0 permits copying and adaptation, including commercial use.
+
+BASS LAYERS - added November 25, 2026
+
+Deep Wobble - ScreamStudio (Freesound), via freesound_community
+https://pixabay.com/sound-effects/musical-deep-wobble-69904/
+
+Wub Bass - Kurlyjoe (Freesound), via freesound_community
+https://pixabay.com/sound-effects/musical-wub-bass-48187/
+
+Bass_WowWow - AlePavesi (Freesound), via freesound_community
+https://pixabay.com/sound-effects/musical-bass-wowwow-83983/
+
+License for all three: Pixabay Content License
+https://pixabay.com/service/license-summary/
+Used in HullRumble.wav. Pitched down, filtered, leveled and crossfaded into bass layers. Short bass impacts and deeper filter-sweep layers align with the roar's amplitude peaks, with quieter gaps between throbs. Brief delayed reflections add cabin resonance. Soft saturation and limiting preserve headroom. Runtime gain provides each wave's quiet approach, arrival swell and departure fade. Source pages and license checked November 25, 2026.

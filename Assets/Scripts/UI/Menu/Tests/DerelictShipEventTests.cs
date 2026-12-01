@@ -1,0 +1,261 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using Unity.Collections;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.Rendering.Universal;
+
+namespace SilentSuns.Menu.Tests
+{
+ public class DerelictShipEventTests
+ {
+  private Camera camera;
+  private Renderer window;
+  private GameManager game;
+  private EventManager events;
+  private bool oldIgnore;
+
+  [UnitySetUp] public IEnumerator OpenShip()
+  {
+   oldIgnore=LogAssert.ignoreFailingMessages;
+   // The ship scene has pre-existing missing components unrelated to this event.
+   LogAssert.ignoreFailingMessages=true;
+   yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+   yield return null;
+   yield return null;
+   camera=Camera.main;
+   window=DerelictShipEvent.FindWindow(SceneManager.GetActiveScene());
+   Assert.That(window,Is.Not.Null);
+   foreach(var b in camera.transform.root.GetComponentsInChildren<MonoBehaviour>())
+    if(b.GetType().Name=="PlayerMovement" || b.GetType().Name=="InteractOrigin") b.enabled=false;
+   var body=camera.GetComponentInParent<Rigidbody>();
+   if(body!=null) body.isKinematic=true;
+   float standingHeight=camera.transform.position.y;
+   camera.transform.SetParent(null,true);
+   camera.transform.SetPositionAndRotation(new Vector3(.35f,standingHeight,9.0f),Quaternion.identity);
+   camera.nearClipPlane=.05f;
+   game=TerminalGameSession.Manager;
+   events=TerminalGameSession.Events;
+   events.ClearRunHistory();
+   yield return null;
+   LogAssert.ignoreFailingMessages=oldIgnore;
+  }
+  [UnityTearDown] public IEnumerator CloseShip()
+  {
+   if(DerelictShipEvent.Active!=null) DerelictShipEvent.Active.Finish();
+   Time.timeScale=1;
+   Time.captureFramerate=0;
+   LogAssert.ignoreFailingMessages=oldIgnore;
+   yield return null;
+  }
+  [UnityTest] public IEnumerator NavigationStartsOnceAndRestoresOnInterruption()
+  {
+   var cameraData=camera.GetUniversalAdditionalCameraData();
+   var originalColor=cameraData.requiresColorOption;
+   var originalDepth=cameraData.requiresDepthOption;
+   var lamps=Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l=>l.gameObject.scene==window.gameObject.scene).ToArray();
+   var intensities=lamps.Select(l=>l.intensity).ToArray();
+   var animatedLamps=Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).Where(b=>b.GetType().Name=="MasterComputerStation").Select(b=>b.GetType().GetField("alertLight",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(b) as Light).ToArray();
+   var nav=Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(b=>b.GetType().Name=="NavScreen");
+   var button=nav.GetType().GetField("startButton").GetValue(nav);
+   button.GetType().GetMethod("Interact").Invoke(button,new object[]{camera.gameObject});
+   yield return null;
+   yield return null;
+   Assert.That(DerelictShipEvent.Active,Is.Not.Null,"The navigation button must trigger the actual event.");
+   button.GetType().GetMethod("StopInteract").Invoke(button,null);
+   var encounter=DerelictShipEvent.Active;
+   Assert.That(encounter.GetComponent<DerelictResonance>().PeakCount,Is.EqualTo(5),"The encounter needs five distinct sound-driven roars.");
+   yield return new WaitForSeconds(.85f);
+   Assert.That(encounter.PowerLevel,Is.Zero);
+   Assert.That(events.Suspended,Is.True);
+   foreach(var lamp in lamps) Assert.That(lamp.intensity,Is.Zero,"The ship lamps must stay off.");
+   yield return new WaitForSeconds(1.2f);
+   var windowEffects=encounter.GetComponent<DerelictWindowEffects>();
+   Assert.That(windowEffects.Strength,Is.GreaterThan(.5f),"Only the external light should illuminate the blackout.");
+   float illumination=windowEffects.Strength;
+   Vector3 cubePosition=encounter.Cube.position;
+   Time.timeScale=0;
+   float level=encounter.PowerLevel;
+   yield return new WaitForSecondsRealtime(.2f);
+   Assert.That(encounter.PowerLevel,Is.EqualTo(level));
+   Assert.That(windowEffects.Strength,Is.EqualTo(illumination));
+   Assert.That(encounter.Cube.position,Is.EqualTo(cubePosition));
+   Time.timeScale=1;
+   encounter.Finish();
+   yield return null;
+   for(int i=0;i<lamps.Length;i++)
+    if(!animatedLamps.Contains(lamps[i])) Assert.That(lamps[i].intensity,Is.EqualTo(intensities[i]).Within(.001f));
+   foreach(var lamp in animatedLamps) if(lamp!=null) Assert.That(lamp.intensity,Is.InRange(.49f,.81f),"The console indicator should resume its normal pulse.");
+   Assert.That(Object.FindObjectsByType<DerelictWindowEffects>(FindObjectsSortMode.None),Is.Empty);
+   Assert.That(DerelictShipEvent.PowerInterrupted,Is.False);
+   Assert.That(Object.FindObjectsByType<DerelictRipple>(FindObjectsSortMode.None),Is.Empty);
+   Assert.That(cameraData.requiresColorOption,Is.EqualTo(originalColor));
+   Assert.That(cameraData.requiresDepthOption,Is.EqualTo(originalDepth));
+   Assert.That(DerelictShipEvent.TryStartNavigation(nav.transform),Is.False,"Once per run includes interrupted encounters.");
+  }
+  [UnityTest] public IEnumerator LeavingOrbitRestoresPowerAndRemovesCube()
+  {
+   Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform),Is.True);
+   var encounter=DerelictShipEvent.Active;
+   yield return new WaitForSeconds(1.6f);
+   Assert.That(encounter.Cube.gameObject.activeSelf,Is.True);
+   game.ReturnToBoot();
+   yield return null;
+   Assert.That(DerelictShipEvent.Active,Is.Null);
+   Assert.That(Object.FindObjectsByType<DerelictShipEvent>(FindObjectsSortMode.None),Is.Empty);
+  }
+  [UnityTest] public IEnumerator RecordShipEncounter()
+  {
+   string folder=System.Environment.GetEnvironmentVariable("SILENT_SUNS_DERELICT_VIDEO");
+   if(string.IsNullOrEmpty(folder)) Assert.Ignore("Set the capture folder to record a preview.");
+   Directory.CreateDirectory(folder);
+   var target=new RenderTexture(1280,720,24,RenderTextureFormat.ARGB32);
+   target.Create();
+   var pixels=new Texture2D(1280,720,TextureFormat.RGB24,false);
+   camera.targetTexture=target;
+   var original=AudioSettings.GetConfiguration();
+   var stereo=original; stereo.speakerMode=AudioSpeakerMode.Stereo;
+   AudioSettings.Reset(stereo);
+   yield return null;
+   Time.captureFramerate=30;
+   Assert.That(AudioRenderer.Start(),Is.True);
+   File.WriteAllText(Path.Combine(folder,"audio-rate.txt"),AudioSettings.outputSampleRate.ToString());
+   Vector3 fixedPosition=camera.transform.position;
+   Quaternion fixedRotation=camera.transform.rotation;
+   var nav=Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(b=>b.GetType().Name=="NavScreen");
+   var startButton=(MonoBehaviour)nav.GetType().GetField("startButton").GetValue(nav);
+   var controlRenderer=startButton.GetComponentInChildren<Renderer>();
+   var controlText=startButton.GetComponentInChildren<TMPro.TextMeshPro>();
+   var originalTextMaterial=controlText.fontSharedMaterial;
+   var controlSaved=new MaterialPropertyBlock(); controlRenderer.GetPropertyBlock(controlSaved,0);
+   var controlBlock=new MaterialPropertyBlock();
+   Color controlOff=Color.black; bool controlSurged=false;
+   float firstRoarGain=0, firstBassGain=0; bool finalRoarChecked=false, departureChecked=false;
+   bool signalChecked=false;
+   var quietRoars=new System.Collections.Generic.Dictionary<int,Vector2>();
+   var swelledRoars=new System.Collections.Generic.HashSet<int>();
+   Debug.Log("Navigation standing camera="+fixedPosition+" FOV="+camera.fieldOfView+" GO button="+startButton.transform.position);
+   Assert.That(Vector3.Distance(fixedPosition,startButton.transform.position),Is.LessThanOrEqualTo(3f),"Preview must stand within the player's normal interaction reach.");
+   var timeline=new System.Text.StringBuilder("frame,stage,power,red,peaks,cubeX\n");
+   try {
+    using(var writer=new BinaryWriter(File.Open(Path.Combine(folder,"audio.f32"),FileMode.Create))) {
+     for(int frame=0;frame<1500;frame++) {
+      if(frame==75) Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform),Is.True);
+      yield return null;
+      Assert.That(camera.transform.position,Is.EqualTo(fixedPosition));
+      Assert.That(camera.transform.rotation,Is.EqualTo(fixedRotation));
+      var active=DerelictShipEvent.Active;
+      var resonance=Object.FindFirstObjectByType<DerelictResonance>();
+      if(resonance!=null && active!=null && active.Stage!="Departure" && resonance.PeaksPlayed>0)
+      {
+          int pass=resonance.PeaksPlayed;
+          var sources=active.GetComponentsInChildren<AudioSource>();
+          var roar=sources.First(s=>s.name=="Hull resonance");
+          var bass=sources.First(s=>s.name=="Hull vibration");
+          if(resonance.WaveAge<.14f && !quietRoars.ContainsKey(pass)) quietRoars[pass]=new Vector2(roar.volume,bass.volume);
+          if(resonance.WaveAge>1.3f && resonance.WaveAge<1.5f && quietRoars.TryGetValue(pass,out var quiet))
+          {
+              Assert.That(roar.volume,Is.GreaterThan(quiet.x*2),"Each approaching roar should grow from its quiet onset.");
+              Assert.That(bass.volume,Is.GreaterThan(quiet.y*2),"Each bass swell should arrive with the roar.");
+              swelledRoars.Add(pass);
+          }
+      }
+      if(frame==157) Assert.That(resonance.WaveAge,Is.LessThan(.25f),"The first wave must start with the roar, before its peak.");
+      if(frame==140) { controlRenderer.GetPropertyBlock(controlBlock,0); controlOff=controlBlock.GetColor("_BaseColor"); Assert.That(controlOff.maxColorComponent,Is.LessThan(.4f),"Navigation buttons must dim during the blackout."); }
+      if(frame>170 && frame<330) { controlRenderer.GetPropertyBlock(controlBlock,0); controlSurged|=controlBlock.GetColor("_BaseColor").maxColorComponent>controlOff.maxColorComponent*1.5f; }
+      if(frame==220)
+      {
+          Assert.That(controlText.fontSharedMaterial,Is.SameAs(originalTextMaterial),"Refraction must not replace TMP font ownership.");
+          var sources=active.GetComponentsInChildren<AudioSource>();
+          var roar=sources.First(s=>s.name=="Hull resonance");
+          var bass=sources.First(s=>s.name=="Hull vibration");
+          firstRoarGain=roar.volume; firstBassGain=bass.volume;
+          Assert.That(bass.isPlaying,Is.True);
+          Assert.That(bass.pitch,Is.EqualTo(roar.pitch));
+          Assert.That(bass.time,Is.EqualTo(roar.time).Within(.04f),"Bass and roar must follow the same source timing.");
+      }
+      if(frame==220) Assert.That(resonance.RedPulse,Is.GreaterThan(.15f),"The lighting must follow the sustained roar after its initial wave.");
+      if(frame==340) Assert.That(resonance.RedPulse,Is.LessThan(.12f),"The lighting must settle in the quiet gap between roars.");
+      if(resonance!=null && resonance.PeaksPlayed==4 && resonance.WaveAge>1.5f && resonance.WaveAge<1.7f)
+      {
+          var messages=Resources.FindObjectsOfTypeAll<Material>().Where(m=>m.name=="Derelict monitor interference" && m.GetFloat("_Message")>.5f).ToArray();
+          Assert.That(messages.Length,Is.EqualTo(1),"The hidden message belongs to exactly one monitor.");
+          Assert.That(messages[0].GetTexture("_MessageTex"),Is.Not.Null);
+          if (!signalChecked)
+          {
+              var signal=(RenderTexture)messages[0].GetTexture("_MessageTex");
+              var prior=RenderTexture.active; RenderTexture.active=signal;
+              var raster=new Texture2D(signal.width,signal.height,TextureFormat.RGB24,false);
+              raster.ReadPixels(new Rect(0,0,signal.width,signal.height),0,0); raster.Apply(); RenderTexture.active=prior;
+              File.WriteAllBytes(Path.Combine(folder,"signal-font.png"),raster.EncodeToPNG());
+              Object.Destroy(raster);
+          }
+          signalChecked=true;
+      }
+      if(frame==1120)
+      {
+          Assert.That(resonance.PeaksPlayed,Is.EqualTo(5),"All five roars must play before departure.");
+          var sources=active.GetComponentsInChildren<AudioSource>();
+          var roar=sources.First(s=>s.name=="Hull resonance");
+          var bass=sources.First(s=>s.name=="Hull vibration");
+          Assert.That(roar.isPlaying,Is.True,"The final roar must still be playing immediately before launch.");
+          Assert.That(roar.volume,Is.GreaterThan(firstRoarGain*2));
+          Assert.That(bass.volume,Is.GreaterThan(firstBassGain*2));
+          Assert.That(sources.First(s=>s.name=="Departure engine").isPlaying,Is.True);
+          finalRoarChecked=true;
+      }
+      if(frame==1205)
+      {
+          var engine=active.GetComponentsInChildren<AudioSource>().First(s=>s.name=="Departure engine");
+          Assert.That(engine.volume,Is.LessThan(.01f),"The engine tail should settle before the restart attempts.");
+          Assert.That(active.PowerLevel,Is.Zero,"The ship must remain powerless after the cube leaves.");
+          departureChecked=true;
+      }
+      timeline.AppendLine(System.FormattableString.Invariant($"{frame},{active?.Stage},{active?.PowerLevel},{resonance?.RedPulse},{resonance?.PeaksPlayed},{active?.Cube.position.x}"));
+      bool letteringCaptured=false;
+      System.Action<UnityEngine.Rendering.ScriptableRenderContext,Camera> checkLettering=(context,renderCamera)=>
+      {
+          if(renderCamera==camera) letteringCaptured=controlText.GetComponent<Renderer>().sharedMaterial.renderQueue<=2500;
+      };
+      if(frame==220) UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering+=checkLettering;
+      camera.Render();
+      if(frame==220)
+      {
+          UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering-=checkLettering;
+          Assert.That(letteringCaptured,Is.True,"Button lettering must draw in the same refracted scene copy as its surface.");
+      }
+      var previous=RenderTexture.active; RenderTexture.active=target;
+      pixels.ReadPixels(new Rect(0,0,1280,720),0,0); pixels.Apply(false); RenderTexture.active=previous;
+      File.WriteAllBytes(Path.Combine(folder,$"frame-{frame:0000}.jpg"),pixels.EncodeToJPG(90));
+      int count=AudioRenderer.GetSampleCountForCaptureFrame();
+      using(var buffer=new NativeArray<float>(count*2,Allocator.Temp)) {
+       Assert.That(AudioRenderer.Render(buffer),Is.True);
+       for(int i=0;i<buffer.Length;i++) writer.Write(buffer[i]);
+      }
+      if(frame%90==0) Debug.Log("Derelict capture "+frame+" stage="+DerelictShipEvent.Active?.Stage+" peaks="+Object.FindFirstObjectByType<DerelictResonance>()?.PeaksPlayed+" red="+Object.FindFirstObjectByType<DerelictResonance>()?.RedPulse);
+     }
+    }
+    File.WriteAllText(Path.Combine(folder,"timeline.csv"),timeline.ToString());
+    Assert.That(controlText.fontSharedMaterial,Is.SameAs(originalTextMaterial),"Restore the button lettering material after the encounter.");
+    Assert.That(swelledRoars.Count,Is.EqualTo(5),"All five roars must have their own quiet approach and louder arrival.");
+    Assert.That(finalRoarChecked && departureChecked && signalChecked,Is.True);
+    Assert.That(Resources.FindObjectsOfTypeAll<RenderTexture>().Any(t=>t.name=="Derelict terminal message"),Is.False,"Release the message texture after the event.");
+    Assert.That(controlSurged,Is.True,"Navigation controls must react to the traveling wave.");
+    controlRenderer.GetPropertyBlock(controlBlock,0);
+    Assert.That(controlBlock.isEmpty,Is.EqualTo(controlSaved.isEmpty));
+    Assert.That(controlBlock.GetColor("_BaseColor"),Is.EqualTo(controlSaved.GetColor("_BaseColor")),"Restore navigation control colors after power recovery.");
+    Assert.That(Object.FindObjectsByType<DerelictResonance>(FindObjectsSortMode.None),Is.Empty);
+    Assert.That(DerelictShipEvent.Active,Is.Null);
+    Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform),Is.False);
+   } finally {
+    AudioRenderer.Stop(); AudioSettings.Reset(original); Time.captureFramerate=0;
+    camera.targetTexture=null; target.Release(); Object.Destroy(target); Object.Destroy(pixels);
+   }
+  }
+ }
+}
+#endif
