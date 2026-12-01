@@ -34,6 +34,10 @@ public class EventManager : MonoBehaviour
     private void Awake()
     {
         if (gameManager == null) gameManager = GetComponent<GameManager>();
+        if (gameManager == null)
+        {
+            gameManager = FindAnyObjectByType<GameManager>();
+        }
     }
 
     private void OnEnable()
