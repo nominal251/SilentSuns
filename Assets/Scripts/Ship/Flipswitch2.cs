@@ -1,8 +1,12 @@
 using UnityEngine;
 using System.Collections;
+using UnityEngine.Events;
 
 public class FlipSwitch2 : MonoBehaviour, Interactable
 {
+    [Header("Events")]
+    public UnityEvent onInteracted;
+    
     [Header("Switch Components")]
     public Transform lever;
 
@@ -41,6 +45,8 @@ public class FlipSwitch2 : MonoBehaviour, Interactable
     public void Interact(GameObject interactionSource)
     {
         isOn = !isOn;
+
+        onInteracted?.Invoke();
 
         if (rotationCoroutine != null)
         {
