@@ -26413,6 +26413,10 @@ PrefabInstance:
       propertyPath: visionBlockerMask.m_Bits
       value: 192
       objectReference: {fileID: 0}
+    - target: {fileID: 4978200516783072722, guid: 9935110b384bf204f82f3e244bc12bd2, type: 3}
+      propertyPath: m_TagString
+      value: Player
+      objectReference: {fileID: 0}
     - target: {fileID: 5348794204827691397, guid: 9935110b384bf204f82f3e244bc12bd2, type: 3}
       propertyPath: globalVolume
       value: 
@@ -27478,13 +27482,17 @@ PrefabInstance:
       value: EMPEvent
       objectReference: {fileID: 0}
     - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: flickerDuration
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
       propertyPath: playerFlashlight
       value: 
       objectReference: {fileID: 2028550834}
     - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
       propertyPath: lightsOutMaterial
       value: 
-      objectReference: {fileID: 2100000, guid: 24177a26e13d86640afe7584de5ba8f1, type: 2}
+      objectReference: {fileID: 2100000, guid: 16ead86cbe756a94bbbde5deba33fabf, type: 2}
     - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
       propertyPath: screens.Array.size
       value: 10
