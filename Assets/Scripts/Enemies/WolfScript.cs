@@ -9,7 +9,6 @@ public class WolfScript : EnemyBase
     [Header("Roam Stats")]
     [SerializeField] private float roamWaitMin = 2f;
     [SerializeField] private float roamWaitMax = 5f;
-    [SerializeField] private float roamSpeedMultiplier = 0.5f;
     [SerializeField] private float roamRange = 15f;
 
     private float roamWaitTimer;
