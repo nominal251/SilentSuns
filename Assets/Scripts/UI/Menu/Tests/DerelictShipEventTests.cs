@@ -189,6 +189,50 @@ namespace SilentSuns.Menu.Tests
    Assert.That(cameraData.requiresDepthOption,Is.EqualTo(originalDepth));
    Assert.That(DerelictShipEvent.TryStartNavigation(nav.transform),Is.False,"Once per run includes interrupted encounters.");
   }
+  [UnityTest] public IEnumerator CabinAmbienceTracksPowerAndStaysOnTheShip()
+  {
+   var cabin = Object.FindFirstObjectByType<ShipAmbience>();
+   var fan = cabin.transform.Find("Cabin ventilation").GetComponent<AudioSource>();
+   var console = cabin.transform.Find("Console machinery").GetComponent<AudioSource>();
+   var hull = cabin.transform.Find("Distant hull").GetComponent<AudioSource>();
+   var drive = cabin.transform.Find("Drive vibration").GetComponent<AudioSource>();
+   var field = cabin.transform.Find("Orbital resonance").GetComponent<AudioSource>();
+   var signal = cabin.transform.Find("Window signal").GetComponent<AudioSource>();
+   yield return new WaitForSeconds(1.6f);
+   Assert.That(fan.clip.name, Is.EqualTo("CabinVent"));
+   Assert.That(console.clip.name, Is.EqualTo("ConsoleFans"));
+   Assert.That(console.spatialBlend, Is.EqualTo(1f));
+   Assert.That(fan.outputAudioMixerGroup.name, Is.EqualTo("FX"));
+   Assert.That(hull.outputAudioMixerGroup, Is.EqualTo(console.outputAudioMixerGroup));
+   Assert.That(hull.isPlaying, Is.False);
+   Assert.That(fan.volume, Is.GreaterThan(console.volume));
+   Assert.That(console.volume, Is.Positive);
+   foreach (var layer in new[] { drive, field, signal })
+   {
+    Assert.That(layer.clip, Is.Not.Null);
+    Assert.That(layer.loop && layer.isPlaying, Is.True);
+    Assert.That(layer.outputAudioMixerGroup, Is.EqualTo(console.outputAudioMixerGroup));
+   }
+   float normalField = field.volume;
+   float normalSignal = signal.volume;
+   Assert.That(Vector3.Distance(signal.transform.position, window.bounds.center), Is.LessThan(.05f));
+   Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform), Is.True);
+   yield return new WaitForSeconds(2f);
+   Assert.That(fan.volume, Is.Zero);
+   Assert.That(console.volume, Is.Zero);
+   Assert.That(drive.volume, Is.Zero);
+   Assert.That(field.volume, Is.GreaterThan(0).And.LessThan(normalField));
+   Assert.That(signal.volume, Is.GreaterThan(0).And.LessThan(normalSignal));
+   DerelictShipEvent.Active.Finish();
+   yield return new WaitForSeconds(1.6f);
+   Assert.That(fan.volume, Is.Positive);
+   Assert.That(console.volume, Is.Positive);
+   game.EnterPlanetaryExploration();
+   yield return new WaitForSeconds(.85f);
+   Assert.That(fan.isPlaying || console.isPlaying || hull.isPlaying, Is.False);
+   Assert.That(drive.isPlaying || field.isPlaying || signal.isPlaying, Is.False);
+  }
+
   [UnityTest] public IEnumerator LeavingOrbitRestoresPowerAndRemovesCube()
   {
    Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform),Is.True);
