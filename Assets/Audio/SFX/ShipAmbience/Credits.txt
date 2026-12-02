@@ -1,0 +1,32 @@
+Ship ambience recordings
+
+All source recordings are CC0 1.0 Universal and can be used commercially.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+CabinVent — “Air Return Vent (loop)” by NickTayloe
+https://freesound.org/people/NickTayloe/sounds/843295/
+Trimmed, filtered and crossfaded into a cabin ventilation loop.
+
+ConsoleFans — “d0 gentle Computer hum with hard drive access” by dav0r
+https://freesound.org/people/dav0r/sounds/381258/
+A filtered loop of computer fans and drive noise for the master console.
+
+HullStrain — “quiet metal creaking” by squarfington
+https://freesound.org/people/squarfington/sounds/815606/
+A slowed, filtered contact-mic recording of a shopping cart.
+
+DistantHullCall — “Greenwich Jetty 2011-08-31_20-52.wav” by hjwaters
+https://freesound.org/people/hjwaters/sounds/132592/
+Slowed and filtered metal jetty movement with a soft entrance and tail.
+
+DriveIdle — “Large ship engine running recorded in cabin” by timsc
+https://freesound.org/people/timsc/sounds/274490/
+Filtered the engine section into a low, continuous vibration.
+
+FieldResonance — “Deep Electromagnetic Low-Frequency Drone with Electrical Resonances” by bassimat
+https://freesound.org/people/bassimat/sounds/869334/
+A filtered, looped excerpt of the artist's processed electromagnetic recordings.
+
+OrbitalDrift — “Deep Space Radio Communication among Drones” by bassimat
+https://freesound.org/people/bassimat/sounds/854440/
+A long, band-limited stereo excerpt of the artist's soundscape for the forward window.

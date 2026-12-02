@@ -236,6 +236,7 @@ GameObject:
   - component: {fileID: 8715919356728185949}
   - component: {fileID: 1494058159154898040}
   - component: {fileID: 7325288096885476221}
+  - component: {fileID: 5901077451509008162}
   m_Layer: 0
   m_Name: MasterComputer
   m_TagString: Untagged
@@ -292,6 +293,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: SilentSuns.Menu::SilentSuns.Menu.MasterComputerInterference
   display: {fileID: 1494058159154898040}
   sound: {fileID: 8300000, guid: 824138cb0fb613340b161f6aed989ba1, type: 3}
+--- !u!114 &5901077451509008162
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8081459966854960384}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cf22b4993e08424587d219e9a4c036a9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: SilentSuns.Menu::SilentSuns.Menu.ShipAmbience
+  ventilation: {fileID: 8300000, guid: 58f6912ec1b6413a8da32f5956193b6f, type: 3}
+  machinery: {fileID: 8300000, guid: e0edc3651fa34f0c9369cf4e6d4459b4, type: 3}
+  driveIdle: {fileID: 8300000, guid: e6a84a7230084e3bbc43ebafd25b34ba, type: 3}
+  fieldResonance: {fileID: 8300000, guid: 8888a41e4314423f919770bcd956f39a, type: 3}
+  orbitalDrift: {fileID: 8300000, guid: 2b00f73ac364467e816453bf7bed8d54, type: 3}
+  hullSounds:
+  - {fileID: 8300000, guid: cefe02de04564eb38fa9b45d8c2508de, type: 3}
+  - {fileID: 8300000, guid: 442ab9f9043a4e2eb398d641abc8d6fb, type: 3}
 --- !u!1001 &4500750155248560749
 PrefabInstance:
   m_ObjectHideFlags: 0
