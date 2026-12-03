@@ -47,6 +47,7 @@ GameObject:
   - component: {fileID: 5348794204827691397}
   - component: {fileID: 2982956634249377485}
   - component: {fileID: 3152590022826582474}
+  - component: {fileID: 5837306823318788910}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -608,3 +609,18 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 895910280893659178, guid: 533bb4114450b4842ac4251d638e1130, type: 3}
   m_PrefabInstance: {fileID: 4740832784637707998}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &5837306823318788910
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2810187639565938681}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 82ec8485fa2541e4bac969955379ddd8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::PlanetAmbience
+  arcticHowl: {fileID: 8300000, guid: 4347cd7aa65d41b3a7f9eae89267ed08, type: 3}
+  iceWind: {fileID: 8300000, guid: 3bf3ff648b7e4a4eb505018573538d8b, type: 3}
+  lakeIce: {fileID: 8300000, guid: d2f38da4d56e42488d6f92c09cdc3e84, type: 3}
