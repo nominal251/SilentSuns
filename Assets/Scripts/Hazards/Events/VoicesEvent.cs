@@ -1,25 +1,29 @@
 using UnityEngine;
 using System.Collections;
 
-public class RandomShipAudioEvent : MonoBehaviour
+public class VoicesEvent : MonoBehaviour
 {
     [Header("Audio Location")]
     [SerializeField] private AudioSource audioSource;
     [SerializeField] private AudioClip[] audioClips;
 
     [Header("Random Event Settings")]
-    [SerializeField] private float minDelay = 10f;
-    [SerializeField] private float maxDelay = 30f;
-
-    [Range(0f, 100f)]
-    [SerializeField] private float eventChance = 100f;
-
-    [Header("Cooldown")]
-    [SerializeField] private float cooldown = 20f;
+    [SerializeField, Tooltip("The minimum amount of time it takes for the sound to play after the even triggers.")] private float minDelay = 10f;
+    [SerializeField, Tooltip("The maximum amount of time it takes for the sound to play after the even triggers.")] private float maxDelay = 30f;
+    [SerializeField, Tooltip("The amount of time it takes for the event to trigger again.")] private float cooldown = 20f;
+    [SerializeField, Range(0f, 100f), Tooltip("The chance the event triggers after entering the collider.")] private float eventChance = 100f;
 
     private bool playerInside;
     private bool onCooldown;
     private Coroutine eventRoutine;
+
+    private void Awake()
+    {
+        if(audioSource == null)
+        {
+            audioSource = gameObject.GetComponent<AudioSource>();
+        }
+    }
 
     private void OnTriggerEnter(Collider other)
     {
