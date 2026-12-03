@@ -67,7 +67,20 @@ namespace SilentSuns.Menu
                 leading=Mathf.Max(leading,Vector2.Dot(p,exitDirection));
             }
             nearest=new Vector2(Mathf.Clamp(0,minX,maxX),Mathf.Clamp(0,minY,maxY));
-            float delay=nearest.magnitude/WaveSpeed;
+            return WaveResponse(nearest.magnitude, leading, age, previousAge, departureAge, audible);
+        }
+
+        public float VisorResponse(Vector2 viewport, float age, float previousAge, float departureAge, float audible)
+        {
+            Vector3 center = camera.WorldToViewportPoint(origin);
+            if (center.z <= 0) return 0;
+            Vector2 offset = new Vector2((viewport.x - center.x) * camera.aspect, viewport.y - center.y);
+            return WaveResponse(offset.magnitude, Vector2.Dot(offset, exitDirection), age, previousAge, departureAge, audible);
+        }
+
+        private float WaveResponse(float distance, float leading, float age, float previousAge, float departureAge, float audible)
+        {
+            float delay=distance/WaveSpeed;
             float normal=Mathf.Max(Response(age-delay),Response(previousAge-delay))*audible;
             Vector4 pressure=PressureAt(delay);
             normal=Mathf.Max(normal,Mathf.Clamp01(pressure.x*.45f+Mathf.Abs(pressure.y)*1f));

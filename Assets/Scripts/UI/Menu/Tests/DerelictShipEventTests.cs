@@ -100,6 +100,50 @@ namespace SilentSuns.Menu.Tests
    }
   }
 
+  [UnityTest] public IEnumerator VitalsLeaveTheComputerViewAndRespondToShipPressure()
+  {
+   var panel = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Single(t => t.name == "Condition display");
+   var hud = panel.GetComponentInParent<Canvas>();
+   Assert.That(hud.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+   var computer = Object.FindFirstObjectByType<MasterComputerDisplay>();
+   var station = computer.GetComponentsInChildren<MonoBehaviour>().First(b => b != null && b.GetType().Name == "MasterComputerStation");
+   Vector3 navPosition = camera.transform.position;
+   camera.transform.position = computer.Screen.bounds.center - computer.Screen.transform.forward;
+   station.GetType().GetMethod("Interact").Invoke(station, new object[]{camera.gameObject});
+   yield return null;
+   yield return null;
+   Assert.That(computer.UI.InUse, Is.True);
+   Assert.That(hud.enabled, Is.False);
+   Assert.That(TerminalToolInput.TryExitOnEscape(), Is.True);
+   yield return null;
+   Assert.That(hud.enabled, Is.False);
+   yield return new WaitForSecondsRealtime(.75f);
+   Assert.That(hud.enabled, Is.True);
+   camera.transform.position = navPosition;
+   var normalScale = panel.localScale;
+   var percent = panel.Find("Percentage").GetComponent<TMPro.TMP_Text>();
+   string initialReading = percent.text;
+   bool reduced = GamePreferences.ReducedMotion;
+   try
+   {
+    GamePreferences.SetReducedMotion(false);
+    Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform), Is.True);
+    float deadline = Time.time + 12f;
+    while (panel.localScale.y > normalScale.y * .98f && Time.time < deadline) yield return null;
+    Assert.That(panel.localScale.y, Is.LessThan(normalScale.y * .98f));
+    Assert.That(percent.text, Is.EqualTo(initialReading));
+    GamePreferences.SetReducedMotion(true);
+    yield return null;
+    yield return null;
+    Assert.That(panel.localScale, Is.EqualTo(normalScale));
+    DerelictShipEvent.Active.Finish();
+    GamePreferences.SetReducedMotion(false);
+    yield return null;
+    Assert.That(panel.localScale, Is.EqualTo(normalScale));
+   }
+   finally { GamePreferences.SetReducedMotion(reduced); }
+  }
+
   [UnityTest] public IEnumerator NavigationStartsOnceAndRestoresOnInterruption()
   {
    var cameraData=camera.GetUniversalAdditionalCameraData();
@@ -145,6 +189,50 @@ namespace SilentSuns.Menu.Tests
    Assert.That(cameraData.requiresDepthOption,Is.EqualTo(originalDepth));
    Assert.That(DerelictShipEvent.TryStartNavigation(nav.transform),Is.False,"Once per run includes interrupted encounters.");
   }
+  [UnityTest] public IEnumerator CabinAmbienceTracksPowerAndStaysOnTheShip()
+  {
+   var cabin = Object.FindFirstObjectByType<ShipAmbience>();
+   var fan = cabin.transform.Find("Cabin ventilation").GetComponent<AudioSource>();
+   var console = cabin.transform.Find("Console machinery").GetComponent<AudioSource>();
+   var hull = cabin.transform.Find("Distant hull").GetComponent<AudioSource>();
+   var drive = cabin.transform.Find("Drive vibration").GetComponent<AudioSource>();
+   var field = cabin.transform.Find("Orbital resonance").GetComponent<AudioSource>();
+   var signal = cabin.transform.Find("Window signal").GetComponent<AudioSource>();
+   yield return new WaitForSeconds(1.6f);
+   Assert.That(fan.clip.name, Is.EqualTo("CabinVent"));
+   Assert.That(console.clip.name, Is.EqualTo("ConsoleFans"));
+   Assert.That(console.spatialBlend, Is.EqualTo(1f));
+   Assert.That(fan.outputAudioMixerGroup.name, Is.EqualTo("FX"));
+   Assert.That(hull.outputAudioMixerGroup, Is.EqualTo(console.outputAudioMixerGroup));
+   Assert.That(hull.isPlaying, Is.False);
+   Assert.That(fan.volume, Is.GreaterThan(console.volume));
+   Assert.That(console.volume, Is.Positive);
+   foreach (var layer in new[] { drive, field, signal })
+   {
+    Assert.That(layer.clip, Is.Not.Null);
+    Assert.That(layer.loop && layer.isPlaying, Is.True);
+    Assert.That(layer.outputAudioMixerGroup, Is.EqualTo(console.outputAudioMixerGroup));
+   }
+   float normalField = field.volume;
+   float normalSignal = signal.volume;
+   Assert.That(Vector3.Distance(signal.transform.position, window.bounds.center), Is.LessThan(.05f));
+   Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform), Is.True);
+   yield return new WaitForSeconds(2f);
+   Assert.That(fan.volume, Is.Zero);
+   Assert.That(console.volume, Is.Zero);
+   Assert.That(drive.volume, Is.Zero);
+   Assert.That(field.volume, Is.GreaterThan(0).And.LessThan(normalField));
+   Assert.That(signal.volume, Is.GreaterThan(0).And.LessThan(normalSignal));
+   DerelictShipEvent.Active.Finish();
+   yield return new WaitForSeconds(1.6f);
+   Assert.That(fan.volume, Is.Positive);
+   Assert.That(console.volume, Is.Positive);
+   game.EnterPlanetaryExploration();
+   yield return new WaitForSeconds(.85f);
+   Assert.That(fan.isPlaying || console.isPlaying || hull.isPlaying, Is.False);
+   Assert.That(drive.isPlaying || field.isPlaying || signal.isPlaying, Is.False);
+  }
+
   [UnityTest] public IEnumerator LeavingOrbitRestoresPowerAndRemovesCube()
   {
    Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform),Is.True);

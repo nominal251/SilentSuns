@@ -42,6 +42,7 @@ namespace SilentSuns.Menu
         public string Stage { get; private set; } = "Idle";
         public float PowerLevel => power == null ? 1 : power.Level;
         public Transform Cube => cube;
+        public float VisorResponse(Vector2 viewport) => resonance == null ? 0 : resonance.VisorResponse(viewport);
 
         public static bool TryStartNavigation(Transform source)
         {
