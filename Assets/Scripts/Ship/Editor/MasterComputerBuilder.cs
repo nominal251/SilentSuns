@@ -42,6 +42,15 @@ public static class MasterComputerBuilder
         light.enabled = false;
         var display = root.AddComponent<MasterComputerDisplay>();
         display.Configure(face.GetComponent<Renderer>());
+        const string ambience = "Assets/Audio/SFX/ShipAmbience/";
+        root.AddComponent<ShipAmbience>().Configure(
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "CabinVent.wav"),
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "ConsoleFans.wav"),
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "DriveIdle.ogg"),
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "FieldResonance.ogg"),
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "OrbitalDrift.ogg"),
+            new[] { AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "HullStrain.wav"),
+                    AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "DistantHullCall.wav") });
         display.ConfigureStartup(AssetDatabase.LoadAssetAtPath<Texture>("Assets/Art/Textures/Screens/ScreenIntrusion.png"));
         root.AddComponent<MasterComputerInterference>().Configure(display,
             AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/MasterComputer/ScreenIntrusion.mp3"));

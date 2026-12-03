@@ -71,7 +71,12 @@ namespace SilentSuns.Menu
                 }
             }
             foreach (var audio in Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None))
-                if (audio.gameObject.scene == scene && audio.loop && audio.isPlaying) hums.Add((audio, audio.volume));
+            {
+                if (audio.gameObject.scene != scene || !audio.loop || !audio.isPlaying) continue;
+                var cabin = audio.GetComponentInParent<ShipAmbience>();
+                if (cabin != null && cabin.ControlsPower(audio)) continue;
+                hums.Add((audio, audio.volume));
+            }
             foreach (var label in Object.FindObjectsByType<TMPro.TMP_Text>(FindObjectsSortMode.None))
             {
                 if (label.gameObject.scene != scene) continue;
