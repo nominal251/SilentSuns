@@ -15,7 +15,10 @@ namespace SilentSuns.Menu
         }
 
         private readonly List<MasterComputerRecord> logs = new List<MasterComputerRecord>();
+        private readonly List<MasterComputerRecord> archivedLogs = new List<MasterComputerRecord>();
+        private MasterComputerRecord surveyOrders;
         private readonly List<MasterComputerRecord> tools = new List<MasterComputerRecord>();
+        private readonly HashSet<MasterComputerRecord> viewedReports = new HashSet<MasterComputerRecord>();
         private readonly List<Alert> alerts = new List<Alert>();
         private readonly List<MasterComputerRecord> corruptedLogs = new List<MasterComputerRecord>();
         private object corruptionOwner;
@@ -34,7 +37,27 @@ namespace SilentSuns.Menu
         private float nextStartupRoll;
         public GameManager Game => game;
         public IReadOnlyList<MasterComputerRecord> Logs => logs;
+        public IReadOnlyList<MasterComputerRecord> ArchivedLogs => archivedLogs;
+        public int PendingLogCount => logs.Count - corruptedLogs.Count;
         public IReadOnlyList<MasterComputerRecord> Tools => tools;
+        public bool CatalogReady => game != null && game.Phase == GameManager.GamePhase.SystemComplete && !game.CatalogSubmitted;
+        public bool NeedsAttention(MasterComputerUI.ScreenPage page)
+        {
+            switch (page)
+            {
+                case MasterComputerUI.ScreenPage.Status: return CatalogReady;
+                case MasterComputerUI.ScreenPage.Logs: return PendingLogCount > 0;
+                case MasterComputerUI.ScreenPage.Tools: return tools.Count > viewedReports.Count;
+                case MasterComputerUI.ScreenPage.Alerts: return UnreadCount > 0;
+                default: return false;
+            }
+        }
+
+        public bool IsNewReport(MasterComputerRecord report) => !viewedReports.Contains(report);
+        public void ReadReport(int index)
+        {
+            if (index >= 0 && index < tools.Count && viewedReports.Add(tools[index])) Changed?.Invoke();
+        }
         public IReadOnlyList<Alert> Alerts => alerts;
         public int UnreadCount
         {
@@ -158,7 +181,39 @@ namespace SilentSuns.Menu
         }
 
         // Call after the player places a disk in the reader, not when walking near the disk.
-        public bool InsertDisk(MasterComputerRecord record) => AddRecord(record, MasterComputerRecord.RecordType.Log, logs);
+        public bool InsertDisk(MasterComputerRecord record) => record != null &&
+            !archivedLogs.Exists(r => r.id == record.id) && AddRecord(record, MasterComputerRecord.RecordType.Log, logs);
+
+        public void DeliverSurveyOrders()
+        {
+            var state = GameProgress.Orders;
+            if (state == GameProgress.SurveyOrders.Undelivered && GameProgress.HasCompletedGame) return;
+            surveyOrders = Resources.Load<MasterComputerRecord>("FirstSurvey");
+            if (state == GameProgress.SurveyOrders.Archived)
+            {
+                AddRecord(surveyOrders, MasterComputerRecord.RecordType.Log, archivedLogs);
+                return;
+            }
+            if (InsertDisk(surveyOrders) && state == GameProgress.SurveyOrders.Undelivered)
+                GameProgress.SetOrders(GameProgress.SurveyOrders.Pending);
+        }
+
+        public bool MarkLogRead(MasterComputerRecord record)
+        {
+            if (record == null || IsCorrupted(record) || !logs.Remove(record)) return false;
+            archivedLogs.Add(record);
+            if (record == surveyOrders) GameProgress.SetOrders(GameProgress.SurveyOrders.Archived);
+            Changed?.Invoke();
+            return true;
+        }
+        public bool MarkLogUnread(MasterComputerRecord record)
+        {
+            if (record == null || !archivedLogs.Remove(record)) return false;
+            logs.Insert(0, record);
+            if (record == surveyOrders) GameProgress.SetOrders(GameProgress.SurveyOrders.Pending);
+            Changed?.Invoke();
+            return true;
+        }
         public bool RegisterTool(MasterComputerRecord record) => AddRecord(record, MasterComputerRecord.RecordType.Tool, tools);
 
         private bool AddRecord(MasterComputerRecord record, MasterComputerRecord.RecordType type, List<MasterComputerRecord> list)
@@ -211,7 +266,8 @@ namespace SilentSuns.Menu
         private void ResetRun()
         {
             EndCorruption(corruptionOwner);
-            logs.Clear(); tools.Clear(); alerts.Clear(); hullWarning = intrusionShown = false; nextStartupRoll = 0;
+            viewedReports.Clear();
+            logs.Clear(); archivedLogs.Clear(); tools.Clear(); alerts.Clear(); hullWarning = intrusionShown = false; nextStartupRoll = 0;
             Changed?.Invoke();
         }
 

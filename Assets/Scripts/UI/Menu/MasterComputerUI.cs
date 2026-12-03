@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -49,6 +50,8 @@ namespace SilentSuns.Menu
         private string bootHistory;
         private CanvasGroup controls, pageFade, screenContents;
         private TerminalButton submit, reviewAlert, exit, previous, next;
+        private TerminalButton markRead, pendingLogs, activeFolder, archiveFolder;
+        private bool showingArchive;
         private RawImage intrusionImage;
         private Texture face;
         private float intrusionChance;
@@ -185,6 +188,7 @@ namespace SilentSuns.Menu
             pageRoot = TerminalUI.Rect("Page", main, .035f, .15f, .93f, .73f);
             pageFade = pageRoot.gameObject.AddComponent<CanvasGroup>();
             exit = Button(main, "EXIT COMPUTER", .76f, .906f, .205f, .065f, () => ExitRequested?.Invoke());
+            pendingLogs = Button(main, "OPEN PENDING LOGS  >", .035f, .906f, .33f, .065f, () => SelectPage(1));
             archiveSignal = Label(main, "Archive signal", "", .035f, .917f, .70f, .045f, 23);
             archiveSignal.raycastTarget = false;
             var finalSignal = TerminalUI.Rect("Final archive signal", screen, 0, 0, 1, 1);
@@ -364,6 +368,7 @@ namespace SilentSuns.Menu
             Ready = false; Power = 0; Warmup = 1;
             // The physical dial follows Page, so every way out returns it to 0 / Status.
             Page = ScreenPage.Status;
+            showingArchive = false;
             listPage = 0; selected = -1;
             screenContents.alpha = 0;
             bootRoot.gameObject.SetActive(false);
@@ -386,11 +391,13 @@ namespace SilentSuns.Menu
             if (page == (int)Page) return;
             if (pageChange != null) StopCoroutine(pageChange);
             Page = (ScreenPage)page;
+            showingArchive = false;
             listPage = 0; selected = -1;
             pageChange = StartCoroutine(SettleScreen(false));
         }
 
-        private string PageName => Page == ScreenPage.Tools ? "R&D" : Page.ToString().ToUpperInvariant();
+        public static string SectionName(ScreenPage page) => page == ScreenPage.Tools ? "R&D" : page.ToString().ToUpperInvariant();
+        private string PageName => SectionName(Page);
 
         private IEnumerator SettleScreen(bool fromBoot)
         {
@@ -489,7 +496,29 @@ namespace SilentSuns.Menu
             if (Ready && InUse && !Transitioning && !AlertBlocking && Data != null) Data.Game?.SubmitCatalog();
         }
 
-        private int Count => Data == null ? 0 : Page == ScreenPage.Logs ? Data.Logs.Count : Page == ScreenPage.Tools ? Data.Tools.Count : Data.Alerts.Count;
+        private IReadOnlyList<MasterComputerRecord> VisibleLogs => showingArchive ? Data.ArchivedLogs : Data.Logs;
+        private int Count => Data == null ? 0 : Page == ScreenPage.Logs ? VisibleLogs.Count : Page == ScreenPage.Tools ? Data.Tools.Count : Data.Alerts.Count;
+
+        private void OpenLogFolder(bool archive)
+        {
+            if (showingArchive == archive) return;
+            showingArchive = archive;
+            listPage = 0;
+            selected = -1;
+            BuildPage();
+            (archive ? archiveFolder : activeFolder).Select();
+        }
+
+        private void ChangeSelectedLogReadState()
+        {
+            if (Page != ScreenPage.Logs || selected < 0 || selected >= Count) return;
+            var record = Record(selected);
+            bool moved = showingArchive ? Data.MarkLogUnread(record) : Data.MarkLogRead(record);
+            if (!moved) return;
+            selected = -1;
+            BuildPage();
+            (showingArchive ? archiveFolder : activeFolder).Select();
+        }
 
         private void BuildList()
         {
@@ -497,8 +526,16 @@ namespace SilentSuns.Menu
             int count = Count;
             listCount = count;
             listPage = Mathf.Clamp(listPage, 0, Mathf.Max(0, (count - 1) / 6));
-            Section(list, Page == ScreenPage.Logs ? "LOG ARCHIVE" : Page == ScreenPage.Tools ? "R&D / EQUIPMENT" : "SHIP MESSAGES", PageColor);
-            recordCount = Label(list, "Count", Page == ScreenPage.Alerts ? $"{count:00} FILED / {Data?.UnreadCount ?? 0:00} UNREAD" : $"{count:00} RECORDS STORED", .055f, .14f, .89f, .06f, 21);
+            if (Page == ScreenPage.Logs)
+            {
+                activeFolder = Button(list, "ACTIVE", .025f, .018f, .46f, .10f, () => OpenLogFolder(false));
+                archiveFolder = Button(list, "ARCHIVED", .515f, .018f, .46f, .10f, () => OpenLogFolder(true));
+                TerminalUI.Panel("Current folder", list, showingArchive ? .515f : .025f, .117f, .46f, .006f, PageColor).raycastTarget = false;
+            }
+            else Section(list, Page == ScreenPage.Tools ? "R&D / EQUIPMENT" : "SHIP MESSAGES", PageColor);
+            string countText = Page == ScreenPage.Alerts ? $"{count:00} FILED / {Data?.UnreadCount ?? 0:00} UNREAD" :
+                $"{count:00} {(count == 1 ? "RECORD" : "RECORDS")}";
+            recordCount = Label(list, "Count", countText, .055f, .14f, .89f, .06f, 21);
             recordCount.color = muted;
             System.Array.Clear(recordMarks, 0, recordMarks.Length);
             System.Array.Clear(recordLabels, 0, recordLabels.Length);
@@ -506,6 +543,7 @@ namespace SilentSuns.Menu
             {
                 int index = i;
                 string title = Page == ScreenPage.Alerts ? (Data.Alerts[i].read ? "  " : "! ") + Data.Alerts[i].title : Record(i).title;
+                if (Page == ScreenPage.Tools && Data.IsNewReport(Record(i))) title = "* " + title;
                 float y = .23f + (i % 6) * .103f;
                 var button = Button(list, $"{i + 1:00}  " + Upper(title), .045f, y, .91f, .093f, () => SelectRecord(index));
                 var colors = button.colors;
@@ -525,7 +563,7 @@ namespace SilentSuns.Menu
             if (count == 0)
             {
                 Drawing(list, "Empty archive symbol", Page == ScreenPage.Logs ? MasterComputerGraphic.Drawing.Disk : Page == ScreenPage.Tools ? MasterComputerGraphic.Drawing.Report : MasterComputerGraphic.Drawing.Clear, .33f, .38f, .34f, .21f, PageColor);
-                var emptyLabel = Label(list, "Empty archive", Page == ScreenPage.Logs ? "READER STANDBY" : Page == ScreenPage.Tools ? "NO REPORTS FILED" : "NO MESSAGES", .06f, .64f, .88f, .10f, 24);
+                var emptyLabel = Label(list, "Empty archive", Page == ScreenPage.Logs ? (showingArchive ? "NO FILED LOGS" : "NO PENDING LOGS") : Page == ScreenPage.Tools ? "NO REPORTS FILED" : "NO MESSAGES", .06f, .64f, .88f, .10f, 24);
                 emptyLabel.alignment = TextAlignmentOptions.Center;
                 emptyLabel.color = muted;
             }
@@ -542,9 +580,9 @@ namespace SilentSuns.Menu
             if (selected >= 0 && selected < count) ShowRecord(selected);
             else
             {
-                detailTitle.text = count == 0 ? (Page == ScreenPage.Alerts ? "NO SHIP ALERTS" : Page == ScreenPage.Logs ? "ARCHIVE EMPTY" : "AWAITING FIELD REPORTS") : "SELECT A RECORD";
+                detailTitle.text = count == 0 ? (Page == ScreenPage.Alerts ? "NO SHIP ALERTS" : Page == ScreenPage.Logs ? (showingArchive ? "ARCHIVE EMPTY" : "ALL CLEAR") : "AWAITING FIELD REPORTS") : "SELECT A RECORD";
                 detailMeta.text = "";
-                details.text = count > 0 ? "CHOOSE AN ENTRY ON THE LEFT." : Page == ScreenPage.Logs ? "INSERT A DISK IN THE CONSOLE READER TO ADD A LOG." : Page == ScreenPage.Tools ? "COLLECTED TOOL REPORTS WILL APPEAR HERE." : "NEW SHIP MESSAGES WILL APPEAR HERE.";
+                details.text = count > 0 ? "CHOOSE AN ENTRY ON THE LEFT." : Page == ScreenPage.Logs ? (showingArchive ? "LOGS YOU MARK AS READ ARE FILED HERE." : "OPEN ARCHIVED TO READ FILED LOGS.") : Page == ScreenPage.Tools ? "COLLECTED TOOL REPORTS WILL APPEAR HERE." : "NEW SHIP MESSAGES WILL APPEAR HERE.";
                 if (Page == ScreenPage.Alerts && count == 0)
                 {
                     recordSymbol.drawing = MasterComputerGraphic.Drawing.Clear;
@@ -572,7 +610,9 @@ namespace SilentSuns.Menu
                 TerminalUI.Panel("Document metadata", right, .04f, .31f, .92f, .14f, panel);
                 detailMeta = Label(right, "Record details", "", .055f, .315f, .89f, .13f, 23);
                 bodyY = .50f;
-                Label(right, "Document footer", "LOCAL ARCHIVE / READ ONLY", .04f, .94f, .92f, .045f, 18).color = muted;
+                markRead = Button(right, showingArchive ? "MARK AS UNREAD" : "MARK AS READ", .57f, .897f, .39f, .085f, ChangeSelectedLogReadState);
+                markRead.gameObject.SetActive(false);
+                if (showingArchive) Label(right, "Document footer", "FILED / READ", .04f, .94f, .49f, .045f, 18).color = muted;
             }
             else if (Page == ScreenPage.Tools)
             {
@@ -599,7 +639,8 @@ namespace SilentSuns.Menu
             detailTitle.overflowMode = TextOverflowModes.Ellipsis;
             detailTitle.maxVisibleLines = 2;
             detailMeta.color = muted;
-            detailScroll = TerminalUI.Scroll(right, .04f, bodyY, .92f, .91f - bodyY, out detailContent);
+            float bodyEnd = Page == ScreenPage.Logs ? .88f : .91f;
+            detailScroll = TerminalUI.Scroll(right, .04f, bodyY, .92f, bodyEnd - bodyY, out detailContent);
             redactionRoot = TerminalUI.Rect("Unreadable sectors", right, .04f, bodyY + .16f, .92f, .22f);
             for (int row = 0; row < 5; row++)
             {
@@ -626,7 +667,7 @@ namespace SilentSuns.Menu
             corruptionText.AttachToScreen(controls.transform);
         }
 
-        private MasterComputerRecord Record(int index) => Page == ScreenPage.Logs ? Data.Logs[index] : Data.Tools[index];
+        private MasterComputerRecord Record(int index) => Page == ScreenPage.Logs ? VisibleLogs[index] : Data.Tools[index];
         private void TurnList(int direction) { listPage += direction; BuildPage(); }
 
         public void SelectRecord(int index)
@@ -646,6 +687,12 @@ namespace SilentSuns.Menu
             for (int i = 0; i < recordMarks.Length; i++)
                 if (recordMarks[i] != null) recordMarks[i].enabled = listPage * 6 + i == selected;
             if (Page == ScreenPage.Alerts) Data.ReadAlert(index);
+            if (Page == ScreenPage.Tools)
+            {
+                Data.ReadReport(index);
+                if (index / 6 == listPage)
+                    recordLabels[index % 6].text = $"{index + 1:00}  " + Upper(Record(index).title);
+            }
         }
 
         private void ShowRecord(int index)
@@ -653,6 +700,8 @@ namespace SilentSuns.Menu
             recordStamp.color = PageColor;
             detailTitle.maxVisibleCharacters = int.MaxValue;
             deniedRecord = Page == ScreenPage.Logs && Data.IsCorrupted(Record(index));
+            if (Page == ScreenPage.Logs)
+                markRead.gameObject.SetActive(!deniedRecord);
             if (corruptionText != null) corruptionText.gameObject.SetActive(false);
             if (redactionRoot != null) redactionRoot.gameObject.SetActive(deniedRecord);
             if (deniedRecord)
@@ -740,7 +789,7 @@ namespace SilentSuns.Menu
         private void Update()
         {
             if (controls == null || !Ready || Transitioning) return;
-            if (Data != null && Data.CorruptionEnding && Page == ScreenPage.Logs && selected >= Count)
+            if (Data != null && Data.CorruptionEnding && Page == ScreenPage.Logs && !showingArchive && selected >= Count)
             {
                 selected = Count - 1;
                 if (selected >= 0 && !Data.IsCorrupted(Record(selected)))
@@ -954,12 +1003,14 @@ namespace SilentSuns.Menu
             surveyFill.rectTransform.anchorMax = new Vector2(total > 0 ? Mathf.Clamp01((float)catalogued / total) : 0, 1);
             survey.text = progress;
             catalogState.text = game.CatalogSubmitted ? "CATALOG ACCEPTED" : game.Phase == GameManager.GamePhase.SystemComplete ? "READY FOR SUBMISSION" : "COMPLETE REQUIRED SCANS TO SUBMIT";
-            submit.interactable = InUse && !AlertBlocking && game.Phase == GameManager.GamePhase.SystemComplete && !game.CatalogSubmitted;
+            submit.interactable = InUse && !AlertBlocking && Data.CatalogReady;
         }
 
         private void RefreshGate()
         {
             bool alert = Ready && !Transitioning && AlertBlocking;
+            pendingLogs.gameObject.SetActive(Ready && Page == ScreenPage.Status && Data != null &&
+                Data.PendingLogCount > 0 && !Data.CorruptionActive && !alert);
             controls.interactable = controls.blocksRaycasts = Ready && InUse && !alert;
             // Exit stays available while page controls wait for their new content.
             pageFade.interactable = pageFade.blocksRaycasts = Ready && InUse && !Transitioning && !alert;
