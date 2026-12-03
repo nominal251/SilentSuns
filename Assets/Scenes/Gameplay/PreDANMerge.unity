@@ -2378,6 +2378,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7f5287c7ad5ed94d95d4995be952960, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlipSwitch2
+  onInteracted:
+    m_PersistentCalls:
+      m_Calls: []
   lever: {fileID: 198681786}
   offRotation: {x: -45, y: 0, z: 0}
   onRotation: {x: 45, y: 0, z: 0}
@@ -16876,6 +16879,63 @@ Transform:
   m_Children: []
   m_Father: {fileID: 963310424}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1416820174
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 229200718481464561, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_Name
+      value: ShadowManEventObject
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.010104418
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 1.12662
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -17.30056
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 2218467421681550465, guid: fef830bda09aae146a997dab26950d5f, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: fef830bda09aae146a997dab26950d5f, type: 3}
 --- !u!1 &1424325596
 GameObject:
   m_ObjectHideFlags: 0
@@ -24359,6 +24419,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7f5287c7ad5ed94d95d4995be952960, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FlipSwitch2
+  onInteracted:
+    m_PersistentCalls:
+      m_Calls: []
   lever: {fileID: 1958566938}
   offRotation: {x: -45, y: 0, z: 0}
   onRotation: {x: 45, y: 0, z: 0}
@@ -25138,6 +25201,8 @@ MonoBehaviour:
   eventDefinitions:
   - {fileID: 11400000, guid: 98fba13922ee2b34da891047acf17535, type: 2}
   - {fileID: 11400000, guid: f1f468ff8da09114b81ed4022b8255a6, type: 2}
+  - {fileID: 11400000, guid: 2513c3555bd6f944985305fb69663808, type: 2}
+  - {fileID: 11400000, guid: d0a7901adb1c77140847b66f4c546373, type: 2}
   spookChanceAtZeroWeirdness: 0.03
   spookChanceAtMaxWeirdness: 1
   minimumSecondsBetweenSpooks: 30
@@ -27482,6 +27547,10 @@ PrefabInstance:
       value: EMPEvent
       objectReference: {fileID: 0}
     - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: empMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: 16ead86cbe756a94bbbde5deba33fabf, type: 2}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
       propertyPath: flickerDuration
       value: 3
       objectReference: {fileID: 0}
@@ -27493,6 +27562,10 @@ PrefabInstance:
       propertyPath: lightsOutMaterial
       value: 
       objectReference: {fileID: 2100000, guid: 16ead86cbe756a94bbbde5deba33fabf, type: 2}
+    - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
+      propertyPath: screenOffMaterial
+      value: 
+      objectReference: {fileID: 2100000, guid: 24177a26e13d86640afe7584de5ba8f1, type: 2}
     - target: {fileID: 2444189462750004147, guid: 2d6b9539004ab364cac33804f36d5170, type: 3}
       propertyPath: screens.Array.size
       value: 10
@@ -28289,3 +28362,4 @@ SceneRoots:
   - {fileID: 2028602753}
   - {fileID: 92305191}
   - {fileID: 5947894118614547091}
+  - {fileID: 1416820174}
