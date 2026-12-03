@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2a89bf184b6ea443a205c2635ebd1be, type: 3}
+  m_Name: FirstSurvey
+  m_EditorClassIdentifier: SilentSuns.Menu::SilentSuns.Menu.MasterComputerRecord
+  type: 0
+  id: arcadia-first-survey
+  title: First survey orders
+  author: Arcadia / Survey Control
+  recordedAt: Wake cycle 01
+  body: "Welcome aboard the Arcadia. Your assignment is to catalog the 41 Magos system.\n\nFirst stop: the wide-field scanner. Exit this computer. When the scanner reads POS CONFIRM READY, press CONFIRM to mark the planet.\n\nAt navigation, set course for the contact. In orbit, run the waveform and composition scans. These orders stay in Logs."
