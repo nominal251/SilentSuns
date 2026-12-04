@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 namespace SilentSuns.Menu
@@ -13,6 +14,40 @@ namespace SilentSuns.Menu
         private bool introShipLoaded;
         private bool sceneAlreadyLoading;
         private bool failurePending;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [SerializeField] private GameEventDefinition corruptionTestEvent;
+        [SerializeField] private GameEventDefinition derelictTestEvent;
+
+        private void CheckShipTestKeys()
+        {
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return;
+            bool corruption = keyboard.digit1Key.wasPressedThisFrame;
+            if (!corruption && !keyboard.digit2Key.wasPressedThisFrame) return;
+            var scene = SceneManager.GetActiveScene();
+            if (scene.name != TerminalShipIntro.ShipScene || events.Suspended || failurePending ||
+                TerminalShipIntro.BlocksInput || TerminalTransition.IsActive ||
+                (game.Phase != GameManager.GamePhase.SystemExploration && game.Phase != GameManager.GamePhase.SystemComplete)) return;
+
+            var data = game.GetComponent<MasterComputerData>();
+            if (data != null && data.CorruptionActive) return;
+            if (corruption)
+            {
+                foreach (var display in FindObjectsByType<MasterComputerDisplay>(FindObjectsSortMode.None))
+                {
+                    if (display.gameObject.scene != scene || display.UI == null || display.UI.Data == null) continue;
+                    events.TryDevTestSpecific(corruptionTestEvent, MasterComputerCorruption.TriggerId, display.transform);
+                    return;
+                }
+            }
+            else if (Camera.main != null)
+            {
+                var window = DerelictShipEvent.FindWindow(scene);
+                if (window != null)
+                    events.TryDevTestSpecific(derelictTestEvent, DerelictShipEvent.TriggerId, window.transform);
+            }
+        }
+#endif
 
         public static string RestartScene { get; private set; } = "PreDANMerge";
         public static bool IsSurveyScene(string name) => name == "PreDANMerge"
@@ -56,7 +91,7 @@ namespace SilentSuns.Menu
             if (scene.name == "MainMenu")
             {
                 var session = EnsureSession();
-                RestartScene = "SampleScene";
+                RestartScene = TerminalShipIntro.ShipScene;
                 session.waitingForIntro = true;
                 session.introShipLoaded = false;
                 session.failurePending = false;
@@ -66,9 +101,9 @@ namespace SilentSuns.Menu
             else if (IsSurveyScene(scene.name))
             {
                 var session = EnsureSession();
-                // MainMenu loads this scene early so it can use the telescope screen.
+                // MainMenu loads the ship early so it can use the master computer.
                 // That does not start the run. Begin Survey and the handoff do that.
-                if (scene.name == "SampleScene" && session.waitingForIntro && !session.introShipLoaded)
+                if (scene.name == TerminalShipIntro.ShipScene && session.waitingForIntro && !session.introShipLoaded)
                 {
                     session.introShipLoaded = true;
                     return;
@@ -80,7 +115,7 @@ namespace SilentSuns.Menu
                     session.game.Phase == GameManager.GamePhase.Ending)
                     StartNewRun();
                 ShipReady();
-                if (scene.name != "SampleScene") session.game.EnterPlanetaryExploration();
+                if (scene.name != TerminalShipIntro.ShipScene) session.game.EnterPlanetaryExploration();
                 else session.game.ReturnToSystemExploration();
             }
             else if (scene.name == "GameOverScene" || scene.name == "VictoryScene")
@@ -89,7 +124,7 @@ namespace SilentSuns.Menu
 
         private static void ActiveSceneChanged(Scene previous, Scene next)
         {
-            if (next.name == "SampleScene" && instance != null)
+            if (next.name == TerminalShipIntro.ShipScene && instance != null && !instance.waitingForIntro)
                 instance.game.ReturnToSystemExploration();
         }
 
@@ -109,8 +144,7 @@ namespace SilentSuns.Menu
         {
             // The intro already loaded the ship; restart already has a scene transition.
             if (waitingForIntro || sceneAlreadyLoading || TerminalTransition.IsActive) return;
-            // SampleScene is the current prototype system. A generator can replace this load later.
-            TerminalTransition.LoadScene("SampleScene");
+            TerminalTransition.LoadScene(TerminalShipIntro.ShipScene);
         }
 
         public static void ShipReady()
@@ -134,7 +168,7 @@ namespace SilentSuns.Menu
 
         private void RefreshEventGate()
         {
-            events.Suspended = !IsPlaying || TerminalPause.BlocksGameplayInput;
+            events.Suspended = !IsPlaying || TerminalPause.BlocksGameplayInput || DerelictShipEvent.PowerInterrupted;
         }
 
         private void QueueFailure() { failurePending = true; }
@@ -146,6 +180,9 @@ namespace SilentSuns.Menu
         private void Update()
         {
             RefreshEventGate();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            CheckShipTestKeys();
+#endif
             if (!failurePending || events.Suspended) return;
             failurePending = false;
             if (game.Resources.IsOxygenDepleted || game.Resources.HullPips == 0)

@@ -80,7 +80,8 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   gameManager: {fileID: 11400002}
-  eventDefinitions: []
+  eventDefinitions:
+  - {fileID: 11400000, guid: 35d5888fe64043c2b15a809c1964e05a, type: 2}
   spookChanceAtZeroWeirdness: 0.03
   spookChanceAtMaxWeirdness: 1
   minimumSecondsBetweenSpooks: 30
@@ -96,3 +97,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 534c4cd26b034499b1b7de8e3950ff6b, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  corruptionTestEvent: {fileID: 11400000, guid: 35d5888fe64043c2b15a809c1964e05a, type: 2}
+  derelictTestEvent: {fileID: 11400000, guid: da35a32ccd890624c8ac37bc65e4d7a1, type: 2}

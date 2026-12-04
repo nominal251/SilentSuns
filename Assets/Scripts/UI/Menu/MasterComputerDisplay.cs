@@ -15,6 +15,7 @@ namespace SilentSuns.Menu
         public RenderTexture Texture { get; private set; }
         public Material EffectMaterial { get; private set; }
         public Renderer Screen => screen;
+        public float ShipPower { get; set; } = 1;
         private GameObject content;
         private Material previousMaterial;
         private float nextFault, rippleStarted = -100, rippleDuration = 1, rippleAmount;
@@ -97,12 +98,18 @@ namespace SilentSuns.Menu
             float ripple = still || !UI.InUse ? 0 : envelope * (UI.Transitioning ? .95f : rippleAmount);
             // A small sync hiccup rides the ripple; the much stronger scare stays separate.
             float slip = UI.Transitioning && phase > .30f && phase < .48f ? .35f : 0;
+            float corruption = still || UI.Data == null || !UI.Ready || !UI.InUse ? 0 : UI.Data.CorruptionSignal;
+            if (corruption > .01f)
+            {
+                phase = Mathf.Repeat(UI.Data.CorruptionPosition * .22f, 1);
+                ripple = Mathf.Max(ripple, corruption * (UI.ArchivePossessed ? .2f : .9f));
+            }
             EffectMaterial.SetVector("_DisturbanceRegion", new Vector4(.5f, Mathf.Lerp(-.1f, 1.1f, phase), .6f, .04f));
             EffectMaterial.SetFloat("_SyncRipple", ripple);
             EffectMaterial.SetFloat("_SyncPhase", phase);
             EffectMaterial.SetFloat("_SignalLevel", 1 - ripple * strength * (UI.Transitioning ? .18f : .035f));
             EffectMaterial.SetFloat("_ClearDisplay", TerminalSettings.EffectsSuspended ? 1 : 0);
-            EffectMaterial.SetFloat("_Power", UI.Power);
+            EffectMaterial.SetFloat("_Power", UI.Power * ShipPower * (1 - (UI.Data == null ? 0 : UI.Data.CorruptionBlackout)));
             EffectMaterial.SetFloat("_Warmup", GamePreferences.ReducedMotion ? 0 : UI.Warmup);
             EffectMaterial.SetFloat("_DisplayTime", still ? 0 : Time.unscaledTime);
             EffectMaterial.SetFloat("_ScanStrength", profile.scanlines * strength);
@@ -116,6 +123,14 @@ namespace SilentSuns.Menu
             EffectMaterial.SetFloat("_InterferenceStrength", still ? 0 : strength);
             EffectMaterial.SetFloat("_Disturbance", still ? 0 : slip);
             EffectMaterial.SetFloat("_HandoffFault", still ? 0 : UI.FaultStrength);
+            EffectMaterial.SetFloat("_ArchiveFault", corruption * (UI.ArchivePossessed ? .06f : UI.ReadingCorruptedLog ? .35f : .12f));
+            EffectMaterial.SetFloat("_ArchiveTime", still || UI.Data == null ? 0 : UI.Data.CorruptionPosition);
+            EffectMaterial.SetFloat("_ArchiveMode", Mathf.Max(0, UI.CorruptionVariant));
+            EffectMaterial.SetFloat("_ArchiveExit", still || UI.Data == null ? 0 :
+                UI.Data.CorruptionExitGlitch * (UI.Data.CorruptionExitMessage ? .70f : 1));
+            EffectMaterial.SetFloat("_ArchiveCollapse", still || UI.Data == null ? 0 : UI.Data.CorruptionExitCollapse);
+            EffectMaterial.SetFloat("_ArchivePossession", UI.ArchivePossessed && UI.InUse && UI.Ready ? 1 : 0);
+            EffectMaterial.SetColor("_ArchiveTint", UI.PossessionTint);
             EffectMaterial.SetFloat("_DiagnosticGlitch", 0);
         }
 

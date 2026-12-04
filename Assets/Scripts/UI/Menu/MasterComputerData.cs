@@ -15,15 +15,49 @@ namespace SilentSuns.Menu
         }
 
         private readonly List<MasterComputerRecord> logs = new List<MasterComputerRecord>();
+        private readonly List<MasterComputerRecord> archivedLogs = new List<MasterComputerRecord>();
+        private MasterComputerRecord surveyOrders;
         private readonly List<MasterComputerRecord> tools = new List<MasterComputerRecord>();
+        private readonly HashSet<MasterComputerRecord> viewedReports = new HashSet<MasterComputerRecord>();
         private readonly List<Alert> alerts = new List<Alert>();
+        private readonly List<MasterComputerRecord> corruptedLogs = new List<MasterComputerRecord>();
+        private object corruptionOwner;
+        public bool CorruptionActive => corruptionOwner != null;
+        public float CorruptionSignal { get; private set; }
+        public float CorruptionPosition { get; private set; }
+        public bool CorruptionEnding { get; private set; }
+        public bool CorruptionExitMessage { get; private set; }
+        public float CorruptionBlackout { get; private set; }
+        public float CorruptionExitGlitch { get; private set; }
+        public float CorruptionExitCollapse { get; private set; }
+        public event Action CorruptedReadAttempted;
         private GameManager game;
         private bool hullWarning;
         private bool intrusionShown;
         private float nextStartupRoll;
         public GameManager Game => game;
         public IReadOnlyList<MasterComputerRecord> Logs => logs;
+        public IReadOnlyList<MasterComputerRecord> ArchivedLogs => archivedLogs;
+        public int PendingLogCount => logs.Count - corruptedLogs.Count;
         public IReadOnlyList<MasterComputerRecord> Tools => tools;
+        public bool CatalogReady => game != null && game.Phase == GameManager.GamePhase.SystemComplete && !game.CatalogSubmitted;
+        public bool NeedsAttention(MasterComputerUI.ScreenPage page)
+        {
+            switch (page)
+            {
+                case MasterComputerUI.ScreenPage.Status: return CatalogReady;
+                case MasterComputerUI.ScreenPage.Logs: return PendingLogCount > 0;
+                case MasterComputerUI.ScreenPage.Tools: return tools.Count > viewedReports.Count;
+                case MasterComputerUI.ScreenPage.Alerts: return UnreadCount > 0;
+                default: return false;
+            }
+        }
+
+        public bool IsNewReport(MasterComputerRecord report) => !viewedReports.Contains(report);
+        public void ReadReport(int index)
+        {
+            if (index >= 0 && index < tools.Count && viewedReports.Add(tools[index])) Changed?.Invoke();
+        }
         public IReadOnlyList<Alert> Alerts => alerts;
         public int UnreadCount
         {
@@ -35,6 +69,81 @@ namespace SilentSuns.Menu
             }
         }
         public event Action Changed;
+
+        public bool BeginCorruption(object owner)
+        {
+            if (owner == null || CorruptionActive) return false;
+            corruptionOwner = owner;
+            Changed?.Invoke();
+            return true;
+        }
+
+        public void RevealCorruptedLog(object owner)
+        {
+            if (owner == null || corruptionOwner != owner || CorruptionEnding || corruptedLogs.Count >= 4) return;
+            var record = ScriptableObject.CreateInstance<MasterComputerRecord>();
+            record.hideFlags = HideFlags.DontSave;
+            record.type = MasterComputerRecord.RecordType.Log;
+            record.id = "corrupted-" + Guid.NewGuid().ToString("N");
+            record.title = "[REDACTED]";
+            corruptedLogs.Add(record);
+            logs.Add(record);
+            Changed?.Invoke();
+        }
+
+        public bool IsCorrupted(MasterComputerRecord record) => record != null && corruptedLogs.Contains(record);
+        public int CorruptionVariant(MasterComputerRecord record) => record == null ? -1 : corruptedLogs.IndexOf(record);
+
+        public void AttemptCorruptedRead(MasterComputerRecord record)
+        {
+            if (!CorruptionEnding && IsCorrupted(record)) CorruptedReadAttempted?.Invoke();
+        }
+
+        public void SetCorruptionEnding(object owner, float blackout, float glitch, float collapse = 0, bool message = false)
+        {
+            if (owner == null || corruptionOwner != owner) return;
+            CorruptionEnding = true;
+            CorruptionExitMessage = message;
+            CorruptionBlackout = Mathf.Clamp01(blackout);
+            CorruptionExitGlitch = Mathf.Clamp01(glitch);
+            CorruptionExitCollapse = Mathf.Clamp01(collapse);
+        }
+
+        public void ClearCorruptedRecords(object owner)
+        {
+            if (owner == null || corruptionOwner != owner) return;
+            foreach (var record in corruptedLogs)
+            {
+                logs.Remove(record);
+                Destroy(record);
+            }
+            corruptedLogs.Clear();
+            Changed?.Invoke();
+        }
+
+        public void SetCorruptionSignal(object owner, float strength, float position)
+        {
+            if (owner == null || corruptionOwner != owner) return;
+            CorruptionSignal = Mathf.Clamp01(strength);
+            CorruptionPosition = position;
+        }
+
+        public void EndCorruption(object owner)
+        {
+            if (owner == null || corruptionOwner != owner) return;
+            foreach (var record in corruptedLogs)
+            {
+                logs.Remove(record);
+                Destroy(record);
+            }
+            corruptedLogs.Clear();
+            corruptionOwner = null;
+            CorruptionEnding = false;
+            CorruptionExitMessage = false;
+            CorruptionBlackout = CorruptionExitGlitch = CorruptionExitCollapse = 0;
+            CorruptionSignal = CorruptionPosition = 0;
+            Changed?.Invoke();
+        }
 
         // One in 1,000 eligible starts by default. Reopening quickly cannot reroll it.
         // Once it happens, it cannot happen again until a new run.
@@ -72,7 +181,39 @@ namespace SilentSuns.Menu
         }
 
         // Call after the player places a disk in the reader, not when walking near the disk.
-        public bool InsertDisk(MasterComputerRecord record) => AddRecord(record, MasterComputerRecord.RecordType.Log, logs);
+        public bool InsertDisk(MasterComputerRecord record) => record != null &&
+            !archivedLogs.Exists(r => r.id == record.id) && AddRecord(record, MasterComputerRecord.RecordType.Log, logs);
+
+        public void DeliverSurveyOrders()
+        {
+            var state = GameProgress.Orders;
+            if (state == GameProgress.SurveyOrders.Undelivered && GameProgress.HasCompletedGame) return;
+            surveyOrders = Resources.Load<MasterComputerRecord>("FirstSurvey");
+            if (state == GameProgress.SurveyOrders.Archived)
+            {
+                AddRecord(surveyOrders, MasterComputerRecord.RecordType.Log, archivedLogs);
+                return;
+            }
+            if (InsertDisk(surveyOrders) && state == GameProgress.SurveyOrders.Undelivered)
+                GameProgress.SetOrders(GameProgress.SurveyOrders.Pending);
+        }
+
+        public bool MarkLogRead(MasterComputerRecord record)
+        {
+            if (record == null || IsCorrupted(record) || !logs.Remove(record)) return false;
+            archivedLogs.Add(record);
+            if (record == surveyOrders) GameProgress.SetOrders(GameProgress.SurveyOrders.Archived);
+            Changed?.Invoke();
+            return true;
+        }
+        public bool MarkLogUnread(MasterComputerRecord record)
+        {
+            if (record == null || !archivedLogs.Remove(record)) return false;
+            logs.Insert(0, record);
+            if (record == surveyOrders) GameProgress.SetOrders(GameProgress.SurveyOrders.Pending);
+            Changed?.Invoke();
+            return true;
+        }
         public bool RegisterTool(MasterComputerRecord record) => AddRecord(record, MasterComputerRecord.RecordType.Tool, tools);
 
         private bool AddRecord(MasterComputerRecord record, MasterComputerRecord.RecordType type, List<MasterComputerRecord> list)
@@ -124,7 +265,9 @@ namespace SilentSuns.Menu
 
         private void ResetRun()
         {
-            logs.Clear(); tools.Clear(); alerts.Clear(); hullWarning = intrusionShown = false; nextStartupRoll = 0;
+            EndCorruption(corruptionOwner);
+            viewedReports.Clear();
+            logs.Clear(); archivedLogs.Clear(); tools.Clear(); alerts.Clear(); hullWarning = intrusionShown = false; nextStartupRoll = 0;
             Changed?.Invoke();
         }
 
@@ -140,6 +283,6 @@ namespace SilentSuns.Menu
                 game.Resources.HullChanged -= HullChanged;
             }
         }
-        private void OnDestroy() => Disconnect();
+        private void OnDestroy() { EndCorruption(corruptionOwner); Disconnect(); }
     }
 }

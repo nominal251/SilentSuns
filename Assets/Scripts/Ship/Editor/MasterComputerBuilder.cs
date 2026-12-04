@@ -31,22 +31,22 @@ public static class MasterComputerBuilder
         face.transform.rotation = Quaternion.Euler(0, 180, 0);
         face.transform.localScale = new Vector3(glass.bounds.size.x * .985f, glass.bounds.size.y * .985f, 1);
         face.tag = "Interactable";
-        var light = new GameObject("Alert light", typeof(Light)).GetComponent<Light>();
-        light.transform.SetParent(root.transform, false);
-        light.transform.localPosition = new Vector3(0, -.32f, .48f);
-        // Keep console lighting together for the upcoming console model replacement.
-        light.transform.SetParent(root.transform.Find("MasterComputer_Console"), true);
-        light.type = LightType.Point;
-        light.color = Color.red;
-        light.range = .55f;
-        light.enabled = false;
         var display = root.AddComponent<MasterComputerDisplay>();
         display.Configure(face.GetComponent<Renderer>());
+        const string ambience = "Assets/Audio/SFX/ShipAmbience/";
+        root.AddComponent<ShipAmbience>().Configure(
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "CabinVent.wav"),
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "ConsoleFans.wav"),
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "DriveIdle.ogg"),
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "FieldResonance.ogg"),
+            AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "OrbitalDrift.ogg"),
+            new[] { AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "HullStrain.wav"),
+                    AssetDatabase.LoadAssetAtPath<AudioClip>(ambience + "DistantHullCall.wav") });
         display.ConfigureStartup(AssetDatabase.LoadAssetAtPath<Texture>("Assets/Art/Textures/Screens/ScreenIntrusion.png"));
         root.AddComponent<MasterComputerInterference>().Configure(display,
             AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/MasterComputer/ScreenIntrusion.mp3"));
         var station = face.AddComponent<MasterComputerStation>();
-        station.Configure(display, light);
+        MountIndicator(root.transform, station, display);
         var selector = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/Meshes/Buttons/RotarySwitch_4_Notches.fbx"));
         selector.name = "Page selector";
         selector.transform.SetParent(root.transform, false);
@@ -89,6 +89,21 @@ public static class MasterComputerBuilder
     {
         var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path));
         model.transform.SetParent(parent, true);
+    }
+
+    public static void MountIndicator(Transform root, MasterComputerStation station, MasterComputerDisplay display)
+    {
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Ship/MasterComputer/Panel Indicator.prefab");
+        var indicator = (GameObject)PrefabUtility.InstantiatePrefab(prefab, root);
+        var screen = display.Screen.transform;
+        var size = display.Screen.bounds.size;
+        float bezelFront = display.Screen.bounds.max.z;
+        foreach (var part in root.Find("MasterComputer_Monitor").GetComponentsInChildren<Renderer>())
+            bezelFront = Mathf.Max(bezelFront, part.bounds.max.z);
+        Vector3 position = screen.position + screen.up * (size.y * .5f + .081f);
+        position.z = bezelFront - .005f;
+        indicator.transform.SetPositionAndRotation(position, Quaternion.LookRotation(-screen.forward, screen.up));
+        station.Configure(display, indicator.transform);
     }
 
     [MenuItem("Silent Suns/Master Computer/Open review scene")]

@@ -39,12 +39,15 @@ namespace SilentSuns.Menu.Tests
         private readonly Dictionary<string, float> savedFloats = new Dictionary<string, float>();
         private bool hadCompleted;
         private int oldCompleted;
+        private int previousSurveyBriefing;
 
         // Keep these checks independent of the user's saved menu preferences.
         [UnitySetUp]
         public IEnumerator OpenMenu()
         {
             SavePolishPreferences();
+            previousSurveyBriefing = PlayerPrefs.GetInt(GameProgress.SurveyBriefedKey, -1);
+            PlayerPrefs.DeleteKey(GameProgress.SurveyBriefedKey);
             foreach (string key in new[] { "SilentSuns.Audio.FX", "SilentSuns.Audio.Music", "SilentSuns.Input.MouseSensitivity" })
             {
                 if (PlayerPrefs.HasKey(key)) savedFloats[key] = PlayerPrefs.GetFloat(key);
@@ -115,6 +118,8 @@ namespace SilentSuns.Menu.Tests
             }
             savedFloats.Clear();
             RestorePolishPreferences();
+            if (previousSurveyBriefing < 0) PlayerPrefs.DeleteKey(GameProgress.SurveyBriefedKey);
+            else PlayerPrefs.SetInt(GameProgress.SurveyBriefedKey, previousSurveyBriefing);
             if (hadCompleted) PlayerPrefs.SetInt("SilentSuns.Progress.Completed", oldCompleted); else PlayerPrefs.DeleteKey("SilentSuns.Progress.Completed");
             GameAudio.ApplyVolumes();
             PlayerPrefs.Save();
@@ -587,7 +592,7 @@ namespace SilentSuns.Menu.Tests
         {
             AudioSource music = terminal.Find("Menu Music").GetComponent<AudioSource>();
             Assert.That(music.outputAudioMixerGroup.name, Is.EqualTo("Music"));
-            Assert.That(music.clip.name, Is.EqualTo("Menu Music"));
+            Assert.That(music.clip.name, Is.EqualTo("ARCA Standby"));
             Assert.That(music.loop, Is.True);
             Assert.That(music.isPlaying, Is.False);
             Click("Standby/Wake screen");
@@ -612,7 +617,7 @@ namespace SilentSuns.Menu.Tests
             Assert.That(music.isPlaying, Is.False);
             Assert.That(terminal.Find("Monitor Audio").GetComponent<TerminalPowerAudio>().Running, Is.False);
             yield return WaitForTransition();
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("SampleScene"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("PreDANMerge"));
             Assert.That(Object.FindFirstObjectByType<TerminalMenuMusic>(), Is.Null);
         }
 
