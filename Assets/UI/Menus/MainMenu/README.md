@@ -1,7 +1,7 @@
 # Silent Suns menu
 
 Open `Assets/Scenes/Menus/MainMenu.unity` and press Play.
-It loads `SampleScene` and uses the existing telescope screen. Opening `SampleScene` directly skips the intro.
+It loads `PreDANMerge` and uses the master computer's screen for the wake sequence, boot, menus, and settings. Opening `PreDANMerge` directly skips the intro.
 
 ## How it runs
 
@@ -30,11 +30,11 @@ Paths below are relative to the project root.
 | Scanlines, glow, and glitch strength | `Assets/UI/Menus/MainMenu/DefaultCRT.asset` |
 | Menu music and its fades | **ARCA Terminal > Menu Music** |
 
-`ConfigureShipScreen` adjusts the menu layout to fit the telescope when the scene starts.
+`ConfigureShipScreen` adjusts the menu layout to fit the master monitor when the scene starts.
 
 ## Connections to the game
 
-- `TerminalDisplay` draws the UI into a texture on `Telescope/ProbeLauncherScreen`. If that object is renamed, update `TelescopeScreenPath` in `TerminalShipIntro`.
+- `TerminalShipIntro` finds the ship's `MasterComputerDisplay` and uses its assigned screen. `TerminalDisplay` layers the startup UI over it, then fades back to a black monitor when the player begins a survey. The computer powers on when interacted with. The telescope keeps its instrument display.
 - `TerminalRoomLighting` saves and restores normal lighting. `TerminalShipScreenLight` adds the screen glow to the existing casing. Neither edits shared material assets.
 - `PlayerMovement` and `InteractOrigin` check `TerminalPause.BlocksGameplayInput`. This prevents movement and instrument clicks during the intro or pause menu.
 - `TerminalSettings` saves through `GamePreferences`. `GameAudio` applies the audio settings to `Assets/UI/Menus/MainMenu/Resources/SilentSunsAudio.mixer`. Put music in **Music**, gameplay effects in **FX**, and menu sounds in **Interface**.
@@ -54,7 +54,7 @@ Paths below are relative to the project root.
 - The display appears only on foot and hides for menus. Screen boundaries still apply. Its generated graphics are removed with the scene. To put it on the tool, use a world-space canvas, turn off Minimap's Anchor To Screen, and keep the 640 by 480 display layout. SetSources can supply the player, objective system and an optional return destination. Without a destination, it shows the last visited station as REFILL.
 - Empty oxygen or hull freezes gameplay while the last view gradually tears and flickers using the ship handoff effect, and the light slowly appears over that view. Darkness closes inward until only the light remains, then the restart/menu choices fade in. Reduced Motion uses a steady fade and keeps the light position still. Restart returns to the scene where the player failed. PlanetSurfaceTest and ObjectiveCheck use the same pause/settings controls; they remain test scenes, with no new main-menu entry.
 - Controls with an `EventTrigger` fire it once per interaction and pass the player view as the event source. Triggers find the shared EventManager if none is assigned.
-- Put production event definitions on the prefab's EventManager. The cube remains in EventsTesting. Save/restore and procedural system generation are still separate team work; Resume stays unavailable. `SystemLoadRequested` currently reloads SampleScene when advancing a system.
+- Put production event definitions on the prefab's EventManager. The cube remains in EventsTesting. Save/restore and procedural system generation are still separate team work; Resume stays unavailable. `SystemLoadRequested` currently reloads PreDANMerge when advancing a system.
 
 Pause opens without a selected button. Mouse hover highlights a button; arrows or the controller start keyboard-style selection. ESC from Settings goes back to pause.
 Returning from gameplay opens the main-menu choices directly, without warm-up, the orb, or diagnostics. Begin Survey hides and locks the mouse pointer immediately.
@@ -120,7 +120,7 @@ Menu sounds are in `Assets/Audio/SFX/Menu` and the music track is in `Assets/Aud
 | `Hardware/CRTPowerOn.wav` | Darklanlan, [CRT monitor turns on](https://commons.wikimedia.org/wiki/File:CRT_monitor_turns_on.ogg) | CC0 | Trimmed to 0.92-4.72 seconds, converted to mono WAV, raised 5 dB, and faded at both ends. |
 | `Hardware/CRTHum.wav` | X3SB, [CRT TV Hum](https://freesound.org/people/X3SB/sounds/818513/) | CC0 | Trimmed to 1.8-6.8 seconds, converted to mono WAV, adjusted to -29 dBFS RMS, and crossfaded for looping. |
 | `Interaction/ControllerDisconnected.ogg` | Kenney, [Interface Sounds](https://kenney.nl/assets/interface-sounds), `error_006.ogg` | CC0 | Copied unchanged. Playback volume is reduced in the game. |
-| `Menu Music.mp3` | Temporary supplied track; can be replaced later. | Not documented. | File unchanged. Fades and volume are handled in Unity. |
+| `ARCA Standby.ogg` | [Final Transmission](https://www.youtube.com/watch?v=uQpKLqAacQ8) and [The Six Realms](https://www.youtube.com/watch?v=jD0zM-g9DMU) by I Think I Can Help You; [Sanity Unravels](https://www.youtube.com/watch?v=0uLka-O5LgE), music by Karl Casey @ White Bat Audio. | Source terms and credits in `Assets/Audio/Music/Credits.txt`. | Menu mix by Daniel Chaviano. First two tracks layered as background ambience; Sanity Unravels slowed, lowered in pitch, and edited in sections. |
 
 Exact download URLs, source hashes, and edit details are kept in `Assets/Audio/SFX/Menu/Credits.txt`, `Assets/Audio/SFX/Menu/Hardware/Sources.json`, and `Assets/Audio/SFX/Menu/Interaction/Sources.json`.
 
@@ -155,3 +155,15 @@ Submit Catalog becomes available after the required survey is complete and its a
 The rare startup interruption can happen once per run, with a five-minute gap between eligible rolls. There is no keyboard shortcut to trigger it. Reduced Motion skips the light flicker. It uses the Effects volume; typing and screen clicks use the shared UI sounds.
 
 Master-computer sound and image notes are in `Assets/Audio/SFX/MasterComputer/Credits.txt`. The switch uses the existing `Assets/Audio/SFX/Click2.mp3`, whose source is still unconfirmed.
+
+### Data Corruption
+
+Opening Logs rolls the `Data_Corruption` spook through Danny's `EventManager`, using the `MasterComputer_Logs` trigger. The event is registered in `SurveySystems`. It follows the manager's weirdness chance and cooldown, with one occurrence per system and at least 45 seconds between archive-opening attempts.
+
+The event adds up to four temporary redacted logs. Selecting one returns a read failure and requests a sound; it never opens a real document. On a normal ending, the display briefly loses sync, ghosts, compresses its raster, and goes black. The redacted entries clear while the screen is dark, then the normal archive returns without a deletion notice. Scene unloads and run exits still clear them immediately. Existing logs and alerts are left alone.
+
+`Assets/Prefabs/Ship/MasterComputer/DataCorruption.prefab` holds the sound pool, active duration (34 seconds), dropout duration (2.6 seconds), source volume (0.32), record count, and quiet intervals. Audio plays one clip at a time, without immediate repeats. Clicking repeatedly cannot stack or restart sounds. The processed clips have softened frequencies, limited peaks, and fades; runtime fades also cover the event ending. Effects volume controls playback.
+
+Each redacted file keeps its own failure pattern: 01 streams, 02 repeats blocks, 03 carries an unrecognized script using the Ataribesh font by Ender Smith, and 04 takes over the display with repeating, damaged Ataribesh packets over faint terminal interference. File 03 uses three larger message lines. File 04 switches immediately to red and near-black. Fixed rows of alien lettering repeat with missing fragments, faint signal echoes, and audio-reactive tearing. No element zooms or grows. At the event end, horizontal sync slips intensify, a smaller I SEE YOU appears among the corrupted lettering as the whole display fades toward black, then collapses with the raster into a thin line, holds black briefly, and the normal archive opens vertically back into view. Reduced Motion holds the lettering still and omits the distortion and pinch. Audio peaks also trigger independent, randomized alien-letter substitutions in filenames and headings; warning explanations remain readable. These effects never change stored log text. Font files and the license are in Assets/UI/Fonts/Ataribesh. Pause holds audio and movement. The dropout ignores new read attempts, pauses with the game, and returns to the last readable log.
+
+Sound sources and processing details: `Assets/Audio/SFX/MasterComputer/DataCorruption/Sources.json`. The supplied dial-up clip is labeled AI-generated on Pixabay.

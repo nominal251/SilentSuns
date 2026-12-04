@@ -39,7 +39,12 @@ public class InteractOrigin : MonoBehaviour
         {
             if (hit.collider.CompareTag("Interactable"))
             {
-                currentInteractable = hit.collider.GetComponent<Interactable>();
+                Button button = hit.collider.GetComponent<Button>();
+
+                if (button != null)
+                    currentInteractable = button;
+                else
+                    currentInteractable = hit.collider.GetComponent<Interactable>();
             }
         }
 

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -23,6 +24,10 @@ namespace SilentSuns.Menu
         public float FaultStrength { get; private set; }
         public float TransitionProgress { get; private set; } = -1;
         public bool Transitioning => TransitionProgress >= 0;
+        public bool ReadingCorruptedLog => deniedRecord;
+        public int CorruptionVariant => deniedRecord ? corruptionVariant : -1;
+        public bool ArchivePossessed => deniedRecord && corruptionVariant == 3 && Data != null && Data.CorruptionActive;
+        public Color PossessionTint => new Color(.95f, .12f, .10f);
         public event System.Action<bool> IntrusionChanged;
         public event System.Action ExitRequested;
 
@@ -45,6 +50,8 @@ namespace SilentSuns.Menu
         private string bootHistory;
         private CanvasGroup controls, pageFade, screenContents;
         private TerminalButton submit, reviewAlert, exit, previous, next;
+        private TerminalButton markRead, pendingLogs, activeFolder, archiveFolder;
+        private bool showingArchive;
         private RawImage intrusionImage;
         private Texture face;
         private float intrusionChance;
@@ -56,6 +63,45 @@ namespace SilentSuns.Menu
         private int listPage, selected = -1, listCount = -1, unread = -1;
         private int discovered, catalogued, total;
         private bool dirty = true;
+        private TMP_Text archiveSignal;
+        private GameObject corruptionExitMessage;
+        private readonly TMP_Text[] redactions = new TMP_Text[10];
+        private readonly int[] redactionSteps = new int[10];
+        private float redactionFlow, readKick, nextReadKick;
+        private MasterComputerRecord lastReadableLog;
+        private int corruptionVariant;
+        private TMP_FontAsset alienFont;
+        private MasterComputerCorruptionText corruptionText;
+        private float possessionAge;
+        private string corruptedTitleText;
+        private readonly TMP_Text[] recordLabels = new TMP_Text[6];
+        private readonly string[] recordLabelText = new string[6];
+        private readonly bool[] redactedLabels = new bool[6];
+        private sealed class AlienInterference
+        {
+            public string original, text;
+            public float remaining, cooldown;
+        }
+        private readonly AlienInterference[] alienInterruptions = new AlienInterference[9];
+        private System.Random interferenceRandom = new System.Random(System.Guid.NewGuid().GetHashCode());
+        private static readonly float[,] CorruptionWidths = {
+            { .85f, .71f, .57f, .85f, .71f },
+            { .72f, .91f, .72f, .91f, .72f },
+            { .93f, .63f, .81f, .55f, .93f },
+            { .58f, .76f, .94f, .76f, .58f }
+        };
+        private static readonly string[] CorruptionHeaders = {
+            "CARRIER / UNREGISTERED", "BUFFER / DUPLICATED", "ENCODING / UNKNOWN", "DISPLAY / OVERRIDDEN"
+        };
+        private static readonly string[] CorruptionFailures = {
+            "FILE DAMAGED\nSOME TEXT COULD NOT BE RECOVERED.",
+            "ARCHIVE LOOP DETECTED\nREAD POINTER RETURNED TO PREVIOUS BLOCK.",
+            "UNRECOGNIZED CHARACTER SET\nTRANSLATION TABLE UNAVAILABLE.",
+            "VIDEO SIGNAL OVERRIDDEN\nUNAUTHORIZED OUTPUT / SOURCE UNKNOWN."
+        };
+        private Transform redactionRoot;
+        private bool deniedRecord;
+        private float nextArchiveRoll;
 
         public void Bind(MasterComputerData data)
         {
@@ -142,6 +188,19 @@ namespace SilentSuns.Menu
             pageRoot = TerminalUI.Rect("Page", main, .035f, .15f, .93f, .73f);
             pageFade = pageRoot.gameObject.AddComponent<CanvasGroup>();
             exit = Button(main, "EXIT COMPUTER", .76f, .906f, .205f, .065f, () => ExitRequested?.Invoke());
+            pendingLogs = Button(main, "OPEN PENDING LOGS  >", .035f, .906f, .33f, .065f, () => SelectPage(1));
+            archiveSignal = Label(main, "Archive signal", "", .035f, .917f, .70f, .045f, 23);
+            archiveSignal.raycastTarget = false;
+            var finalSignal = TerminalUI.Rect("Final archive signal", screen, 0, 0, 1, 1);
+            var finalWords = Label(finalSignal.transform, "Final archive message", "I SEE YOU", .37f, .49f, .56f, .12f, 52);
+            Destroy(finalWords.GetComponent<TerminalTextScale>());
+            finalWords.enableAutoSizing = false;
+            finalWords.alignment = TextAlignmentOptions.Center;
+            finalWords.color = new Color(.85f, .87f, .90f, .95f);
+            finalWords.raycastTarget = false;
+            corruptionExitMessage = finalSignal.gameObject;
+            corruptionExitMessage.SetActive(false);
+
 
             warningRoot = Frame("Incoming alert", screen, .10f, .23f, .80f, .64f);
             warningRoot.gameObject.AddComponent<RectMask2D>();
@@ -309,6 +368,7 @@ namespace SilentSuns.Menu
             Ready = false; Power = 0; Warmup = 1;
             // The physical dial follows Page, so every way out returns it to 0 / Status.
             Page = ScreenPage.Status;
+            showingArchive = false;
             listPage = 0; selected = -1;
             screenContents.alpha = 0;
             bootRoot.gameObject.SetActive(false);
@@ -331,11 +391,13 @@ namespace SilentSuns.Menu
             if (page == (int)Page) return;
             if (pageChange != null) StopCoroutine(pageChange);
             Page = (ScreenPage)page;
+            showingArchive = false;
             listPage = 0; selected = -1;
             pageChange = StartCoroutine(SettleScreen(false));
         }
 
-        private string PageName => Page == ScreenPage.Tools ? "R&D" : Page.ToString().ToUpperInvariant();
+        public static string SectionName(ScreenPage page) => page == ScreenPage.Tools ? "R&D" : page.ToString().ToUpperInvariant();
+        private string PageName => SectionName(Page);
 
         private IEnumerator SettleScreen(bool fromBoot)
         {
@@ -362,10 +424,23 @@ namespace SilentSuns.Menu
             TransitionProgress = -1;
             pageChange = null;
             RefreshGate();
+            if (!fromBoot && Page == ScreenPage.Logs && InUse && !AlertBlocking &&
+                Data != null && !Data.CorruptionActive && Time.time >= nextArchiveRoll)
+            {
+                nextArchiveRoll = Time.time + 45;
+                TerminalGameSession.Events?.TryTriggerSpook(MasterComputerCorruption.TriggerId);
+            }
         }
 
         private void BuildPage()
         {
+            if (corruptionText != null)
+            {
+                corruptionText.gameObject.SetActive(false);
+                Destroy(corruptionText.gameObject);
+                corruptionText = null;
+            }
+            deniedRecord = false;
             foreach (Transform child in pageRoot) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
             pageTitle.text = $"{(int)Page:00} / " + PageName;
             pageTitle.color = PageColor;
@@ -421,7 +496,29 @@ namespace SilentSuns.Menu
             if (Ready && InUse && !Transitioning && !AlertBlocking && Data != null) Data.Game?.SubmitCatalog();
         }
 
-        private int Count => Data == null ? 0 : Page == ScreenPage.Logs ? Data.Logs.Count : Page == ScreenPage.Tools ? Data.Tools.Count : Data.Alerts.Count;
+        private IReadOnlyList<MasterComputerRecord> VisibleLogs => showingArchive ? Data.ArchivedLogs : Data.Logs;
+        private int Count => Data == null ? 0 : Page == ScreenPage.Logs ? VisibleLogs.Count : Page == ScreenPage.Tools ? Data.Tools.Count : Data.Alerts.Count;
+
+        private void OpenLogFolder(bool archive)
+        {
+            if (showingArchive == archive) return;
+            showingArchive = archive;
+            listPage = 0;
+            selected = -1;
+            BuildPage();
+            (archive ? archiveFolder : activeFolder).Select();
+        }
+
+        private void ChangeSelectedLogReadState()
+        {
+            if (Page != ScreenPage.Logs || selected < 0 || selected >= Count) return;
+            var record = Record(selected);
+            bool moved = showingArchive ? Data.MarkLogUnread(record) : Data.MarkLogRead(record);
+            if (!moved) return;
+            selected = -1;
+            BuildPage();
+            (showingArchive ? archiveFolder : activeFolder).Select();
+        }
 
         private void BuildList()
         {
@@ -429,14 +526,24 @@ namespace SilentSuns.Menu
             int count = Count;
             listCount = count;
             listPage = Mathf.Clamp(listPage, 0, Mathf.Max(0, (count - 1) / 6));
-            Section(list, Page == ScreenPage.Logs ? "LOG ARCHIVE" : Page == ScreenPage.Tools ? "R&D / EQUIPMENT" : "SHIP MESSAGES", PageColor);
-            recordCount = Label(list, "Count", Page == ScreenPage.Alerts ? $"{count:00} FILED / {Data?.UnreadCount ?? 0:00} UNREAD" : $"{count:00} RECORDS STORED", .055f, .14f, .89f, .06f, 21);
+            if (Page == ScreenPage.Logs)
+            {
+                activeFolder = Button(list, "ACTIVE", .025f, .018f, .46f, .10f, () => OpenLogFolder(false));
+                archiveFolder = Button(list, "ARCHIVED", .515f, .018f, .46f, .10f, () => OpenLogFolder(true));
+                TerminalUI.Panel("Current folder", list, showingArchive ? .515f : .025f, .117f, .46f, .006f, PageColor).raycastTarget = false;
+            }
+            else Section(list, Page == ScreenPage.Tools ? "R&D / EQUIPMENT" : "SHIP MESSAGES", PageColor);
+            string countText = Page == ScreenPage.Alerts ? $"{count:00} FILED / {Data?.UnreadCount ?? 0:00} UNREAD" :
+                $"{count:00} {(count == 1 ? "RECORD" : "RECORDS")}";
+            recordCount = Label(list, "Count", countText, .055f, .14f, .89f, .06f, 21);
             recordCount.color = muted;
             System.Array.Clear(recordMarks, 0, recordMarks.Length);
+            System.Array.Clear(recordLabels, 0, recordLabels.Length);
             for (int i = listPage * 6; i < Mathf.Min(count, listPage * 6 + 6); i++)
             {
                 int index = i;
                 string title = Page == ScreenPage.Alerts ? (Data.Alerts[i].read ? "  " : "! ") + Data.Alerts[i].title : Record(i).title;
+                if (Page == ScreenPage.Tools && Data.IsNewReport(Record(i))) title = "* " + title;
                 float y = .23f + (i % 6) * .103f;
                 var button = Button(list, $"{i + 1:00}  " + Upper(title), .045f, y, .91f, .093f, () => SelectRecord(index));
                 var colors = button.colors;
@@ -448,11 +555,15 @@ namespace SilentSuns.Menu
                 var label = button.transform.Find("Label").GetComponent<TMP_Text>();
                 label.overflowMode = TextOverflowModes.Ellipsis;
                 label.maxVisibleLines = 2;
+                recordLabels[i % 6] = label;
+                recordLabelText[i % 6] = label.text;
+                redactedLabels[i % 6] = Page == ScreenPage.Logs && Data.IsCorrupted(Record(i));
+
             }
             if (count == 0)
             {
                 Drawing(list, "Empty archive symbol", Page == ScreenPage.Logs ? MasterComputerGraphic.Drawing.Disk : Page == ScreenPage.Tools ? MasterComputerGraphic.Drawing.Report : MasterComputerGraphic.Drawing.Clear, .33f, .38f, .34f, .21f, PageColor);
-                var emptyLabel = Label(list, "Empty archive", Page == ScreenPage.Logs ? "READER STANDBY" : Page == ScreenPage.Tools ? "NO REPORTS FILED" : "NO MESSAGES", .06f, .64f, .88f, .10f, 24);
+                var emptyLabel = Label(list, "Empty archive", Page == ScreenPage.Logs ? (showingArchive ? "NO FILED LOGS" : "NO PENDING LOGS") : Page == ScreenPage.Tools ? "NO REPORTS FILED" : "NO MESSAGES", .06f, .64f, .88f, .10f, 24);
                 emptyLabel.alignment = TextAlignmentOptions.Center;
                 emptyLabel.color = muted;
             }
@@ -469,9 +580,9 @@ namespace SilentSuns.Menu
             if (selected >= 0 && selected < count) ShowRecord(selected);
             else
             {
-                detailTitle.text = count == 0 ? (Page == ScreenPage.Alerts ? "NO SHIP ALERTS" : Page == ScreenPage.Logs ? "ARCHIVE EMPTY" : "AWAITING FIELD REPORTS") : "SELECT A RECORD";
+                detailTitle.text = count == 0 ? (Page == ScreenPage.Alerts ? "NO SHIP ALERTS" : Page == ScreenPage.Logs ? (showingArchive ? "ARCHIVE EMPTY" : "ALL CLEAR") : "AWAITING FIELD REPORTS") : "SELECT A RECORD";
                 detailMeta.text = "";
-                details.text = count > 0 ? "CHOOSE AN ENTRY ON THE LEFT." : Page == ScreenPage.Logs ? "INSERT A DISK IN THE CONSOLE READER TO ADD A LOG." : Page == ScreenPage.Tools ? "COLLECTED TOOL REPORTS WILL APPEAR HERE." : "NEW SHIP MESSAGES WILL APPEAR HERE.";
+                details.text = count > 0 ? "CHOOSE AN ENTRY ON THE LEFT." : Page == ScreenPage.Logs ? (showingArchive ? "LOGS YOU MARK AS READ ARE FILED HERE." : "OPEN ARCHIVED TO READ FILED LOGS.") : Page == ScreenPage.Tools ? "COLLECTED TOOL REPORTS WILL APPEAR HERE." : "NEW SHIP MESSAGES WILL APPEAR HERE.";
                 if (Page == ScreenPage.Alerts && count == 0)
                 {
                     recordSymbol.drawing = MasterComputerGraphic.Drawing.Clear;
@@ -499,7 +610,9 @@ namespace SilentSuns.Menu
                 TerminalUI.Panel("Document metadata", right, .04f, .31f, .92f, .14f, panel);
                 detailMeta = Label(right, "Record details", "", .055f, .315f, .89f, .13f, 23);
                 bodyY = .50f;
-                Label(right, "Document footer", "LOCAL ARCHIVE / READ ONLY", .04f, .94f, .92f, .045f, 18).color = muted;
+                markRead = Button(right, showingArchive ? "MARK AS UNREAD" : "MARK AS READ", .57f, .897f, .39f, .085f, ChangeSelectedLogReadState);
+                markRead.gameObject.SetActive(false);
+                if (showingArchive) Label(right, "Document footer", "FILED / READ", .04f, .94f, .49f, .045f, 18).color = muted;
             }
             else if (Page == ScreenPage.Tools)
             {
@@ -526,10 +639,35 @@ namespace SilentSuns.Menu
             detailTitle.overflowMode = TextOverflowModes.Ellipsis;
             detailTitle.maxVisibleLines = 2;
             detailMeta.color = muted;
-            detailScroll = TerminalUI.Scroll(right, .04f, bodyY, .92f, .91f - bodyY, out detailContent);
+            float bodyEnd = Page == ScreenPage.Logs ? .88f : .91f;
+            detailScroll = TerminalUI.Scroll(right, .04f, bodyY, .92f, bodyEnd - bodyY, out detailContent);
+            redactionRoot = TerminalUI.Rect("Unreadable sectors", right, .04f, bodyY + .16f, .92f, .22f);
+            for (int row = 0; row < 5; row++)
+            {
+                var band = TerminalUI.Panel("Damaged sector " + row, redactionRoot,
+                    0, row * .195f, .85f - (row % 3) * .14f, .13f, new Color(.36f, .46f, .64f, .12f)).rectTransform;
+                band.gameObject.AddComponent<RectMask2D>();
+                for (int layer = 0; layer < 2; layer++)
+                {
+                    int index = row * 2 + layer;
+                    var text = Label(band, "Unreadable bytes " + layer, "", -.025f, -.4f, 1.08f, 1.8f, 20);
+                    // These are texture-like bytes, not readable copy. Keep their cell pitch fixed.
+                    Destroy(text.GetComponent<TerminalTextScale>());
+                    text.enableAutoSizing = false;
+                    text.fontSize = 20;
+                    text.textWrappingMode = TextWrappingModes.NoWrap;
+                    text.overflowMode = TextOverflowModes.Overflow;
+                    text.characterSpacing = -2;
+                    redactions[index] = text;
+                    redactionSteps[index] = int.MinValue;
+                }
+            }
+            redactionRoot.gameObject.SetActive(false);
+            corruptionText = MasterComputerCorruptionText.Create(right);
+            corruptionText.AttachToScreen(controls.transform);
         }
 
-        private MasterComputerRecord Record(int index) => Page == ScreenPage.Logs ? Data.Logs[index] : Data.Tools[index];
+        private MasterComputerRecord Record(int index) => Page == ScreenPage.Logs ? VisibleLogs[index] : Data.Tools[index];
         private void TurnList(int direction) { listPage += direction; BuildPage(); }
 
         public void SelectRecord(int index)
@@ -537,13 +675,79 @@ namespace SilentSuns.Menu
             if (!Ready || Transitioning || index < 0 || index >= Count || Page == ScreenPage.Status) return;
             selected = index;
             ShowRecord(index);
+            if (Page == ScreenPage.Logs)
+            {
+                if (Data.IsCorrupted(Record(index)))
+                {
+                    if (Time.time >= nextReadKick) { readKick = 1; nextReadKick = Time.time + .5f; }
+                    Data.AttemptCorruptedRead(Record(index));
+                }
+                else lastReadableLog = Record(index);
+            }
             for (int i = 0; i < recordMarks.Length; i++)
                 if (recordMarks[i] != null) recordMarks[i].enabled = listPage * 6 + i == selected;
             if (Page == ScreenPage.Alerts) Data.ReadAlert(index);
+            if (Page == ScreenPage.Tools)
+            {
+                Data.ReadReport(index);
+                if (index / 6 == listPage)
+                    recordLabels[index % 6].text = $"{index + 1:00}  " + Upper(Record(index).title);
+            }
         }
 
         private void ShowRecord(int index)
         {
+            recordStamp.color = PageColor;
+            detailTitle.maxVisibleCharacters = int.MaxValue;
+            deniedRecord = Page == ScreenPage.Logs && Data.IsCorrupted(Record(index));
+            if (Page == ScreenPage.Logs)
+                markRead.gameObject.SetActive(!deniedRecord);
+            if (corruptionText != null) corruptionText.gameObject.SetActive(false);
+            if (redactionRoot != null) redactionRoot.gameObject.SetActive(deniedRecord);
+            if (deniedRecord)
+            {
+                int variant = Mathf.Clamp(Data.CorruptionVariant(Record(index)), 0, 3);
+                if (corruptionVariant != variant) { redactionFlow = 0; possessionAge = 0; }
+                corruptionVariant = variant;
+                if (variant == 3)
+                {
+                    redactionRoot.gameObject.SetActive(false);
+                    corruptionText.gameObject.SetActive(true);
+                    corruptionText.Render(0, 0, 0, GamePreferences.ReducedMotion);
+                }
+                if (alienFont == null)
+                {
+                    alienFont = Resources.Load<TMP_FontAsset>("CorruptionAlienFont");
+                    if (alienFont != null) MaterialReferenceManager.AddFontAsset(alienFont);
+                }
+                foreach (var text in redactions)
+                {
+                    bool alien = variant == 2 && alienFont != null;
+                    text.font = alien ? alienFont : TerminalUIAssets.Current.font;
+                    text.fontSharedMaterial = text.font.material;
+                    text.fontSize = alien ? 30 : 20;
+                    text.characterSpacing = alien ? 2 : -2;
+                }
+                var message = (RectTransform)redactionRoot;
+                message.anchorMin = new Vector2(.04f, variant == 2 ? .09f : .12f);
+                message.anchorMax = new Vector2(.96f, variant == 2 ? .33f : .34f);
+                for (int row = 0; row < 5; row++)
+                {
+                    var band = (RectTransform)redactions[row * 2].transform.parent;
+                    band.gameObject.SetActive(variant != 2 || row < 3);
+                    float top = 1 - row * (variant == 2 ? .34f : .195f);
+                    band.anchorMax = new Vector2(variant == 2 ? .94f - row * .09f : CorruptionWidths[variant, row], top);
+                    band.anchorMin = new Vector2(0, top - (variant == 2 ? .29f : .13f));
+                    redactionSteps[row * 2] = redactionSteps[row * 2 + 1] = int.MinValue;
+                }
+                detailTitle.text = corruptedTitleText = Record(index).title;
+                detailMeta.text = variant == 3 ? "" : CorruptionHeaders[variant] + $" / {variant + 1:00}\nRECORDED: --:--:--";
+                recordStamp.text = "READ ERROR";
+                recordStamp.color = warning;
+                details.text = variant == 3 ? "" : CorruptionFailures[variant];
+                FitDetails();
+                return;
+            }
             if (Page == ScreenPage.Alerts)
             {
                 var alert = Data.Alerts[index];
@@ -585,6 +789,22 @@ namespace SilentSuns.Menu
         private void Update()
         {
             if (controls == null || !Ready || Transitioning) return;
+            if (Data != null && Data.CorruptionEnding && Page == ScreenPage.Logs && !showingArchive && selected >= Count)
+            {
+                selected = Count - 1;
+                if (selected >= 0 && !Data.IsCorrupted(Record(selected)))
+                    for (int i = 0; i < Data.Logs.Count; i++)
+                        if (Data.Logs[i] == lastReadableLog) { selected = i; break; }
+                listPage = Mathf.Max(0, selected / 6);
+            }
+            if (deniedRecord && Data != null && !Data.CorruptionActive && Page == ScreenPage.Logs)
+            {
+                selected = Data.Logs.Count > 0 ? 0 : -1;
+                for (int i = 0; i < Data.Logs.Count; i++)
+                    if (Data.Logs[i] == lastReadableLog) { selected = i; break; }
+                listPage = Mathf.Max(0, selected / 6);
+            }
+            UpdateCorruption();
             if (dirty)
             {
                 dirty = false;
@@ -594,6 +814,172 @@ namespace SilentSuns.Menu
                 RefreshGate();
             }
             if (Page == ScreenPage.Status) RefreshStatus();
+        }
+
+        private void UpdateCorruption()
+        {
+            bool active = Data != null && Data.CorruptionActive;
+            float signal = active ? Data.CorruptionSignal : 0;
+            corruptionExitMessage.SetActive(active && Data.CorruptionExitMessage);
+            bool still = GamePreferences.ReducedMotion || TerminalPause.BlocksGameplayInput ||
+                TerminalSettings.EffectsSuspended || Time.timeScale <= 0 || Intrusion || !InUse;
+            archiveSignal.text = active && !Data.CorruptionEnding ? "ARCHIVE / UNREGISTERED RECORDS" : "";
+            archiveSignal.color = Color.Lerp(muted, warning, still ? .3f : signal * .6f);
+            UpdateAlienInterference(active && !Data.CorruptionEnding && !still ? signal : 0);
+            if (ArchivePossessed && corruptionText != null)
+            {
+                if (!still) possessionAge += Time.deltaTime;
+                corruptionText.Render(possessionAge, still ? 0 : signal, Data.CorruptionPosition, GamePreferences.ReducedMotion, Data.CorruptionExitMessage);
+            }
+            if (!deniedRecord || redactionRoot == null) return;
+            // A quiet carrier keeps each strip alive; audible peaks add speed and local tearing.
+            if (active && !still)
+            {
+                redactionFlow += Time.deltaTime * (.7f + signal * (.8f + readKick * .4f));
+                readKick = Mathf.MoveTowards(readKick, 0, Time.deltaTime * 1.8f);
+            }
+            float flow = GamePreferences.ReducedMotion ? 0 : redactionFlow;
+            float motion = still ? 0 : signal * (1 + readKick * .35f);
+            for (int i = 0; i < redactions.Length; i++)
+            {
+                var text = redactions[i];
+                if (text == null || !text.gameObject.activeInHierarchy) continue;
+                bool echo = (i & 1) != 0;
+                int row = i / 2;
+                float travel = flow * (3.2f + row * .27f) * (row % 2 == 0 ? 1 : -1);
+                if (corruptionVariant == 1) travel = flow * (2.2f + row * .16f);
+                else if (corruptionVariant == 3) travel = -flow * (1.8f + row * .38f);
+                else if (corruptionVariant == 2) travel = flow * (.38f + row * .03f);
+                int cell = Mathf.FloorToInt(travel);
+                int mutation = Mathf.FloorToInt(flow * (corruptionVariant == 2 ? 1.2f : 4));
+                int key = cell * 397 ^ mutation;
+                if (redactionSteps[i] != key)
+                {
+                    text.text = DamagedBytes(corruptionVariant == 2 ? row * 2 : i, cell, mutation, corruptionVariant);
+                    redactionSteps[i] = key;
+                }
+                text.color = TerminalUI.Ink;
+                float echoOffset = echo ? (corruptionVariant == 1 ? 13 : 2) : 0;
+                text.rectTransform.anchoredPosition = new Vector2(-Mathf.Repeat(travel, 1) * 8 + echoOffset, echo ? 1 : 0);
+                text.ForceMeshUpdate();
+                var info = text.textInfo;
+                for (int c = 0; c < info.characterCount; c++)
+                {
+                    var character = info.characterInfo[c];
+                    if (!character.isVisible) continue;
+                    var vertices = info.meshInfo[character.materialReferenceIndex].vertices;
+                    var colors = info.meshInfo[character.materialReferenceIndex].colors32;
+                    int first = character.vertexIndex;
+                    // Heads and long fading tails travel through the letters, inside fixed bar edges.
+                    float trail = Mathf.Repeat(c * .045f - flow * .36f + row * .23f, 1);
+                    if (corruptionVariant == 1) trail = Mathf.Repeat((c % 12) / 12f - flow * .22f, 1);
+                    else if (corruptionVariant == 3) trail = Mathf.Repeat(c * .07f + flow * .28f + row * .3f, 1);
+                    else if (corruptionVariant == 2) trail = Mathf.Repeat(Mathf.Abs(c - 34) * .055f + flow * .42f, 1);
+                    float glow = Mathf.Pow(1 - trail, 3);
+                    float level = .32f + .64f * glow;
+                    var ink = Color.Lerp(muted, TerminalUI.Ink, glow);
+                    if (corruptionVariant == 2)
+                    {
+                        level = .78f + .20f * glow;
+                        ink = Color.Lerp(muted, TerminalUI.Ink, .65f + glow * .35f);
+                    }
+                    ink.a = echo ? (corruptionVariant == 2 ? .06f : .18f) + glow * .14f : level;
+                    float tear = Mathf.Sin(c * .47f + flow * 4 + row) * motion;
+                    float offset = echo ? tear * 1.2f : tear * .6f;
+                    for (int v = 0; v < 4; v++)
+                    {
+                        vertices[first + v] += new Vector3(tear * (echo ? 5 : 2), offset, 0);
+                        colors[first + v] = ink;
+                    }
+                }
+                text.UpdateVertexData(TMP_VertexDataUpdateFlags.Vertices | TMP_VertexDataUpdateFlags.Colors32);
+            }
+        }
+
+        private void UpdateAlienInterference(float signal)
+        {
+            if (Page != ScreenPage.Logs) return;
+            for (int i = 0; i < recordLabels.Length; i++)
+                if (recordLabels[i] != null)
+                    SetAlienInterference(recordLabels[i], recordLabelText[i], redactedLabels[i] ? signal : 0, i, Time.deltaTime);
+            if (recordSection != null)
+                SetAlienInterference(recordSection, "SHIPBOARD ARCHIVE / LOG", signal, 6, Time.deltaTime);
+            if (!deniedRecord) return;
+            SetAlienInterference(detailTitle, corruptedTitleText, signal, 7, Time.deltaTime);
+            SetAlienInterference(detailMeta, corruptionVariant == 3 ? "" : CorruptionHeaders[corruptionVariant] + $" / {corruptionVariant + 1:00}\nRECORDED: --:--:--", signal, 8, Time.deltaTime);
+        }
+
+        private void SetAlienInterference(TMP_Text label, string original, float signal, int slot, float elapsed)
+        {
+            var burst = alienInterruptions[slot];
+            if (burst == null || burst.original != original)
+            {
+                burst = new AlienInterference { original = original, cooldown = .1f + (float)interferenceRandom.NextDouble() * .8f };
+                alienInterruptions[slot] = burst;
+            }
+            // Each label has its own irregular bursts. Only audible peaks advance them;
+            // quiet gaps restore the text, and this random stream never changes gameplay rolls.
+            if (alienFont == null || signal < .12f)
+            {
+                burst.remaining = 0;
+                if (label.text != original) label.text = original;
+                return;
+            }
+            burst.remaining = Mathf.Max(0, burst.remaining - elapsed);
+            burst.cooldown = Mathf.Max(0, burst.cooldown - elapsed);
+            if (burst.cooldown <= 0)
+            {
+                var letters = new System.Collections.Generic.List<int>();
+                for (int i = 0; i < original.Length; i++)
+                    if (original[i] >= 'A' && original[i] <= 'Z') letters.Add(i);
+                var replacements = new char[original.Length];
+                int count = letters.Count == 0 ? 0 : interferenceRandom.Next(1, Mathf.Min(4, letters.Count) + 1);
+                for (int i = 0; i < count; i++)
+                {
+                    int pick = interferenceRandom.Next(letters.Count);
+                    int index = letters[pick];
+                    letters.RemoveAt(pick);
+                    int glyph = interferenceRandom.Next(25);
+                    if (glyph >= original[index] - 'A') glyph++;
+                    replacements[index] = (char)('A' + glyph);
+                }
+                var text = new System.Text.StringBuilder();
+                for (int i = 0; i < original.Length; i++)
+                    if (replacements[i] == 0) text.Append(original[i]);
+                    else text.Append("<size=70%><font=\"CorruptionAlienFont\">").Append(replacements[i]).Append("</font></size>");
+                burst.text = text.ToString();
+                burst.remaining = .10f + (float)interferenceRandom.NextDouble() * .20f;
+                burst.cooldown = burst.remaining + .35f + (float)interferenceRandom.NextDouble() * 1.25f;
+            }
+            string value = burst.remaining > 0 ? burst.text : original;
+            label.richText = true;
+            if (label.text != value) label.text = value;
+        }
+
+        private static string DamagedBytes(int row, int cell, int mutation, int variant)
+        {
+            string glyphs = variant == 0 ? "0011HMWXZ#%/=+_[]|" : variant == 1 ? "A0F3C9E7B2D4[]=" :
+                variant == 3 ? "_:-/|#01X" : "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            var chars = new char[92];
+            for (int i = 0; i < chars.Length; i++)
+            {
+                int column = i + cell;
+                if (variant == 1) column = ((column % 12) + 12) % 12;
+                // Stagger mutations across cells instead of replacing an entire bright row at once.
+                int revision = (mutation + (column & 7)) / 8;
+                uint seed = unchecked((uint)(row * 197 + column * 7919 + revision * 71 + variant * 1543 + 19));
+                seed = unchecked(seed * 1664525 + 1013904223);
+                if (variant == 2)
+                {
+                    seed ^= seed >> 16;
+                    seed = unchecked(seed * 0x7feb352d);
+                    seed ^= seed >> 15;
+                }
+                chars[i] = glyphs[(int)((seed >> 8) % glyphs.Length)];
+                if (variant == 3 && ((i + cell + row * 3) & 15) >= 10) chars[i] = ' ';
+                if (variant == 2 && ((i + cell + row * 2) & 7) >= 6) chars[i] = ' ';
+            }
+            return new string(chars);
         }
 
         private void RefreshStatus()
@@ -617,12 +1003,14 @@ namespace SilentSuns.Menu
             surveyFill.rectTransform.anchorMax = new Vector2(total > 0 ? Mathf.Clamp01((float)catalogued / total) : 0, 1);
             survey.text = progress;
             catalogState.text = game.CatalogSubmitted ? "CATALOG ACCEPTED" : game.Phase == GameManager.GamePhase.SystemComplete ? "READY FOR SUBMISSION" : "COMPLETE REQUIRED SCANS TO SUBMIT";
-            submit.interactable = InUse && !AlertBlocking && game.Phase == GameManager.GamePhase.SystemComplete && !game.CatalogSubmitted;
+            submit.interactable = InUse && !AlertBlocking && Data.CatalogReady;
         }
 
         private void RefreshGate()
         {
             bool alert = Ready && !Transitioning && AlertBlocking;
+            pendingLogs.gameObject.SetActive(Ready && Page == ScreenPage.Status && Data != null &&
+                Data.PendingLogCount > 0 && !Data.CorruptionActive && !alert);
             controls.interactable = controls.blocksRaycasts = Ready && InUse && !alert;
             // Exit stays available while page controls wait for their new content.
             pageFade.interactable = pageFade.blocksRaycasts = Ready && InUse && !Transitioning && !alert;

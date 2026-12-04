@@ -21,6 +21,7 @@ namespace SilentSuns.Menu
         private readonly CameraClearFlags clearFlags;
         private readonly Color background;
         private bool disposed;
+        private readonly bool dimSurfaceColor;
         public float Level { get; private set; }
 
         private sealed class Surface
@@ -33,8 +34,9 @@ namespace SilentSuns.Menu
             public Color baseColor, emission;
         }
 
-        public TerminalRoomLighting(Renderer screen, Camera playerCamera)
+        public TerminalRoomLighting(Renderer screen, Camera playerCamera, bool dimSurfaceColor = true)
         {
+            this.dimSurfaceColor = dimSurfaceColor;
             scene = screen.gameObject.scene;
             camera = playerCamera;
             clearFlags = camera.clearFlags;
@@ -117,7 +119,7 @@ namespace SilentSuns.Menu
             foreach (Surface surface in surfaces)
             {
                 if (surface.renderer == null) continue;
-                if (surface.hasBase)
+                if (surface.hasBase && dimSurfaceColor)
                 {
                     Color tint = surface.baseColor * Level;
                     tint.a = surface.baseColor.a;

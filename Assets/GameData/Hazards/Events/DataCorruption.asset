@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7151f09eeadeefe48a23b2fae0e0a011, type: 3}
+  m_Name: DataCorruption
+  m_EditorClassIdentifier: SilentSuns.Systems::GameEventDefinition
+  eventId: Data_Corruption
+  categories: 01000000
+  designerNotes: Temporary unreadable computer logs. Runs for 34 seconds, then clears during the 2.6-second screen dropout. Rolls on opening the log archive; audio and visuals follow the same playback cursor.
+  minimumWeirdness: 0
+  maximumWeirdness: 100
+  selectionWeight: 1
+  triggerIds:
+  - MasterComputer_Logs
+  oncePerRun: 0
+  oncePerSystem: 1
+  maxTriggersPerRun: 0
+  eventPrefab: {fileID: 100000, guid: 1010e9c531744b428d53ff54672b88d0, type: 3}
