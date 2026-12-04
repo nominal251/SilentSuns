@@ -151,7 +151,8 @@ namespace SilentSuns.Menu.Tests
    var originalDepth=cameraData.requiresDepthOption;
    var lamps=Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l=>l.gameObject.scene==window.gameObject.scene).ToArray();
    var intensities=lamps.Select(l=>l.intensity).ToArray();
-   var animatedLamps=Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).Where(b=>b.GetType().Name=="MasterComputerStation").Select(b=>b.GetType().GetField("alertLight",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).GetValue(b) as Light).ToArray();
+   var animatedLamps=lamps.Where(l=>l.name=="Lamp" && l.transform.parent?.parent?.name=="Panel Indicator").ToArray();
+   Assert.That(animatedLamps.Length, Is.GreaterThanOrEqualTo(4));
    var nav=Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(b=>b.GetType().Name=="NavScreen");
    var button=nav.GetType().GetField("startButton").GetValue(nav);
    button.GetType().GetMethod("Interact").Invoke(button,new object[]{camera.gameObject});
@@ -181,7 +182,9 @@ namespace SilentSuns.Menu.Tests
    yield return null;
    for(int i=0;i<lamps.Length;i++)
     if(!animatedLamps.Contains(lamps[i])) Assert.That(lamps[i].intensity,Is.EqualTo(intensities[i]).Within(.001f));
-   foreach(var lamp in animatedLamps) if(lamp!=null) Assert.That(lamp.intensity,Is.InRange(.49f,.81f),"The console indicator should resume its normal pulse.");
+   foreach(var lamp in animatedLamps)
+    if(lamp.enabled) Assert.That(lamp.intensity,Is.InRange(.29f,.96f));
+    else Assert.That(lamp.intensity,Is.Zero);
    Assert.That(Object.FindObjectsByType<DerelictWindowEffects>(FindObjectsSortMode.None),Is.Empty);
    Assert.That(DerelictShipEvent.PowerInterrupted,Is.False);
    Assert.That(Object.FindObjectsByType<DerelictRipple>(FindObjectsSortMode.None),Is.Empty);

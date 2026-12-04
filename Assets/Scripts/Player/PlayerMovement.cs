@@ -202,27 +202,29 @@ public class PlayerMovement : MonoBehaviour
         }
     }
 
+    internal event System.Action<Collider> Jumped;
+
     private void HandleJump()
     {
         if (Time.time - jumpPressedTime > 0.15f) return;
         if (Time.time - lastJumpTime < jumpCooldown) return;
-        if (!IsGrounded()) return;
+        RaycastHit ground = default;
+        if (bodyCollider != null && !TryGetGround(out ground)) return;
 
         float jumpSpeed = Mathf.Sqrt(2f * Mathf.Abs(Physics.gravity.y) * jumpHeight);
         rBody.AddForce(Vector3.up * jumpSpeed, ForceMode.VelocityChange);
+        Jumped?.Invoke(ground.collider);
 
         lastJumpTime = Time.time;
         jumpPressedTime = -10f;
     }
 
-    private bool IsGrounded()
+    internal bool TryGetGround(out RaycastHit hit)
     {
-        if (bodyCollider == null) return true;
-
         Bounds bounds = bodyCollider.bounds;
         float radius = Mathf.Min(bounds.extents.x, bounds.extents.z) * 0.9f;
         float distance = bounds.extents.y - radius + groundCheckDistance;
-        return Physics.SphereCast(bounds.center, radius, Vector3.down, out _, distance,
+        return Physics.SphereCast(bounds.center, radius, Vector3.down, out hit, distance,
             groundMask, QueryTriggerInteraction.Ignore);
     }
 

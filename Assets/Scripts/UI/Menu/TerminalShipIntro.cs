@@ -236,6 +236,7 @@ namespace SilentSuns.Menu
                 roomLighting.SetLevel(look.roomBrightness);
                 yield return null;
             }
+            computer.UI.Data.DeliverSurveyOrders();
             ReleaseControl();
             TerminalGameSession.ShipReady();
             yield return ShowHint();
