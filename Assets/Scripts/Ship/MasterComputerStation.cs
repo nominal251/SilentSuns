@@ -7,7 +7,15 @@ using UnityEngine.InputSystem;
 public class MasterComputerStation : MonoBehaviour, Interactable
 {
     [SerializeField] private MasterComputerDisplay display;
-    [SerializeField] private Light alertLight;
+    [System.Serializable]
+    private struct SectionIndicator
+    {
+        public MasterComputerUI.ScreenPage page;
+        public Light light;
+        public Renderer lens;
+    }
+    [SerializeField] private SectionIndicator[] indicators = new SectionIndicator[0];
+    private MaterialPropertyBlock lensProperties;
     private MasterComputerData data;
     private PlanetManager planets;
     private GameManager manager;
@@ -17,10 +25,32 @@ public class MasterComputerStation : MonoBehaviour, Interactable
     private bool closing;
     public MasterComputerUI UI => display == null ? null : display.UI;
 
-    public void Configure(MasterComputerDisplay screen, Light warningLight)
+    private void Awake()
+    {
+        lensProperties = new MaterialPropertyBlock();
+        foreach (var indicator in indicators) SetIndicator(indicator, false, 0);
+    }
+
+    private void SetIndicator(SectionIndicator indicator, bool pending, float brightness)
+    {
+        indicator.light.enabled = pending;
+        indicator.light.intensity = pending ? brightness : 0;
+        indicator.lens.GetPropertyBlock(lensProperties, 0);
+        lensProperties.SetColor("_EmissionColor", pending ? indicator.light.color.linear * brightness * 1.6f : Color.black);
+        indicator.lens.SetPropertyBlock(lensProperties, 0);
+    }
+
+    public void Configure(MasterComputerDisplay screen, Transform strip)
     {
         display = screen;
-        alertLight = warningLight;
+        var pages = (MasterComputerUI.ScreenPage[])System.Enum.GetValues(typeof(MasterComputerUI.ScreenPage));
+        indicators = new SectionIndicator[pages.Length];
+        for (int i = 0; i < pages.Length; i++)
+        {
+            var module = strip.Find(MasterComputerUI.SectionName(pages[i]));
+            indicators[i] = new SectionIndicator { page = pages[i], light = module.GetComponentInChildren<Light>(),
+                lens = module.Find("Lens").GetComponent<Renderer>() };
+        }
     }
 
     private void Update()
@@ -45,10 +75,12 @@ public class MasterComputerStation : MonoBehaviour, Interactable
             UI.SetSurvey(list.Count(p => p.gameObject.activeInHierarchy), list.Count(p => p.waveformComplete && p.compComplete), list.Length);
         }
         // Startup and power interruptions own the room lighting until gameplay resumes.
-        if (alertLight != null && !TerminalShipIntro.IsActive && !DerelictShipEvent.PowerInterrupted)
+        if (!TerminalShipIntro.IsActive && !DerelictShipEvent.PowerInterrupted)
         {
-            alertLight.enabled = data.UnreadCount > 0;
-            alertLight.intensity = GamePreferences.ReducedMotion ? .8f : .65f + .15f * Mathf.Sin(Time.time * 2);
+            float pulse = .5f + .5f * Mathf.Cos(Time.time * 3.4f);
+            float brightness = GamePreferences.ReducedMotion ? .75f : Mathf.Lerp(.30f, .95f, pulse * pulse);
+            foreach (var indicator in indicators)
+                SetIndicator(indicator, data.NeedsAttention(indicator.page), brightness);
         }
         if (UI.InUse && (TerminalPause.BlocksGameplayInput || Camera.main == null ||
             Vector3.Distance(Camera.main.transform.position, display.Screen.bounds.center) > 4.5f)) EndUse();

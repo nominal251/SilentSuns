@@ -155,6 +155,11 @@ namespace SilentSuns.Menu.Tests
                 yield return new WaitForSecondsRealtime(.2f);
                 Assert.That(scroll.verticalNormalizedPosition, Is.LessThan(.8f), "The log scrollbar must respond to a physical-screen drag.");
                 Assert.That(disk.title, Is.EqualTo("Engineering log"), "Uppercase display must not rewrite the content asset.");
+                Assert.That(data.MarkLogRead(disk), Is.True);
+                Assert.That(data.Logs, Is.Empty);
+                Assert.That(data.ArchivedLogs.Single(), Is.SameAs(disk));
+                Assert.That(data.MarkLogRead(disk), Is.False);
+                Assert.That(data.InsertDisk(disk), Is.False);
                 master.UI.SelectPage(2);
                 yield return WaitForMasterPage();
                 master.UI.SelectRecord(0);

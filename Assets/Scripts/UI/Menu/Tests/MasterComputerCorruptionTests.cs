@@ -421,6 +421,9 @@ namespace SilentSuns.Menu.Tests
             for (int i = 0; i < 4; i++) data.RevealCorruptedLog(sequence);
             yield return null;
             display.UI.SelectRecord(4);
+            Assert.That(data.MarkLogRead(data.Logs[4]), Is.False);
+            Assert.That(data.PendingLogCount, Is.EqualTo(1));
+            Assert.That(data.ArchivedLogs, Is.Empty);
             while (!data.CorruptionEnding) yield return null;
             while (!data.CorruptionExitMessage && data.CorruptionActive) yield return null;
             Assert.That(data.CorruptionExitMessage, Is.True);
