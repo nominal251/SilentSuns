@@ -1,12 +1,17 @@
+using System.Threading;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.Rendering;
 
 public class WeepingEnemy : EnemyBase
 {
+    [SerializeField] private float damageDistance = 2.5f;
+    [SerializeField] private int damageNum = 50;
+    [SerializeField] private float timeToDamage = 1f;
     private PlayerVision playerVision;
     bool enemySight;
     bool playerSight;
+    private float damageTimer = 0f;
 
     private EnemyState enemyState;
 
@@ -21,6 +26,7 @@ public class WeepingEnemy : EnemyBase
         Logic();
         MoveEnemy();
         //Debug.Log($"{enemySight} {playerSight}");
+        DamageLogic();
     }
 
     protected override void Awake()
@@ -76,6 +82,31 @@ public class WeepingEnemy : EnemyBase
                 agent.isStopped = true;
                 break;
         }
+    }
+
+    private void DamageLogic()
+    {
+        //Debug.Log(damageTimer);
+        //Debug.Log(DistanceToPlayer());
+        if (DistanceToPlayer() <= damageDistance)
+        {
+            damageTimer += Time.deltaTime;
+        }
+        else
+        {
+            damageTimer = 0f;
+        }
+
+        if (damageTimer >= timeToDamage)
+        {
+            playerHealth.TakeDamage(damageNum);
+            damageTimer = 0f;
+        }
+    }
+
+    private float DistanceToPlayer()
+    {
+        return Vector3.Distance(player.transform.position, transform.position);
     }
 
     //void AuditorEncountered()
