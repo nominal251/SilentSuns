@@ -1,0 +1,9 @@
+Scanner sounds by Kenney
+Interface Sounds: https://kenney.nl/assets/interface-sounds
+License: CC0 1.0 - https://creativecommons.org/publicdomain/zero/1.0/
+
+ContactLock - question_001.ogg
+PlanetConfirm - confirmation_001.ogg
+ScanComplete - confirmation_004.ogg
+
+Clips trimmed and level-adjusted for playback.

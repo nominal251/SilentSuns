@@ -7427,6 +7427,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9a5a288abc6d52b4c8d0f3e84f034876, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CompScanner
+  completeClip: {fileID: 8300000, guid: 6fec63cf7d2b4f0da423faed54443212, type: 3}
   planetManager: {fileID: 1902666199}
   compText: {fileID: 562098220}
   startButton: {fileID: 1808953352284438086}
@@ -13465,6 +13466,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 119c688cfb925614ca5b02438b850d82, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WideFieldScanner
+  lockClip: {fileID: 8300000, guid: 74387b70c17d4d97831371b7969aae69, type: 3}
+  confirmClip: {fileID: 8300000, guid: 0dbf263ff5374f3caaff2ae1854e6c84, type: 3}
   planetManager: {fileID: 1902666199}
   wfsText: {fileID: 1090525835}
   confirmButton: {fileID: 578116126}
