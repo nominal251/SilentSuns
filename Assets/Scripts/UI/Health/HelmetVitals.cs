@@ -12,8 +12,6 @@ public sealed class HelmetVitals : MonoBehaviour
     [SerializeField] private TMP_Text status;
 
     [Header("Direct camera mount")]
-    [Tooltip("Bottom-left anchor in the camera viewport. A visor socket can position the prefab directly.")]
-    [SerializeField] private Vector2 viewportAnchor = new Vector2(.14f, .25f);
     [SerializeField, Range(.04f, .12f)] private float viewportHeight = .089f;
     private Camera mount;
     private Canvas display;
@@ -73,13 +71,16 @@ public sealed class HelmetVitals : MonoBehaviour
             if (viewport.width <= 0 || viewport.height <= 0) return;
             float scale = Mathf.Min(viewport.height * viewportHeight / panel.rect.height,
                 viewport.width * .48f / panel.rect.width);
-            position = viewport.position + Vector2.Scale(viewport.size, viewportAnchor) + position * scale;
+            float inset = Mathf.Max(.018f, GamePreferences.SafeArea) * Mathf.Min(viewport.width, viewport.height);
+            Vector2 corner = Vector2.Max(viewport.min, Screen.safeArea.min) + Vector2.one * Mathf.Round(inset);
+            position = corner + position * scale;
             Vector3 stretch = Vector3.one;
             var encounter = DerelictShipEvent.Active;
             if (encounter != null && !GamePreferences.ReducedMotion)
             {
                 // Sample both ends so the readout bends as the pressure wave crosses it.
-                Vector2 left = viewportAnchor + Vector2.up * (.5f * panel.rect.height * scale / viewport.height);
+                Vector2 left = new Vector2((corner.x - viewport.xMin) / viewport.width,
+                    (corner.y - viewport.yMin + .5f * panel.rect.height * scale) / viewport.height);
                 Vector2 right = left + Vector2.right * (panel.rect.width * scale / viewport.width);
                 float near = encounter.VisorResponse(left);
                 float far = encounter.VisorResponse(right);
