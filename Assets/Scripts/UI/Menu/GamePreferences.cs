@@ -29,6 +29,20 @@ namespace SilentSuns.Menu
         public static bool MuteUnfocused => Read("MuteUnfocused", 0, 0, 1) > 0;
         public static event System.Action Changed;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void BindInstrumentDisplays()
+        {
+            Changed -= RefreshInstrumentDisplays;
+            Changed += RefreshInstrumentDisplays;
+            RefreshInstrumentDisplays();
+        }
+
+        private static void RefreshInstrumentDisplays()
+        {
+            Shader.SetGlobalFloat("_InstrumentCRTStrength", CRTIntensity);
+            Shader.SetGlobalFloat("_InstrumentCRTMotion", ReducedMotion ? 0 : 1);
+        }
+
         public static float Read(string name, float fallback, float min, float max)
         {
             return Mathf.Clamp(Value("SilentSuns.Options." + name, fallback), min, max);
