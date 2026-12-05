@@ -9,6 +9,9 @@ public class CompScanner : MonoBehaviour
 
     public Button startButton;
 
+    [SerializeField] private AudioClip completeClip;
+    private AudioSource panelAudio;
+
     private string stats;
 
     private bool scanFinished = false;
@@ -29,6 +32,7 @@ public class CompScanner : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
+        panelAudio = ScannerAudio.CreateEmitter(startButton);
         RefreshText();
     }
 
@@ -67,6 +71,8 @@ public class CompScanner : MonoBehaviour
             {
                 scanFinished = true;
                 startScan = false;
+                if (completeClip != null)
+                    panelAudio.PlayOneShot(completeClip);
             }
         } 
         else if (planetManager.CurrentPlanet != null)
