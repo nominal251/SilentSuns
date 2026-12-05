@@ -1,5 +1,5 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
+using SilentSuns.Menu;
 
 public class NavScreen : MonoBehaviour
 {
@@ -10,6 +10,11 @@ public class NavScreen : MonoBehaviour
 
     private bool isMoving = false;
     private bool startWasPressed;
+
+    [SerializeField] private AudioClip steeringClip;
+    private AudioSource steeringAudio;
+    private float steeringHoldTime;
+    private const float SteeringVolume = .85f;
 
     public Button leftButton;
     public Button rightButton;
@@ -32,6 +37,13 @@ public class NavScreen : MonoBehaviour
     {
         horizontalRenderer = horizontalLine.GetComponent<Renderer>();
         verticalRenderer = verticalLine.GetComponent<Renderer>();
+        if (steeringClip != null)
+        {
+            steeringAudio = ShipPanelAudio.CreateEmitter(upButton);
+            steeringAudio.clip = steeringClip;
+            steeringAudio.loop = true;
+            steeringAudio.volume = 0f;
+        }
     }
 
     void Update()
@@ -39,7 +51,10 @@ public class NavScreen : MonoBehaviour
         bool pressed = startButton.activated;
         bool started = pressed && !startWasPressed;
         startWasPressed = pressed;
-        if (SilentSuns.Menu.DerelictShipEvent.PowerInterrupted) return;
+        bool steering = (leftButton.activated != rightButton.activated) || (upButton.activated != downButton.activated);
+        UpdateSteeringAudio(steering && !isMoving && !pressed && !DerelictShipEvent.PowerInterrupted
+            && !TerminalPause.BlocksGameplayInput && !TerminalToolInput.BlocksInput && Time.timeScale > 0f);
+        if (DerelictShipEvent.PowerInterrupted) return;
         if (started)
         {
             isMoving = true;
@@ -106,5 +121,24 @@ public class NavScreen : MonoBehaviour
                 isMoving = false;
             }
         }
+    }
+    private void UpdateSteeringAudio(bool steering)
+    {
+        if (steeringAudio == null) return;
+        steeringHoldTime = steering ? steeringHoldTime + Time.deltaTime : 0f;
+        bool sustained = steeringHoldTime >= .185f;
+        float fadeTime = sustained ? .24f : .16f;
+        steeringAudio.volume = Mathf.MoveTowards(steeringAudio.volume, sustained ? SteeringVolume : 0f,
+            SteeringVolume * Time.unscaledDeltaTime / fadeTime);
+        if (sustained && !steeringAudio.isPlaying) steeringAudio.Play();
+        else if (!sustained && steeringAudio.volume == 0f && steeringAudio.isPlaying) steeringAudio.Stop();
+    }
+
+    private void OnDisable()
+    {
+        steeringHoldTime = 0f;
+        if (steeringAudio == null) return;
+        steeringAudio.Stop();
+        steeringAudio.volume = 0f;
     }
 }
