@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using TMPro;
@@ -15,6 +16,13 @@ public class Lander : MonoBehaviour
     [SerializeField] private bool requireObjectivesToReturn = true;
     [SerializeField, Min(0f)] private float launchDelay = 3f;
 
+    [Header("Lander sounds")]
+    [SerializeField] private AudioMixerGroup effectsGroup;
+    [SerializeField] private AudioClip touchdownSound;
+    [SerializeField] private AudioClip launchSound;
+    [SerializeField] private AudioClip dockingSound;
+    private AudioSource landerAudio;
+
     [Header("Events")]
     public UnityEvent onLanderLand;
     public UnityEvent onObjectivesComplete;
@@ -27,6 +35,9 @@ public class Lander : MonoBehaviour
 
     private void Awake()
     {
+        landerAudio = gameObject.AddComponent<AudioSource>();
+        landerAudio.playOnAwake = false;
+        landerAudio.outputAudioMixerGroup = effectsGroup;
         SceneSwap.SurfaceEntered += HandleSurfaceEntered;
         SceneSwap.ReturnedToShip += HandleReturnedToShip;
 
@@ -93,8 +104,14 @@ public class Lander : MonoBehaviour
 
         onLaunchStarted?.Invoke();
 
-        if (launchDelay > 0f)
-            yield return new WaitForSeconds(launchDelay);
+        float engineTime = launchSound != null ? Mathf.Min(launchDelay, launchSound.length) : 0f;
+        if (launchDelay > engineTime)
+            yield return new WaitForSeconds(launchDelay - engineTime);
+        if (engineTime > 0f)
+        {
+            PlaySound(launchSound, launchSound.length - engineTime);
+            yield return new WaitForSeconds(engineTime);
+        }
 
         // SET SURFACE SURVEY OBJECTIVE IN PLANETMANAGER TO TRUE!!!! IMPORTANT FOR OBJECTIVE TRACKING
         if (planetManager != null)
@@ -107,6 +124,7 @@ public class Lander : MonoBehaviour
     private void HandleSurfaceEntered()
     {
         ReleaseButton();
+        PlaySound(touchdownSound);
         onLanderLand?.Invoke();
 
         //Look only inside the surface scene
@@ -130,12 +148,22 @@ public class Lander : MonoBehaviour
 
     private void HandleReturnedToShip()
     {
+        StopAllCoroutines();
         ReleaseButton();
         UnhookObjectives();
         surfaceLander = null;
         launching = false;
         objectivesComplete = false;
+        PlaySound(dockingSound);
         onLanderReturn?.Invoke();
+    }
+
+    private void PlaySound(AudioClip clip, float offset = 0f)
+    {
+        if (clip == null) return;
+        landerAudio.clip = clip;
+        landerAudio.time = offset;
+        landerAudio.Play();
     }
 
     //The ship Player is switched off while you're on the surface

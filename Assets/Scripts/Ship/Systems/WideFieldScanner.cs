@@ -12,6 +12,12 @@ public class WideFieldScanner : MonoBehaviour
 
     public Button confirmButton;
 
+    [SerializeField] private AudioClip lockClip;
+    [SerializeField] private AudioClip confirmClip;
+    private AudioSource panelAudio;
+    private GameObject lockedPlanet;
+    private bool confirmHeld;
+
     public GameObject shipMarker;
 
     // Filled automatically with the current system's undiscovered planets
@@ -57,6 +63,7 @@ public class WideFieldScanner : MonoBehaviour
             return;
         }
 
+        panelAudio = ScannerAudio.CreateEmitter(confirmButton);
         planetManager.SystemChanged += RebuildPlanetList;
         RebuildPlanetList();
     }
@@ -80,6 +87,8 @@ public class WideFieldScanner : MonoBehaviour
 
         scanComplete = false;
         currentPlanet = null;
+        lockedPlanet = null;
+        confirmHeld = confirmButton.activated;
         confidence = 0.1f;
 
         Calculate();
@@ -91,30 +100,17 @@ public class WideFieldScanner : MonoBehaviour
         if (scanComplete)
             return;
 
-        if (confirmButton.activated && confidence == 1f)
+        bool pressed = confirmButton.activated && !confirmHeld;
+        confirmHeld = confirmButton.activated;
+        if (pressed && confidence == 1f && NeedsLocating(currentPlanet))
         {
-            if (currentPlanet != null)
-            {
-                // enable the planet
-                currentPlanet.SetActive(true);
-
-                // remove it from the scanner
-                planets.Remove(currentPlanet);
-
-                currentPlanet = null;
-            }
+            currentPlanet.SetActive(true);
+            planets.Remove(currentPlanet);
+            if (confirmClip != null)
+                panelAudio.PlayOneShot(confirmClip);
         }
 
         Calculate();
-
-        if (confidence >= 1f)
-        {
-            readyText = "! POS CONFIRM READY !";
-        }
-        else
-        {
-            readyText = "POS CONFIRM NOT READY";
-        }
     }
 
     // True if the planet is in the current system and hasn't been located yet
@@ -165,6 +161,7 @@ public class WideFieldScanner : MonoBehaviour
         {
             confidence = 0f;
             scanComplete = true;
+            lockedPlanet = null;
 
             wfsText.text = "ALL PLANETARY MASS\nOBJECTS LOCATED";
 
@@ -187,14 +184,11 @@ public class WideFieldScanner : MonoBehaviour
             confidence = Mathf.Clamp01(confidence);
         }
 
-        if (confidence >= 1f)
-        {
-            readyText = "! POS CONFIRM READY !";
-        }
-        else
-        {
-            readyText = "POS CONFIRM NOT READY";
-        }
+        var contact = confidence >= 1f ? currentPlanet : null;
+        if (contact != null && contact != lockedPlanet && lockClip != null)
+            panelAudio.PlayOneShot(lockClip);
+        lockedPlanet = contact;
+        readyText = contact != null ? "! POS CONFIRM READY !" : "POS CONFIRM NOT READY";
 
         luminosity = 1f - (confidence * 0.008f);
 

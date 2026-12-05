@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using NUnit.Framework;
 using TMPro;
@@ -316,6 +317,38 @@ namespace SilentSuns.Menu.Tests
             }
             while (log.Running) yield return null;
             Assert.That(terminal.GetComponentInChildren<TerminalDisplay>().DiagnosticGlitch, Is.Zero);
+        }
+
+        [UnityTest, Category("Menu")]
+        public IEnumerator NavigationCRTDisplaysTheLiveFeedAtBothIntensitySettings()
+        {
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return null;
+            var glass = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).First(r =>
+                r.sharedMaterial != null && r.sharedMaterial.name == "NavRenderTexture");
+            var material = glass.sharedMaterial;
+            Assert.That(material.shader.name, Is.EqualTo("Silent Suns/Instrument CRT"));
+            Assert.That(material.mainTexture, Is.InstanceOf<RenderTexture>());
+            var camera = Camera.main;
+            Vector3 normal = glass.transform.up;
+            camera.transform.SetPositionAndRotation(glass.bounds.center + normal * glass.bounds.size.magnitude * .78f,
+                Quaternion.LookRotation(-normal, Vector3.up));
+            GamePreferences.BeginEdit();
+            try
+            {
+                GamePreferences.SetOption("CRTIntensity", 0);
+                var clean = CaptureGameplay("navigation-original-feed");
+                GamePreferences.SetOption("CRTIntensity", 1);
+                var crt = CaptureGameplay("navigation-crt");
+                float difference = 0;
+                for (int y = 360; y < 720; y += 9)
+                    for (int x = 600; x < 1320; x += 9)
+                        difference += Mathf.Abs(crt.GetPixel(x, y).grayscale - clean.GetPixel(x, y).grayscale);
+                Object.Destroy(clean);
+                Object.Destroy(crt);
+                Assert.That(difference / 3200, Is.GreaterThan(.003f));
+            }
+            finally { GamePreferences.EndEdit(); }
         }
 
         private Texture2D CaptureGameplay(string name)

@@ -1,0 +1,11 @@
+Lander audio
+
+Touchdown: lowFrequency_explosion_000 by Kenney.
+Launch: Starship Take Off by bosslevelaudio, thrusterFire_002 and spaceEngineLarge_003 by Kenney. Mixed and pitch-shifted.
+Docking clamp: metal_interaction2, metal_button_press1, metal_swing1 and metal_button_press2 by qubodup. Pitched down and layered for the ratchet and lock.
+
+Kenney: https://opengameart.org/content/sci-fi-sounds
+bosslevelaudio: https://opengameart.org/content/starship-take-off
+qubodup: https://opengameart.org/content/metal-interactions
+
+All source sounds used under CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
