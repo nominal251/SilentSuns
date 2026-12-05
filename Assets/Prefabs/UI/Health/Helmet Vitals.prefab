@@ -425,7 +425,6 @@ MonoBehaviour:
   meter: {fileID: 1561999271466987808}
   percent: {fileID: 2709359943144116292}
   status: {fileID: 5744415562052704921}
-  viewportAnchor: {x: 0.14, y: 0.25}
   viewportHeight: 0.12
 --- !u!1 &6035053197372100282
 GameObject:

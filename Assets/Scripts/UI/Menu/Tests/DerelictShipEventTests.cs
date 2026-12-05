@@ -105,6 +105,14 @@ namespace SilentSuns.Menu.Tests
    var panel = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Single(t => t.name == "Condition display");
    var hud = panel.GetComponentInParent<Canvas>();
    Assert.That(hud.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
+   Rect viewport = camera.pixelRect;
+   float inset = Mathf.Round(Mathf.Max(.018f, GamePreferences.SafeArea) * Mathf.Min(viewport.height, viewport.width));
+   var corners = new Vector3[4];
+   panel.GetWorldCorners(corners);
+   var bottomLeft = RectTransformUtility.WorldToScreenPoint(null, corners[0]);
+   Vector2 safeCorner = Vector2.Max(viewport.min, Screen.safeArea.min);
+   Assert.That(bottomLeft.x - safeCorner.x, Is.EqualTo(inset).Within(1f));
+   Assert.That(bottomLeft.y - safeCorner.y, Is.EqualTo(inset).Within(1f));
    var computer = Object.FindFirstObjectByType<MasterComputerDisplay>();
    var station = computer.GetComponentsInChildren<MonoBehaviour>().First(b => b != null && b.GetType().Name == "MasterComputerStation");
    Vector3 navPosition = camera.transform.position;
