@@ -20711,6 +20711,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 741e61c01aa13704185f4a98fe56f055, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Lander
+  effectsGroup: {fileID: 8198602535400912438, guid: 6ba1912214dcc834da469f647167fc39, type: 2}
+  touchdownSound: {fileID: 8300000, guid: 5f87f6b953b549fea89c26af7235775c, type: 3}
+  launchSound: {fileID: 8300000, guid: 802ffa307f254ee8aa920f568515bd9f, type: 3}
+  dockingSound: {fileID: 8300000, guid: dedb931b76844e55b0f9063f9a31f60f, type: 3}
   landerButton: {fileID: 98007502}
   planetManager: {fileID: 1902666199}
   statusText: {fileID: 744628275}
