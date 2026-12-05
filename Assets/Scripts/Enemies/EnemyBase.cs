@@ -35,10 +35,11 @@ public class EnemyBase : MonoBehaviour
         if (agent == null || !FindPlayer()) return false;
 
         Vector3 origin = agent.transform.position + Vector3.up;
-        Vector3 target = playerTransform.position + Vector3.up * 0.9f;
+        Vector3 target = playerTransform.position + Vector3.up * 0.3f;
         Vector3 direction = target - origin;
 
-        if (Physics.Raycast(origin, direction.normalized, out RaycastHit hit, direction.magnitude + 0.5f,
+        //Debug.DrawRay(origin, direction, Color.red);
+        if (Physics.Raycast(origin, direction.normalized, out RaycastHit hit, Mathf.Infinity,
                 layerMask, QueryTriggerInteraction.Ignore))
             return hit.transform.IsChildOf(playerTransform);
 

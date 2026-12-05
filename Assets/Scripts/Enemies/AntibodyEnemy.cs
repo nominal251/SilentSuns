@@ -47,10 +47,14 @@ public class AntibodyEnemy : EnemyBase
     void EnemyLogic()
     {
         timer = Mathf.Clamp(timer, 0f, killTimer);
-        //Debug.Log(timer);
+        Debug.Log(timer);
         //Debug.Log(enemyOpen);
         EnemySight();
-        if (timer >= killTimer / 2)
+        if (timer >= killTimer)
+        {
+            KillPlayer();
+        }
+        else if (timer >= killTimer / 2)
         {
             EnemyOpen();
         }
@@ -58,6 +62,7 @@ public class AntibodyEnemy : EnemyBase
         {
             EnemyClose();
         }
+
         while (enemySight)
         {
             timer += Time.fixedDeltaTime;
@@ -102,5 +107,8 @@ public class AntibodyEnemy : EnemyBase
         enemySight = EnemyCanSeePlayer();
     }
 
-
+    private void KillPlayer()
+    {
+        playerHealth.TakeDamage(playerHealth.health);
+    }
 }

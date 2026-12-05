@@ -7,6 +7,7 @@ public class ObserverEnemy : EnemyBase
     [Header("Grasp Settings")]
     [SerializeField] private float raiseDistance = 5f;
     [SerializeField] private float raiseTime = 2.0f;
+    [SerializeField] private float timeToKill = 3f;
     [Header("Stun Settings")]
     [SerializeField] private float stunTimer = 3f;
 
@@ -19,6 +20,9 @@ public class ObserverEnemy : EnemyBase
     private Rigidbody playerRb;
 
     private InputHandler inputHandler;
+
+    private bool isGrasped = false;
+    private float killTimer = 0f; //timer for kill
 
 
     private float timer = 0f; //timer for stun
@@ -73,7 +77,7 @@ public class ObserverEnemy : EnemyBase
         }
         Logic();
         Move();
-
+        DamageLogic();
     }
 
     void FixedUpdate()
@@ -174,12 +178,14 @@ public class ObserverEnemy : EnemyBase
     {
         playerRb.isKinematic = true; //turns gravity off for player
         inputHandler.DisableMovement();
+        isGrasped = true;
     }
 
     private void UnGraspPlayer()
     {
         playerRb.isKinematic = false; //turns gravity on for player
         inputHandler.EnableMovement();
+        isGrasped = false;
     }
     private void ResetGrasp() //reset the transforms and timers for the grasp
     {
@@ -188,4 +194,22 @@ public class ObserverEnemy : EnemyBase
         isMoving = true;
         elapsedTimer = 0f;
     }
+
+    private void DamageLogic()
+    {
+        if (isGrasped)
+        {
+            killTimer += Time.deltaTime;
+        }
+        else
+        {
+            killTimer = 0f;
+        }
+
+        if (killTimer >= timeToKill)
+        {
+            playerHealth.TakeDamage(playerHealth.health);
+        }
+    }
+
 }
