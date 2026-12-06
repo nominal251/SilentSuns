@@ -93,7 +93,7 @@ public class WolfScript : EnemyBase
         }
 
 
-        Debug.Log(enemyStates);
+        //Debug.Log(enemyStates);
     }
 
     private void MoveEnemy()
