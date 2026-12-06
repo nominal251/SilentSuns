@@ -10,7 +10,7 @@ public class EnemyBase : MonoBehaviour
     [Header("Enemy Stats")]
     //[SerializeField] protected float health = 10f; probably wont use this? we will see
     [SerializeField] protected float moveSpeed = 3f;
-
+    [SerializeField] protected float enemySightDistance = Mathf.Infinity;
     //so you can set the movespeed in the inspector and it wont bug out swapping speeds
     protected float moveSpeedHolder;
 
@@ -39,7 +39,7 @@ public class EnemyBase : MonoBehaviour
         Vector3 direction = target - origin;
 
         //Debug.DrawRay(origin, direction, Color.red);
-        if (Physics.Raycast(origin, direction.normalized, out RaycastHit hit, Mathf.Infinity,
+        if (Physics.Raycast(origin, direction.normalized, out RaycastHit hit, enemySightDistance,
                 layerMask, QueryTriggerInteraction.Ignore))
             return hit.transform.IsChildOf(playerTransform);
 
