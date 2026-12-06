@@ -100,6 +100,32 @@ namespace SilentSuns.Menu.Tests
    }
   }
 
+  [UnityTest] public IEnumerator ShipPanelsClickAndOnlySustainedSteeringPlaysTheMotor()
+  {
+   var components = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+   var nav = components.First(b => b.GetType().Name == "NavScreen");
+   var scanner = components.First(b => b.GetType().Name == "CompScanner");
+   var scan = (MonoBehaviour)scanner.GetType().GetField("startButton").GetValue(scanner);
+   var right = (MonoBehaviour)nav.GetType().GetField("rightButton").GetValue(nav);
+   var motor = ((MonoBehaviour)nav.GetType().GetField("upButton").GetValue(nav))
+       .GetComponents<AudioSource>().Single(s => s.loop && s.clip != null && s.clip.name == "NavigationTrim");
+   scan.SendMessage("Interact", camera.gameObject);
+   Assert.That(scan.GetComponents<AudioSource>().Any(s => s.isPlaying && s.spatialBlend == 1f), Is.True);
+   scan.SendMessage("StopInteract");
+   right.SendMessage("Interact", camera.gameObject);
+   right.SendMessage("StopInteract");
+   yield return null;
+   Assert.That(motor.isPlaying, Is.False);
+   right.SendMessage("Interact", camera.gameObject);
+   yield return new WaitForSeconds(.6f);
+   Assert.That(motor.isPlaying, Is.True);
+   Assert.That(motor.volume, Is.EqualTo(.85f).Within(.01f));
+   right.SendMessage("StopInteract");
+   yield return new WaitForSeconds(.25f);
+   Assert.That(motor.isPlaying, Is.False);
+   Assert.That(motor.volume, Is.Zero);
+  }
+
   [UnityTest] public IEnumerator VitalsLeaveTheComputerViewAndRespondToShipPressure()
   {
    var panel = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Single(t => t.name == "Condition display");

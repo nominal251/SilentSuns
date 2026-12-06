@@ -1,0 +1,11 @@
+Ship controls
+
+PanelPress: metal_button_press1 by qubodup, from Metal Interactions. Trimmed and level-adjusted.
+https://opengameart.org/content/metal-interactions
+
+NavigationTrim: the cabin engine recording by timsc (also used for DriveIdle) layered with engineCircular_003 by Kenney. Filtered, retimed and crossfaded for a continuous steering loop.
+https://freesound.org/people/timsc/sounds/274490/
+https://kenney.nl/assets/sci-fi-sounds
+
+All source recordings are CC0 1.0 Universal.
+https://creativecommons.org/publicdomain/zero/1.0/

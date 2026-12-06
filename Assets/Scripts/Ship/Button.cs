@@ -3,6 +3,9 @@ using UnityEngine.Events;
 
 public class Button : MonoBehaviour, Interactable
 {
+    [SerializeField] private AudioClip pressClip;
+    private AudioSource pressAudio;
+
     public bool isToggle = false;
     public bool activated = false;
 
@@ -28,6 +31,11 @@ public class Button : MonoBehaviour, Interactable
 
         activated = isToggle ? !activated : true;
         RefreshMat();
+        if (pressClip != null)
+        {
+            if (pressAudio == null) pressAudio = ShipPanelAudio.CreateEmitter(this);
+            pressAudio.PlayOneShot(pressClip, .85f);
+        }
 
         if (requiresEnable)
             buttonActive = false;

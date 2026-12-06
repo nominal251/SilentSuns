@@ -32,7 +32,7 @@ public class CompScanner : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        panelAudio = ScannerAudio.CreateEmitter(startButton);
+        panelAudio = ShipPanelAudio.CreateEmitter(startButton);
         RefreshText();
     }
 
