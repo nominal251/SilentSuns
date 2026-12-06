@@ -35,6 +35,7 @@ public class EnemySpawner : MonoBehaviour
 
     private void FillSpawnList() //fills up list of enemiesToSpawn
     {
+        if (spawnableEnemies.Length == 0) { SpawnEnemies(); Debug.Log("bruh"); return; }
         RandomizeEnemyInBudget();
     }
 
@@ -59,6 +60,7 @@ public class EnemySpawner : MonoBehaviour
 
     private void CheckIfAnyCanSpawn() //this is checking if any other enemies can spawn
     {
+        Debug.Log("bruh");
         List<int> canSpawnList = new List<int>();
         for (int i = 0; i < spawnableEnemies.Length; i++)
         {

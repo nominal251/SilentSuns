@@ -10,15 +10,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: f958fefaf877ec743a2a51c3de1d77dd, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 0.66
+      value: 20.38
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f958fefaf877ec743a2a51c3de1d77dd, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 13.04
+      value: 10.29
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f958fefaf877ec743a2a51c3de1d77dd, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 1.12
+      value: -35.68
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: f958fefaf877ec743a2a51c3de1d77dd, type: 3}
       propertyPath: m_LocalRotation.w
@@ -108,7 +108,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AntibodyEnemy
   layerMask:
     serializedVersion: 2
-    m_Bits: 128
+    m_Bits: 192
   moveSpeed: 3
   killTimer: 8
   rotationSpeed: 2
