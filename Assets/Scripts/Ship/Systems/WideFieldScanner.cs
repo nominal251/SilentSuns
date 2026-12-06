@@ -63,7 +63,7 @@ public class WideFieldScanner : MonoBehaviour
             return;
         }
 
-        panelAudio = ScannerAudio.CreateEmitter(confirmButton);
+        panelAudio = ShipPanelAudio.CreateEmitter(confirmButton);
         planetManager.SystemChanged += RebuildPlanetList;
         RebuildPlanetList();
     }

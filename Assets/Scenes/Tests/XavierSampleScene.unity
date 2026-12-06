@@ -5481,6 +5481,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
@@ -6345,6 +6346,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 35101446}
     m_Modifications:
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
+      propertyPath: pressClip
+      value:
+      objectReference: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
+    - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: activeMat
       value: 
       objectReference: {fileID: 2100000, guid: 52d6078484477534abe4839dd0932c20, type: 2}
@@ -7120,6 +7125,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 35101446}
     m_Modifications:
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
+      propertyPath: pressClip
+      value:
+      objectReference: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
+    - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: activeMat
       value: 
       objectReference: {fileID: 2100000, guid: 52d6078484477534abe4839dd0932c20, type: 2}
@@ -7232,6 +7241,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 35101446}
     m_Modifications:
+    - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
+      propertyPath: pressClip
+      value:
+      objectReference: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: activeMat
       value: 
@@ -7988,6 +8001,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
@@ -8675,6 +8689,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
@@ -9531,6 +9546,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 35101446}
     m_Modifications:
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
+      propertyPath: pressClip
+      value:
+      objectReference: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
+    - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: activeMat
       value: 
       objectReference: {fileID: 2100000, guid: 52d6078484477534abe4839dd0932c20, type: 2}
@@ -9643,6 +9662,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 35101446}
     m_Modifications:
+    - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
+      propertyPath: pressClip
+      value:
+      objectReference: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: activeMat
       value: 
@@ -10941,6 +10964,10 @@ PrefabInstance:
     m_TransformParent: {fileID: 35101446}
     m_Modifications:
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
+      propertyPath: pressClip
+      value:
+      objectReference: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
+    - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: activeMat
       value: 
       objectReference: {fileID: 2100000, guid: 52d6078484477534abe4839dd0932c20, type: 2}
@@ -11894,6 +11921,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 35101446}
     m_Modifications:
+    - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
+      propertyPath: pressClip
+      value:
+      objectReference: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: activeMat
       value: 
@@ -19070,6 +19101,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
@@ -19717,6 +19749,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
@@ -21102,6 +21135,7 @@ MonoBehaviour:
   verticalLine: {fileID: 830108107}
   reticleCenter: {fileID: 419244546}
   shipPos: {fileID: 1939930191}
+  steeringClip: {fileID: 8300000, guid: 86316b8f689e4eb7a490c2c41ff55caf, type: 3}
   leftButton: {fileID: 1404313993380662276}
   rightButton: {fileID: 2094093046}
   upButton: {fileID: 626200565}
@@ -21160,6 +21194,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 87f094dbbd7b6a44a8ce00ac15ceac8a, type: 2}
@@ -24390,6 +24425,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: d023ef9dc9d83f748a75e2763a4993f1, type: 2}
@@ -24753,6 +24789,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
@@ -25739,6 +25776,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
@@ -26157,6 +26195,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}

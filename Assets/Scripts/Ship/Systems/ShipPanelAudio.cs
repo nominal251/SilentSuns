@@ -1,11 +1,11 @@
 using UnityEngine;
 using UnityEngine.Audio;
 
-internal static class ScannerAudio
+internal static class ShipPanelAudio
 {
-    public static AudioSource CreateEmitter(Button panelButton)
+    public static AudioSource CreateEmitter(Component panel)
     {
-        var source = panelButton.gameObject.AddComponent<AudioSource>();
+        var source = panel.gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.spatialBlend = 1f;
         source.dopplerLevel = 0f;
