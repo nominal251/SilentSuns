@@ -155,6 +155,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 64
   moveSpeed: 3
+  damageDistance: 2.5
+  damageNum: 50
+  timeToDamage: 1
 --- !u!1001 &2823512890804205098
 PrefabInstance:
   m_ObjectHideFlags: 0

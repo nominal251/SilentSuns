@@ -10,6 +10,11 @@ public class WolfScript : EnemyBase
     [SerializeField] private float roamWaitMin = 2f;
     [SerializeField] private float roamWaitMax = 5f;
     [SerializeField] private float roamRange = 15f;
+    [Header("Damage Stats")]
+    [SerializeField] private float damageDistance = 2.5f;
+    [SerializeField] private int damageNum = 50;
+    [SerializeField] private float timeToDamage = 1f;
+    private float damageTimer = 0f;
 
     private float roamWaitTimer;
     private bool isWaiting;
@@ -46,6 +51,7 @@ public class WolfScript : EnemyBase
     {
         EnemyLogic();
         MoveEnemy();
+        DamageLogic();
     }
 
     private void EnemyLogic()
@@ -87,7 +93,7 @@ public class WolfScript : EnemyBase
         }
 
 
-        Debug.Log(enemyStates);
+        //Debug.Log(enemyStates);
     }
 
     private void MoveEnemy()
@@ -185,6 +191,26 @@ public class WolfScript : EnemyBase
         if (NavMesh.SamplePosition(randomPoint, out NavMeshHit hit, roamRange, NavMesh.AllAreas))
         {
             agent.SetDestination(hit.position);
+        }
+    }
+
+    private void DamageLogic()
+    {
+        //Debug.Log(damageTimer);
+        //Debug.Log(DistanceToPlayer());
+        if (DistanceToPlayer() <= damageDistance)
+        {
+            damageTimer += Time.deltaTime;
+        }
+        else
+        {
+            damageTimer = 0f;
+        }
+
+        if (damageTimer >= timeToDamage)
+        {
+            playerHealth.TakeDamage(damageNum);
+            damageTimer = 0f;
         }
     }
 }
