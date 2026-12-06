@@ -8624,6 +8624,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: antibody
       objectReference: {fileID: 0}
+    - target: {fileID: 421457790819657262, guid: 8f05de06285238d489f90563041aad65, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 1050043552459930772, guid: 8f05de06285238d489f90563041aad65, type: 3}
       propertyPath: m_LocalPosition.x
       value: 20.38
@@ -8666,7 +8670,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2110970724616926007, guid: 8f05de06285238d489f90563041aad65, type: 3}
       propertyPath: layerMask.m_Bits
-      value: 64
+      value: 192
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
