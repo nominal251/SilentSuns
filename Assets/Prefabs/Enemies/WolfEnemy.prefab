@@ -20,7 +20,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!4 &5622080915464637126
 Transform:
   m_ObjectHideFlags: 0
@@ -154,9 +154,13 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 192
   moveSpeed: 3
+  enemySightDistance: Infinity
   searchRadius: 6
   searchPointCount: 3
   searchSpeedMultiplier: 0.7
   roamWaitMin: 2
   roamWaitMax: 5
   roamRange: 5
+  damageDistance: 2.5
+  damageNum: 50
+  timeToDamage: 1
