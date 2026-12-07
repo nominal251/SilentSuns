@@ -16,6 +16,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
     private bool gravityBefore;
     private CollisionDetectionMode modeBefore;
     private RigidbodyInterpolation interpBefore;
+    public bool pickupAllowed = true;
 
     private void Awake()
     {
@@ -24,6 +25,12 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
 
     public void Interact(GameObject interactionSource)
     {
+        if (!pickupAllowed)
+        {
+            Released?.Invoke(this);
+            return;
+        }
+
         hand = interactionSource.transform;
 
         gravityBefore = rBody.useGravity;
@@ -36,7 +43,6 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         rBody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         rBody.interpolation = RigidbodyInterpolation.Interpolate;
     }
-
     public void StopInteract()
     {
         if (hand == null) return;
@@ -71,5 +77,12 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
             rBody.angularVelocity = axis * (angle * Mathf.Deg2Rad * rotateStrength);
         else
             rBody.angularVelocity = Vector3.zero;
+    }
+    public void SetPickupAllowed(bool allowed)
+    {
+        pickupAllowed = allowed;
+        
+        if (!pickupAllowed && hand != null)
+            StopInteract();
     }
 }

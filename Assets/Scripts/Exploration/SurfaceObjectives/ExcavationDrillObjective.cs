@@ -22,6 +22,7 @@ public class ExcavationDrillObjective : Objective
     [SerializeField] private Rigidbody drillBody;
     [SerializeField] private Collider drillCollider;
     [SerializeField] private Renderer drillRenderer;
+    [SerializeField] private PhysicsInteractable physicsInteractable;
 
     [Header("Placement")]
     [SerializeField] private Collider[] placementZones;
@@ -55,6 +56,7 @@ public class ExcavationDrillObjective : Objective
     private Vector3 startingPosition;
     private Quaternion startingRotation;
     private Vector3 startingScale;
+
     private bool insideDepositZone;
     private bool sampleRetrieved;
 
@@ -62,8 +64,10 @@ public class ExcavationDrillObjective : Objective
 
     private void Awake()
     {
-        Debug.Log($"DRILL INITIALIZED | Button assigned: {button != null} | Renderer assigned: {drillRenderer != null}");
-        
+        Debug.Log(
+            $"DRILL INITIALIZED | Button assigned: {button != null} | Renderer assigned: {drillRenderer != null}"
+        );
+
         if (drillBody == null)
             drillBody = GetComponent<Rigidbody>();
 
@@ -72,6 +76,9 @@ public class ExcavationDrillObjective : Objective
 
         if (drillRenderer == null)
             drillRenderer = GetComponent<Renderer>();
+
+        if (physicsInteractable == null)
+            physicsInteractable = GetComponent<PhysicsInteractable>();
 
         if (drillRenderer != null)
             drillMaterial = drillRenderer.material;
@@ -85,17 +92,17 @@ public class ExcavationDrillObjective : Objective
         else
             Debug.LogWarning("Excavation drill has no Button", this);
 
-        UpdateVisuals();
-
         if (depositSwitch != null)
             depositSwitch.onInteracted.AddListener(HandleDepositSwitch);
         else
             Debug.LogWarning("Excavation drill has no deposit switch assigned", this);
+
+        UpdatePickupAvailability();
+        UpdateVisuals();
     }
 
     private void Start()
     {
-        // register with the objective system in this scene
         foreach (ObjectiveSystem system in
                  FindObjectsByType<ObjectiveSystem>(FindObjectsInactive.Include))
         {
@@ -120,7 +127,6 @@ public class ExcavationDrillObjective : Objective
 
     private void Update()
     {
-        // only count while the drill is operating
         if (state != DrillState.Operating || !IsRunning)
             return;
 
@@ -167,6 +173,7 @@ public class ExcavationDrillObjective : Objective
                 return "Excavation pending";
         }
     }
+
     private void HandleInteract()
     {
         Debug.Log(
@@ -185,21 +192,17 @@ public class ExcavationDrillObjective : Objective
         {
             case DrillState.Inactive:
 
-                Debug.Log("Checking placement zone");
-
                 if (!IsInsidePlacementZone())
                 {
                     Debug.LogWarning("Drill is not inside a valid placement zone");
                     return;
                 }
 
-                Debug.Log("Placement zone accepted");
                 PlaceDrill();
                 break;
 
             case DrillState.Placed:
 
-                Debug.Log("Starting excavation");
                 StartExcavation();
                 break;
 
@@ -210,10 +213,20 @@ public class ExcavationDrillObjective : Objective
 
             case DrillState.Completed:
 
-                Debug.Log("Starting sample retrieval");
                 StartCoroutine(ReturnToInactive());
                 break;
         }
+    }
+
+    private void UpdatePickupAvailability()
+    {
+        if (physicsInteractable == null)
+            return;
+
+        // The drill can only be picked up while inactive.
+        bool canPickup = state == DrillState.Inactive;
+
+        physicsInteractable.SetPickupAllowed(canPickup);
     }
 
     private bool IsInsidePlacementZone()
@@ -265,7 +278,6 @@ public class ExcavationDrillObjective : Objective
             return;
         }
 
-        // stop physics while the drill is deployed
         if (drillBody != null)
         {
             drillBody.linearVelocity = Vector3.zero;
@@ -277,6 +289,7 @@ public class ExcavationDrillObjective : Objective
         transform.position = placementPosition;
 
         state = DrillState.Placed;
+        UpdatePickupAvailability();
 
         UpdateVisuals();
         NotifyProgress();
@@ -285,6 +298,7 @@ public class ExcavationDrillObjective : Objective
     private void StartExcavation()
     {
         state = DrillState.Operating;
+        UpdatePickupAvailability();
 
         remainingSeconds = excavationSeconds;
         lastDisplayedSecond = Mathf.CeilToInt(remainingSeconds);
@@ -296,6 +310,8 @@ public class ExcavationDrillObjective : Objective
     private void FinishExcavation()
     {
         state = DrillState.Completed;
+        UpdatePickupAvailability();
+
         remainingSeconds = 0f;
 
         UpdateVisuals();
@@ -307,6 +323,7 @@ public class ExcavationDrillObjective : Objective
     private IEnumerator ReturnToInactive()
     {
         state = DrillState.Returning;
+        UpdatePickupAvailability();
 
         UpdateVisuals();
         NotifyProgress();
@@ -316,7 +333,6 @@ public class ExcavationDrillObjective : Objective
         Vector3 originalScale = transform.localScale;
         Quaternion originalRotation = transform.rotation;
 
-        // simulate a short mechanical retraction animation
         while (elapsed < returnDuration)
         {
             float progress = elapsed / returnDuration;
@@ -331,16 +347,16 @@ public class ExcavationDrillObjective : Objective
             yield return null;
         }
 
-        // restore the original cube dimensions
         transform.localScale = originalScale;
         transform.rotation = originalRotation;
 
         state = DrillState.Inactive;
         sampleRetrieved = true;
 
+        UpdatePickupAvailability();
         UpdateVisuals();
 
-        // release the drill and allow it to fall
+        // Allow the drill to fall naturally after returning to inactive.
         if (drillBody != null)
         {
             drillBody.useGravity = true;
@@ -404,6 +420,8 @@ public class ExcavationDrillObjective : Objective
         StopAllCoroutines();
 
         state = DrillState.Inactive;
+        UpdatePickupAvailability();
+
         remainingSeconds = 0f;
         lastDisplayedSecond = -1;
 
@@ -437,7 +455,6 @@ public class ExcavationDrillObjective : Objective
 
     private void HandleDepositSwitch()
     {
-        //only deposit when the switch is turned on
         if (depositSwitch == null || !depositSwitch.isOn)
             return;
 
@@ -449,11 +466,13 @@ public class ExcavationDrillObjective : Objective
             Debug.Log("Cannot deposit drill: drill is not in the deposit zone.");
             return;
         }
+
         if (!sampleRetrieved)
         {
             Debug.Log("Cannot deposit drill: excavation sample has not been retrieved.");
             return;
         }
+
         DepositDrill();
     }
 
@@ -461,10 +480,8 @@ public class ExcavationDrillObjective : Objective
     {
         Debug.Log("Drill successfully deposited!");
 
-        //mark the objective complete before hiding the object
         Complete();
 
-        //delete the drill for now, maybe an animation or something semester 2
         gameObject.SetActive(false);
     }
 }
