@@ -3193,6 +3193,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ff92d49a9cdb2144a77ea5c8ee80dfe, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Button
+  pressClip: {fileID: 0}
   isToggle: 0
   activated: 0
   inactiveMat: {fileID: 0}
@@ -3225,6 +3226,7 @@ MonoBehaviour:
   drillBody: {fileID: 1143705201}
   drillCollider: {fileID: 1143705202}
   drillRenderer: {fileID: 1143705203}
+  physicsInteractable: {fileID: 0}
   placementZones:
   - {fileID: 1228560776}
   groundMask:
