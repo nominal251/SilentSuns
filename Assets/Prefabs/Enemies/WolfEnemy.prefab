@@ -160,7 +160,7 @@ MonoBehaviour:
   searchSpeedMultiplier: 0.7
   roamWaitMin: 2
   roamWaitMax: 5
-  roamRange: 5
+  roamRange: 30
   damageDistance: 2.5
   damageNum: 50
   timeToDamage: 1
