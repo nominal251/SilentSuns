@@ -3,7 +3,7 @@ using UnityEngine;
 public class AreaHeater : MonoBehaviour
 {
     [Header("References")]
-    [SerializeField] private PlayerTemperature playerTempScript;
+    [SerializeField] private BodyTemp playerTempScript;
 
     [Header("Heater Parameters")]
     [SerializeField, Tooltip("How often cold stacks are removed.")] private float tickInterval = 5;
@@ -20,7 +20,7 @@ public class AreaHeater : MonoBehaviour
     void Start()
     {
         if (playerTempScript == null)
-            playerTempScript = GameObject.FindGameObjectWithTag("Player").GetComponent<PlayerTemperature>();
+            playerTempScript = GameObject.FindGameObjectWithTag("Player").GetComponent<BodyTemp>();
     }
 
     void Update()

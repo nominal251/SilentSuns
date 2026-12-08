@@ -5,7 +5,7 @@ public class BitingWinds : MonoBehaviour
 {
     [Header("References")]
     [SerializeField] private GameObject player;
-    private PlayerTemperature playerTemp;
+    private BodyTemp playerTemp;
 
     [Header("Parameters")]
     [SerializeField, Tooltip("Wind blows in the direction of the vector, e.g. at angle 0 it will blow towards positive Z.")] private float windAngle = 0f;
@@ -18,24 +18,16 @@ public class BitingWinds : MonoBehaviour
 
     private void Awake()
     {
+        playerTemp = player.GetComponent<BodyTemp>();
+
         float windRadians = windAngle * Mathf.Deg2Rad;
         windVector = new Vector3(Mathf.Sin(windRadians), 0, Mathf.Cos(windRadians));
-    }
-
-    private void Start()
-    {
-        if(player == null)
-        {
-            player = GameObject.FindGameObjectWithTag("Player");
-        }
-        playerTemp = player.GetComponent<PlayerTemperature>();
     }
 
     private void FixedUpdate()
     {
         Vector3 rayOrigin = player.transform.position - windVector;
 
-        //See the direction of wind and range of the cover
         Debug.DrawRay(rayOrigin, windVector * maxCoverDistance, Color.green);
 
         if (Physics.Raycast(rayOrigin, windVector, out RaycastHit hit, maxCoverDistance))
