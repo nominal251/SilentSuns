@@ -15,6 +15,7 @@ public class PhysicsInteractor : MonoBehaviour
     private GameObject hand;
     private float handPosition;
     public bool IsRotatingObject => heldObject != null && inputHandler != null && inputHandler.physicsRotateInput;
+    public PhysicsInteractable HeldObject => heldObject;
 
     private void Start()
     {
