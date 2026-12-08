@@ -187,6 +187,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 61318aec835b9064d83ebd0b641aea73, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PhysicsInteractable
+  followStrength: 15
+  rotateStrength: 15
+  maxSpeed: 15
+  breakDistance: 1.5
+  pickupAllowed: 1
 --- !u!54 &295266326
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -478,17 +483,6 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: b2214aaf80fb50540a4f5f34935b17df, type: 3}
---- !u!114 &1386495080 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4370217423396686667, guid: 63efb721755915c44987d59480e10654, type: 3}
-  m_PrefabInstance: {fileID: 4835580873696530362}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 172515602e62fb746b5d573b38a5fe58, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.Volume
 --- !u!1 &1762785236
 GameObject:
   m_ObjectHideFlags: 0
@@ -662,7 +656,7 @@ PrefabInstance:
     - target: {fileID: 1457930700981306017, guid: de4140f7dfe66594fa385d30fe276a7f, type: 3}
       propertyPath: globalVolume
       value: 
-      objectReference: {fileID: 1386495080}
+      objectReference: {fileID: 0}
     - target: {fileID: 2070915945574885420, guid: de4140f7dfe66594fa385d30fe276a7f, type: 3}
       propertyPath: m_Name
       value: PlayerOnPlanet
@@ -987,63 +981,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2118386243}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &4835580873696530362
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1355490652246081901, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3216388535837122543, guid: 63efb721755915c44987d59480e10654, type: 3}
-      propertyPath: m_Name
-      value: Global Volume
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 63efb721755915c44987d59480e10654, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1051,6 +988,5 @@ SceneRoots:
   - {fileID: 835665188}
   - {fileID: 144743491}
   - {fileID: 295266330}
-  - {fileID: 4835580873696530362}
   - {fileID: 1842986633}
   - {fileID: 2043060362}
