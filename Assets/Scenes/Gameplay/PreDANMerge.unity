@@ -3800,7 +3800,7 @@ MonoBehaviour:
   atmoText2: 8% SO2
   compText1: 22% Me
   compText2: 21% Fe
-  isLandable: 1
+  isLandable: 0
   surfaceScene: PlanetSurfaceTest
   waveformComplete: 0
   compComplete: 0
@@ -8003,6 +8003,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
+      propertyPath: m_UseGravity
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3789655472910856637, guid: 313a79af774f8144895a80d67fa82489, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.294825
@@ -8052,10 +8056,6 @@ PrefabInstance:
       value: 27
       objectReference: {fileID: 0}
     - target: {fileID: 4875434014488976927, guid: 313a79af774f8144895a80d67fa82489, type: 3}
-      propertyPath: m_UseGravity
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
       propertyPath: m_UseGravity
       value: 0
       objectReference: {fileID: 0}
@@ -8125,6 +8125,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
+      propertyPath: m_UseGravity
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3789655472910856637, guid: d582effdb60aae54e8aabcc43cf056e8, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.294825
@@ -8174,10 +8178,6 @@ PrefabInstance:
       value: 27
       objectReference: {fileID: 0}
     - target: {fileID: 4875434014488976927, guid: d582effdb60aae54e8aabcc43cf056e8, type: 3}
-      propertyPath: m_UseGravity
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
       propertyPath: m_UseGravity
       value: 0
       objectReference: {fileID: 0}
@@ -11031,6 +11031,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
+      propertyPath: m_UseGravity
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3789655472910856637, guid: e6d5108a947462c4fb488367c29a8e53, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.294825
@@ -11052,10 +11056,6 @@ PrefabInstance:
       value: 27
       objectReference: {fileID: 0}
     - target: {fileID: 4875434014488976927, guid: e6d5108a947462c4fb488367c29a8e53, type: 3}
-      propertyPath: m_UseGravity
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
       propertyPath: m_UseGravity
       value: 0
       objectReference: {fileID: 0}
@@ -12895,7 +12895,7 @@ MonoBehaviour:
   atmoText2: 2% SiO2
   compText1: 11% Si
   compText2: 9% Fe
-  isLandable: 1
+  isLandable: 0
   surfaceScene: Brian_Level_Design_Blockout
   waveformComplete: 0
   compComplete: 0
@@ -23954,6 +23954,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
+      propertyPath: m_UseGravity
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3789655472910856637, guid: 8bf340079a303d14abff7d57612e2d3e, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.294825
@@ -24003,10 +24007,6 @@ PrefabInstance:
       value: 27
       objectReference: {fileID: 0}
     - target: {fileID: 4875434014488976927, guid: 8bf340079a303d14abff7d57612e2d3e, type: 3}
-      propertyPath: m_UseGravity
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
       propertyPath: m_UseGravity
       value: 0
       objectReference: {fileID: 0}
@@ -25087,6 +25087,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
+      propertyPath: m_UseGravity
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 3789655472910856637, guid: 1a8c158df51534c43b53f15c9a7c4d70, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.2952044
@@ -25136,10 +25140,6 @@ PrefabInstance:
       value: 27
       objectReference: {fileID: 0}
     - target: {fileID: 4875434014488976927, guid: 1a8c158df51534c43b53f15c9a7c4d70, type: 3}
-      propertyPath: m_UseGravity
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2307385906206878738, guid: b4e6dddd5fa263341b19b474a695d9c1, type: 3}
       propertyPath: m_UseGravity
       value: 0
       objectReference: {fileID: 0}
