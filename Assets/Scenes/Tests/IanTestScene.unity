@@ -191,6 +191,7 @@ MonoBehaviour:
   rotateStrength: 15
   maxSpeed: 15
   breakDistance: 1.5
+  pickupAllowed: 1
 --- !u!54 &295266326
 Rigidbody:
   m_ObjectHideFlags: 0
