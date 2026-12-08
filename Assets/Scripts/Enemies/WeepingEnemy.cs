@@ -9,8 +9,10 @@ public class WeepingEnemy : EnemyBase
     [SerializeField] private int damageNum = 50;
     [SerializeField] private float timeToDamage = 1f;
     private PlayerVision playerVision;
+    private AuditorDamageZone damageZone;
     bool enemySight;
     bool playerSight;
+    private bool isDamage = false;
     private float damageTimer = 0f;
 
     private EnemyState enemyState;
@@ -28,7 +30,6 @@ public class WeepingEnemy : EnemyBase
         //Debug.Log($"{enemySight} {playerSight}");
         DamageLogic();
     }
-
     protected override void Awake()
     {
         base.Awake();
@@ -36,6 +37,11 @@ public class WeepingEnemy : EnemyBase
         if (player != null)
         {
             playerVision = player.GetComponent<PlayerVision>();
+        }
+
+        if (damageZone == null)
+        {
+            damageZone = GetComponentInChildren<AuditorDamageZone>();
         }
     }
 
@@ -87,8 +93,9 @@ public class WeepingEnemy : EnemyBase
     private void DamageLogic()
     {
         //Debug.Log(damageTimer);
-        //Debug.Log(DistanceToPlayer());
-        if (DistanceToPlayer() <= damageDistance)
+
+        isDamage = damageZone.isDamage;
+        if (isDamage)
         {
             damageTimer += Time.deltaTime;
         }
@@ -101,6 +108,24 @@ public class WeepingEnemy : EnemyBase
         {
             playerHealth.TakeDamage(damageNum);
             damageTimer = 0f;
+        }
+    }
+
+    public void OnTriggerEnter(Collider other)
+    {
+        Debug.Log("Collider: " + other.name);
+        Debug.Log("Rigidbody: " + other.attachedRigidbody);
+        Debug.Log("Parent: " + other.transform.parent.name);
+        if (other.tag == "PlayerBody")
+        {
+            isDamage = true;
+        }
+    }
+    public void OnTriggerExit(Collider other)
+    {
+        if (other.tag == "PlayerBody")
+        {
+            isDamage = false;
         }
     }
 

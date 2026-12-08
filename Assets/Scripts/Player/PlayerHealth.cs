@@ -58,6 +58,7 @@ public class PlayerHealth : MonoBehaviour
 
     public void TakeDamage(float damageTaken)
     {
+        //Debug.Log("called");
         health -= damageTaken;
         RefreshFeedback();
     }
