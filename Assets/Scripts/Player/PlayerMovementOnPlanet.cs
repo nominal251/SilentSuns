@@ -4,7 +4,7 @@ using UnityEngine;
 public class PlayerMovementOnPlanet : MonoBehaviour
 {
     public bool crouching { get; private set; }
-
+    
     //Visible Internal Variables
     [Header("Look Parameters")]
     [SerializeField] private float mouseSens = 1f;
@@ -14,6 +14,7 @@ public class PlayerMovementOnPlanet : MonoBehaviour
     [SerializeField] private float moveForce = 25f;
     [SerializeField] private float crouchMultiplier = .5f;
     [SerializeField] private float sprintMultiplier = 2f;
+    private float speedDebuff = 0f;
 
     [Header("Jump Parameters")]
     [SerializeField] private float jumpHeight = 1.2f;
@@ -182,5 +183,10 @@ public class PlayerMovementOnPlanet : MonoBehaviour
         float distance = bounds.extents.y - radius + groundCheckDistance;
         return Physics.SphereCast(bounds.center, radius, Vector3.down, out _, distance,
             groundMask, QueryTriggerInteraction.Ignore);
+    }
+
+    public void updateSpeedDebuff(float debuff)
+    {
+        speedDebuff = Mathf.Clamp01(debuff);
     }
 }
