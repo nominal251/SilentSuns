@@ -14,7 +14,7 @@ namespace SilentSuns.Menu
         private bool introShipLoaded;
         private bool sceneAlreadyLoading;
         private bool failurePending;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+
         [SerializeField] private GameEventDefinition corruptionTestEvent;
         [SerializeField] private GameEventDefinition derelictTestEvent;
 
@@ -47,7 +47,7 @@ namespace SilentSuns.Menu
                     events.TryDevTestSpecific(derelictTestEvent, DerelictShipEvent.TriggerId, window.transform);
             }
         }
-#endif
+
 
         public static string RestartScene { get; private set; } = "PreDANMerge";
         public static bool IsSurveyScene(string name) => name == "PreDANMerge"
@@ -180,9 +180,7 @@ namespace SilentSuns.Menu
         private void Update()
         {
             RefreshEventGate();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
             CheckShipTestKeys();
-#endif
             if (!failurePending || events.Suspended) return;
             failurePending = false;
             if (game.Resources.IsOxygenDepleted || game.Resources.HullPips == 0)
