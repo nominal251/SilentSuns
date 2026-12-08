@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.Events;
@@ -6,6 +5,7 @@ using System.Diagnostics;
 
 public class GridManager : MonoBehaviour
 {
+    private Vector3[] originalPositions;
     [Header("Grid Settings")]
     [SerializeField] private RectTransform gridPanel;
     [SerializeField] private int gridWidth = 4;
@@ -34,6 +34,13 @@ public class GridManager : MonoBehaviour
         canvas = GetComponentInParent<Canvas>();
 
         occupiedCells = new StoragePiece[gridWidth, gridHeight];
+
+        originalPositions = new Vector3[pieces.Length];
+
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            originalPositions[i] = pieces[i].transform.position;
+        }
 
         CreateGrid();
 
@@ -235,5 +242,28 @@ public class GridManager : MonoBehaviour
         {
             storageMinigame.CompletePuzzle();
         }
+    }
+
+    public void ResetPieces()
+    {
+        // Clear the occupied grid cells.
+        for (int x = 0; x < gridWidth; x++)
+        {
+            for (int y = 0; y < gridHeight; y++)
+            {
+                occupiedCells[x, y] = null;
+            }
+        }
+
+        // Return every piece to its original position.
+        for (int i = 0; i < pieces.Length; i++)
+        {
+            pieces[i].SetPlacement(Vector2Int.zero, false);
+
+            pieces[i].transform.position = originalPositions[i];
+        }
+
+        // Allow the puzzle to be completed again.
+        puzzleSolved = false;
     }
 }
