@@ -34,7 +34,7 @@ public class ExcavationDrillObjective : Objective
     [Header("Excavation")]
     [SerializeField, Min(1f)] private float excavationSeconds = 15f;
 
-    [Header("Return Animation")]
+    [Header("Return Animation")] //Makes the cube spin, remove for the real model later
     [SerializeField, Min(0.1f)] private float returnDuration = 1.25f;
     [SerializeField] private float returnRotation = 360f;
     [SerializeField] private float scalePulse = 0.15f;
@@ -59,6 +59,7 @@ public class ExcavationDrillObjective : Objective
 
     private bool insideDepositZone;
     private bool sampleRetrieved;
+    private bool objectiveCompleted;
 
     public event Action<string> ProgressTextChanged;
 
@@ -180,7 +181,7 @@ public class ExcavationDrillObjective : Objective
             $"DRILL INTERACTION RECEIVED | State: {state} | Running: {IsRunning}"
         );
 
-        if (!IsRunning || IsComplete)
+        if (objectiveCompleted || !IsRunning || IsComplete)
         {
             Debug.LogWarning(
                 $"Drill interaction rejected | Running: {IsRunning} | Complete: {IsComplete}"
@@ -223,8 +224,8 @@ public class ExcavationDrillObjective : Objective
         if (physicsInteractable == null)
             return;
 
-        // The drill can only be picked up while inactive.
-        bool canPickup = state == DrillState.Inactive;
+        // The drill can only be picked up while inactive and before objective completion.
+        bool canPickup = !objectiveCompleted && state == DrillState.Inactive;
 
         physicsInteractable.SetPickupAllowed(canPickup);
     }
@@ -412,11 +413,18 @@ public class ExcavationDrillObjective : Objective
 
     protected override void OnObjectiveComplete()
     {
+        // Completion is terminal: the drill cannot be used or reset for another cycle.
+        objectiveCompleted = true;
+        UpdatePickupAvailability();
         NotifyProgress();
     }
 
     protected override void OnObjectiveReset()
     {
+        // Do not allow an objective reset to reactivate a completed drill.
+        if (objectiveCompleted)
+            return;
+
         StopAllCoroutines();
 
         state = DrillState.Inactive;
@@ -455,7 +463,7 @@ public class ExcavationDrillObjective : Objective
 
     private void HandleDepositSwitch()
     {
-        if (depositSwitch == null || !depositSwitch.isOn)
+        if (objectiveCompleted || depositSwitch == null || !depositSwitch.isOn)
             return;
 
         if (state != DrillState.Inactive || IsComplete)
@@ -478,6 +486,9 @@ public class ExcavationDrillObjective : Objective
 
     private void DepositDrill()
     {
+        if (objectiveCompleted)
+            return;
+
         Debug.Log("Drill successfully deposited!");
 
         Complete();
