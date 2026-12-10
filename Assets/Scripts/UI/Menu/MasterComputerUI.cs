@@ -189,6 +189,7 @@ namespace SilentSuns.Menu
             pageFade = pageRoot.gameObject.AddComponent<CanvasGroup>();
             exit = Button(main, "EXIT COMPUTER", .76f, .906f, .205f, .065f, () => ExitRequested?.Invoke());
             pendingLogs = Button(main, "OPEN PENDING LOGS  >", .035f, .906f, .33f, .065f, () => SelectPage(1));
+            TerminalUI.Panel("LOGS indicator", pendingLogs.transform, 0, .12f, .018f, .76f, good).raycastTarget = false;
             archiveSignal = Label(main, "Archive signal", "", .035f, .917f, .70f, .045f, 23);
             archiveSignal.raycastTarget = false;
             var finalSignal = TerminalUI.Rect("Final archive signal", screen, 0, 0, 1, 1);
@@ -393,6 +394,8 @@ namespace SilentSuns.Menu
             Page = (ScreenPage)page;
             showingArchive = false;
             listPage = 0; selected = -1;
+            if (Page == ScreenPage.Logs && Data != null && !Data.CorruptionActive && Data.Logs.Count == 1)
+                selected = 0;
             pageChange = StartCoroutine(SettleScreen(false));
         }
 
