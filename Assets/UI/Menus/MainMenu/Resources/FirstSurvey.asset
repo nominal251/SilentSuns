@@ -17,4 +17,4 @@ MonoBehaviour:
   title: First survey orders
   author: Arcadia / Survey Control
   recordedAt: Wake cycle 01
-  body: "Welcome aboard the Arcadia. Your assignment is to catalog the 41 Magos system.\n\nFirst stop: the wide-field scanner. Exit this computer. When the scanner reads POS CONFIRM READY, press CONFIRM to mark the planet.\n\nAt navigation, set course for the contact. In orbit, run the waveform and composition scans. These orders stay in Logs."
+  body: "FIRST STOP: NAVIGATION / WIDE-FIELD SCANNER\nExit this computer. At Navigation, use the arrows to aim and GO to move the ship. Watch POS CONFIDENCE on the scanner beside it.\n\nWhen POS CONFIRM READY lights up, press CONFIRM on the scanner. A planet appears on the navigation map. Aim at it and press GO to enter orbit.\n\nIn orbit, isolate and confirm the waveform, then run the composition scan. If the lander reports a possible candidate, use it to reach the surface.\n\nASSIGNMENT: CATALOG THE 41 MAGOS SYSTEM. Filed orders stay under LOGS / ARCHIVED."

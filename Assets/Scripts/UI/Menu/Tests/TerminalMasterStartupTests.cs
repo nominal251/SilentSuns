@@ -98,8 +98,12 @@ namespace SilentSuns.Menu.Tests
             FindButton("OPEN PENDING LOGS  >").onClick.Invoke();
             yield return new WaitForSecondsRealtime(1);
             Assert.That((int)computer.UI.Page, Is.EqualTo(1));
-            computer.UI.SelectRecord(0);
+            var openOrder = computer.UI.GetComponentsInChildren<TMPro.TMP_Text>()
+                .Single(label => label.name == "Record body");
+            Assert.That(openOrder.text, Does.Contain("FIRST STOP"));
+            Assert.That(openOrder.text, Does.Contain("POS CONFIRM READY"));
             Assert.That(computer.UI.Data.PendingLogCount, Is.EqualTo(1));
+            Assert.That(lamp.enabled, Is.True);
             Object.Destroy(CaptureGameplay("survey-orders-active"));
             FindButton("MARK AS READ").onClick.Invoke();
             yield return null;
