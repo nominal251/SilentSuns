@@ -80,7 +80,7 @@ public class InteractOrigin : MonoBehaviour
 
         currentInteractable = null;
 
-        if (Physics.Raycast(ray, out RaycastHit hit, interactDistance))
+        if (TerminalToolInput.TryGetPhysicalHit(cam, ray, interactDistance, out var hit))
         {
             if (hit.collider.CompareTag("Interactable"))
             {

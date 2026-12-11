@@ -98,7 +98,7 @@ public class MasterComputerStation : MonoBehaviour, Interactable
             if (click || confirm)
             {
                 Vector2 pointer = click ? Mouse.current.position.ReadValue() : new Vector2(Screen.width * .5f, Screen.height * .5f);
-                if (Physics.Raycast(Camera.main.ScreenPointToRay(pointer), out var hit, 5))
+                if (TerminalToolInput.TryGetPhysicalHit(Camera.main, Camera.main.ScreenPointToRay(pointer), 5f, out var hit))
                 {
                     var selector = hit.collider.GetComponent<MasterComputerSelector>();
                     if (selector != null && selector.transform.IsChildOf(display.transform)) selector.Interact(Camera.main.gameObject);

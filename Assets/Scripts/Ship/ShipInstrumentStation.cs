@@ -23,6 +23,7 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
     private Button held;
     private bool closing, mouseHeld, keyboardHeld, pointerSelecting;
     private GameObject user;
+    private Vector2 lastPointer;
 
     private void Start()
     {
@@ -68,7 +69,8 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
         if (!view) view = gameObject.AddComponent<MasterComputerView>();
         var focus = new Vector3(fit.center.x, fit.center.y, fit.min.z);
         view.Begin(center + facing * focus, forward, up, fit.size.x, fit.size.y, rightPanDegrees: rightPanDegrees, leftPanDegrees: leftPanDegrees);
-        pointerSelecting = false;
+        pointerSelecting = Mouse.current != null;
+        if (pointerSelecting) lastPointer = Mouse.current.position.ReadValue();
         openedFrame = Time.frameCount;
         Select(null);
     }
@@ -91,12 +93,17 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
             return;
         }
         bool click = mouse != null && mouse.leftButton.wasPressedThisFrame;
-        if (mouse != null && (click || mouse.delta.ReadValue().sqrMagnitude > 0)) pointerSelecting = true;
+        if (mouse != null)
+        {
+            Vector2 pointer = mouse.position.ReadValue();
+            if (click || pointer != lastPointer) pointerSelecting = true;
+            lastPointer = pointer;
+        }
         if (pointerSelecting && mouse != null)
         {
             var ray = Camera.main.ScreenPointToRay(mouse.position.ReadValue());
             Button physical = null;
-            if (Physics.Raycast(ray, out var hit, 4.5f) && hit.collider.CompareTag("Interactable"))
+            if (TerminalToolInput.TryGetPhysicalHit(Camera.main, ray, 4.5f, out var hit) && hit.collider.CompareTag("Interactable"))
                 hit.collider.TryGetComponent(out physical);
             if (physical && !Array.Exists(commands, command => command.button == physical)) physical = null;
             Select(physical);
