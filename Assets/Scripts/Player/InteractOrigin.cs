@@ -10,6 +10,7 @@ public class InteractOrigin : MonoBehaviour
     private Interactable heldInteractable;
     private InputHandler inputHandler;
     private Camera cam;
+    private PhysicsInteractor carrier;
     private Canvas glowCanvas;
     private RawImage glow;
 
@@ -57,6 +58,7 @@ public class InteractOrigin : MonoBehaviour
     {
         inputHandler = InputHandler.instance;
         cam = Camera.main;
+        carrier = GetComponentInParent<PhysicsInteractor>();
     }
 
     void Update()
@@ -105,12 +107,16 @@ public class InteractOrigin : MonoBehaviour
         // Use the same remappable action as the settings screen.
         if (inputHandler == null) inputHandler = InputHandler.instance;
         if (inputHandler == null) return;
-        if (inputHandler.interactPressed)
+        bool collect = inputHandler.collectPressed && !(carrier && carrier.UsedCollectThisFrame) &&
+            currentInteractable is Button pickup &&
+            (pickup.GetComponentInParent<SampleItem>() || pickup.GetComponentInParent<ExcavationDrillObjective>());
+        if (inputHandler.interactPressed || collect)
         {
             if (currentInteractable != null)
             {
                 currentInteractable.Interact(gameObject);
-                heldInteractable = currentInteractable;
+                if (collect) currentInteractable.StopInteract();
+                else heldInteractable = currentInteractable;
                 if (TerminalToolInput.BlocksInput) HideGlow();
                 // Controls with an EventTrigger roll once when pressed, not every held frame.
                 var eventTrigger = ((MonoBehaviour)currentInteractable).GetComponent<EventTrigger>();

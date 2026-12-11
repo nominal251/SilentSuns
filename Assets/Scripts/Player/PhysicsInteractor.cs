@@ -1,5 +1,6 @@
 using UnityEngine;
 
+[DefaultExecutionOrder(-10)]
 public class PhysicsInteractor : MonoBehaviour
 {
     [SerializeField] private float interactDistance = 2f;
@@ -15,6 +16,8 @@ public class PhysicsInteractor : MonoBehaviour
     private GameObject hand;
     private float handPosition;
     public bool IsRotatingObject => heldObject != null && inputHandler != null && inputHandler.physicsRotateInput;
+    private bool tapCarry;
+    public bool UsedCollectThisFrame { get; private set; }
     public PhysicsInteractable HeldObject => heldObject;
 
     private void Start()
@@ -28,6 +31,7 @@ public class PhysicsInteractor : MonoBehaviour
 
     private void Update()
     {
+        UsedCollectThisFrame = false;
         // Pause, settings, and the telescope intro must not pick up or move objects.
         if (SilentSuns.Menu.TerminalPause.BlocksGameplayInput || SilentSuns.Menu.TerminalToolInput.BlocksInput || inputHandler == null)
         {
@@ -39,7 +43,7 @@ public class PhysicsInteractor : MonoBehaviour
 
         //raycast logic
         observedObject = null;
-        if (Physics.Raycast(ray, out RaycastHit hit, interactDistance))
+        if (SilentSuns.Menu.TerminalToolInput.TryGetPhysicalHit(camera.GetComponent<Camera>(), ray, interactDistance, out RaycastHit hit))
         {
             if (hit.rigidbody != null)
                 observedObject = hit.rigidbody.GetComponent<PhysicsInteractable>();
@@ -48,14 +52,24 @@ public class PhysicsInteractor : MonoBehaviour
         //pickup logic: hold to carry, release to drop
         if (heldObject == null)
         {
-            if (inputHandler.physicsInteractPressed && observedObject != null)
+            bool takeDrill = inputHandler.collectPressed && observedObject && observedObject.pickupAllowed &&
+                observedObject.GetComponent<ExcavationDrillObjective>();
+            if ((takeDrill || inputHandler.physicsInteractPressed) && observedObject != null)
             {
+                tapCarry = UsedCollectThisFrame = takeDrill;
                 heldObject = observedObject;
                 heldObject.Released += HandleReleased;
                 heldObject.Interact(hand);
             }
         }
-        else if (!inputHandler.physicsInteractInput)
+        else if (tapCarry && inputHandler.collectPressed)
+        {
+            UsedCollectThisFrame = true;
+            var drill = heldObject.GetComponent<ExcavationDrillObjective>();
+            DropObject();
+            if (drill) drill.PlaceIfAtSite();
+        }
+        else if (!tapCarry && !inputHandler.physicsInteractInput)
         {
             DropObject();
         }

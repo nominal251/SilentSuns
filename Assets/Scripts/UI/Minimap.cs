@@ -469,23 +469,28 @@ public class Minimap : MonoBehaviour
         float nearestDistance = float.MaxValue;
         foreach (var marker in objectiveIcons)
         {
-            bool available = marker.objective.gameObject.activeInHierarchy &&
+            var waypoint = marker.objective.TrackerTarget;
+            bool available = waypoint && marker.objective.gameObject.activeInHierarchy &&
                 (marker.objective.IsRunning || marker.objective.IsComplete);
-            marker.point = PlotPosition(marker.objective.transform.position);
+            if (available) marker.point = PlotPosition(waypoint.position);
             bool outside = marker.point.magnitude > MarkerRadius;
             ShowMarker(marker, available && (clampToEdge || !outside));
             marker.kind = MarkerKind.Objective;
             foreach (var style in markerStyles)
                 if (style != null && style.objective == marker.objective) { marker.kind = style.kind; break; }
-            float distance = Vector3.Distance(playerMovement.transform.position, marker.objective.transform.position);
-            if (available && !marker.objective.IsComplete && (int)marker.kind == (int)SelectedTracker && distance < nearestDistance)
+            if (!available) continue;
+            float distance = Vector3.Distance(playerMovement.transform.position, waypoint.position);
+            if (available && !marker.objective.IsComplete && (int)marker.kind == (int)SelectedTracker &&
+                (nearest == null || (marker.objective.PrioritizeOnTracker == nearest.objective.PrioritizeOnTracker
+                    ? distance < nearestDistance : marker.objective.PrioritizeOnTracker)))
             { nearest = marker; nearestDistance = distance; }
         }
         // Don't switch between almost equally close objectives with every small step.
         if (nearest != null && nearestMarker != null && nearestMarker.objective != null && nearestMarker.kind == nearest.kind &&
+            nearestMarker.objective.TrackerTarget && nearestMarker.objective.PrioritizeOnTracker == nearest.objective.PrioritizeOnTracker &&
             nearestMarker.objective.gameObject.activeInHierarchy && nearestMarker.objective.IsRunning && !nearestMarker.objective.IsComplete)
         {
-            float previousDistance = Vector3.Distance(playerMovement.transform.position, nearestMarker.objective.transform.position);
+            float previousDistance = Vector3.Distance(playerMovement.transform.position, nearestMarker.objective.TrackerTarget.position);
             if (previousDistance <= nearestDistance + Mathf.Max(1, nearestDistance * .1f))
             { nearest = nearestMarker; nearestDistance = previousDistance; }
         }
@@ -527,10 +532,10 @@ public class Minimap : MonoBehaviour
             if (marker != null) PlaceLabel(marker, KindName(kind));
         }
 
-        Transform target = trackedRefill != null ? trackedRefill : nearest != null ? nearest.objective.transform : null;
+        Transform target = trackedRefill != null ? trackedRefill : nearest != null ? nearest.objective.TrackerTarget : null;
         Color targetColor = TrackerColor(SelectedTracker);
         objectiveHeading.text = "NEAREST " + (SelectedTracker == TrackerMode.Refill ? "REFILL STATION" : SelectedTracker.ToString().ToUpperInvariant());
-        targetText.text = trackedRefill != null ? "REFILL STATION" : nearest != null ? nearest.objective.Title.ToUpperInvariant() :
+        targetText.text = trackedRefill != null ? "REFILL STATION" : nearest != null ? nearest.objective.TrackerLabel.ToUpperInvariant() :
             SelectedTracker == TrackerMode.Objective ? "NO ACTIVE OBJECTIVES" : "NO " + SelectedTracker.ToString().ToUpperInvariant() + " FOUND";
         targetText.color = targetColor;
         targetDetail.color = targetColor;
@@ -615,7 +620,7 @@ public class Minimap : MonoBehaviour
         Color color = marker.kind == MarkerKind.Anomaly ? Red : marker.kind == MarkerKind.Signal ? Ink : Amber;
         PlaceMarker(marker, (done ? 14 : 22) * Mathf.Clamp(objectiveIconScale, .5f, 1.5f),
             done ? new Color(Muted.r, Muted.g, Muted.b, .65f) : color);
-        float height = marker.objective.transform.position.y - playerMovement.transform.position.y;
+        float height = marker.objective.TrackerTarget.position.y - playerMovement.transform.position.y;
         marker.elevation.gameObject.SetActive(!done && Mathf.Abs(height) >= 3);
         marker.elevation.rectTransform.anchoredPosition = marker.icon.rectTransform.anchoredPosition + Vector2.right * 17;
         marker.elevation.rectTransform.localRotation = Quaternion.Euler(0, 0, height > 0 ? 0 : 180);

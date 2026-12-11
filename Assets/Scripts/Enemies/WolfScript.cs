@@ -49,6 +49,11 @@ public class WolfScript : EnemyBase
     // Update is called once per frame
     void Update()
     {
+        if (PlayerInCabin())
+        {
+            damageTimer = 0; enemyStates = States.Roam;
+            return;
+        }
         EnemyLogic();
         MoveEnemy();
         DamageLogic();

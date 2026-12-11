@@ -29,10 +29,18 @@ public class EnemyBase : MonoBehaviour
         moveSpeedHolder = moveSpeed;
     }
 
+    protected bool PlayerInCabin()
+    {
+        if (!playerTransform || !Lander.Shelters(playerTransform.position)) return false;
+        if (agent && agent.isActiveAndEnabled && agent.isOnNavMesh && (agent.hasPath || agent.pathPending))
+            agent.ResetPath();
+        return true;
+    }
+
     protected virtual bool EnemyCanSeePlayer()
     {
         if (agent == null) agent = GetComponent<NavMeshAgent>();
-        if (agent == null || !FindPlayer()) return false;
+        if (agent == null || !FindPlayer() || PlayerInCabin()) return false;
 
         Vector3 origin = agent.transform.position + Vector3.up;
         Vector3 target = playerTransform.position + Vector3.up * 0.3f;

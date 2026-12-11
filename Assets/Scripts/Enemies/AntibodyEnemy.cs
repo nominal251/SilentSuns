@@ -42,6 +42,11 @@ public class AntibodyEnemy : EnemyBase
 
     void FixedUpdate()
     {
+        if (PlayerInCabin())
+        {
+            timer = 0; EnemyClose();
+            return;
+        }
         EnemyLogic();
     }
     void EnemyLogic()
