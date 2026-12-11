@@ -379,7 +379,10 @@ public class Minimap : MonoBehaviour
         if (anchorToScreen)
         {
             float margin = Mathf.Max(.025f, GamePreferences.SafeArea);
-            mapRect.anchorMin = mapRect.anchorMax = new Vector2(margin, 1 - margin);
+            bool inHelmet = HelmetVitals.IsPlanetScene(SceneManager.GetActiveScene());
+            float left = inHelmet ? Mathf.Max(margin, .115f) : margin;
+            float top = inHelmet ? Mathf.Max(margin, .108f) : margin;
+            mapRect.anchorMin = mapRect.anchorMax = new Vector2(left, 1 - top);
         }
         if (!sourcesAssigned && (objectiveSystem == null || objectiveSystem.gameObject.scene != SceneManager.GetActiveScene()))
         {

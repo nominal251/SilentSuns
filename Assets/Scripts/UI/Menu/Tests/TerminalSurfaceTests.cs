@@ -541,6 +541,11 @@ namespace SilentSuns.Menu.Tests
             Assert.That(TerminalToolInput.BlocksInput, Is.True);
             var player = SurfacePlayer();
             player.GetComponent<Rigidbody>().position += Vector3.right * (SuitRange(player) + 1);
+            yield return new WaitForFixedUpdate();
+            yield return new WaitForFixedUpdate();
+            Assert.That(TerminalFailure.Active, Is.False);
+            Assert.That(TerminalGameSession.Manager.Resources.OxygenSeconds, Is.Zero);
+            RunEmptyTankToFailure(player);
             float deadline = Time.realtimeSinceStartup + 10;
             while (SceneManager.GetActiveScene().name != "GameOverScene" && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("GameOverScene"));

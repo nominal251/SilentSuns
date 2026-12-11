@@ -174,7 +174,7 @@ namespace SilentSuns.Menu.Tests
         [UnityTest, Category("Menu"), Category("Failure")]
         public IEnumerator OxygenFailureWaitsForPauseToClose()
         {
-            yield return SceneManager.LoadSceneAsync("SampleScene");
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
             yield return null;
             var game = TerminalGameSession.Manager;
             var pause = Object.FindFirstObjectByType<TerminalPause>();

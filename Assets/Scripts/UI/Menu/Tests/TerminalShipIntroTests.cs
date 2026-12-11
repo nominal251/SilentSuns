@@ -361,6 +361,7 @@ namespace SilentSuns.Menu.Tests
                     overlays.Add(canvas); canvas.renderMode = RenderMode.ScreenSpaceCamera;
                     canvas.worldCamera = camera; canvas.planeDistance = camera.nearClipPlane + .05f;
                 }
+            var oldTarget = camera.targetTexture;
             float aspect = camera.aspect;
             camera.aspect = 16f / 9f;
             var failure = Object.FindFirstObjectByType<TerminalFailure>();
@@ -386,7 +387,7 @@ namespace SilentSuns.Menu.Tests
                 Directory.CreateDirectory(folder);
                 File.WriteAllBytes(Path.Combine(folder, name + ".png"), image.EncodeToPNG());
             }
-            camera.targetTexture = null; camera.aspect = aspect;
+            camera.targetTexture = oldTarget; camera.aspect = aspect;
             foreach (Canvas canvas in overlays) canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             target.Release(); Object.Destroy(target);
             return image;

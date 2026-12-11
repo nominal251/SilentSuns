@@ -2,7 +2,10 @@ using System.Globalization;
 using SilentSuns.Menu;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
+[DefaultExecutionOrder(400)]
 [RequireComponent(typeof(Canvas))]
 public sealed class HelmetVitals : MonoBehaviour
 {
@@ -15,11 +18,16 @@ public sealed class HelmetVitals : MonoBehaviour
     [SerializeField, Range(.04f, .12f)] private float viewportHeight = .089f;
     private Camera mount;
     private Canvas display;
+    private FlightVisor visor;
+    private bool onSurface;
+    private Rect fittedViewport;
+    private float fittedAspect, fittedFov;
+
+
     private float numberSize;
     private float shownHealth = float.NaN;
 
     private Vector2 meterOrigin;
-
     private void Awake()
     {
         numberSize = percent.fontSize;
@@ -34,49 +42,108 @@ public sealed class HelmetVitals : MonoBehaviour
         // The ship player mounts the HUD on the player root beside its camera.
         if (!mount && source && transform.parent == source.transform)
             mount = source.GetComponentInChildren<Camera>(true);
-        // A camera-mounted suit display is drawn after the scene's damage vignette.
-        display.renderMode = mount ? RenderMode.ScreenSpaceOverlay : RenderMode.WorldSpace;
-        if (mount) display.targetDisplay = mount.targetDisplay;
+        display.renderMode = RenderMode.WorldSpace;
+        if (mount)
+        {
+            display.worldCamera = mount;
+            if (transform.parent != mount.transform)
+                transform.SetParent(mount.transform,false);
+        }
         if (source)
         {
             source.OnHealthChanged += Refresh;
             Refresh();
         }
+        SceneManager.activeSceneChanged += ChangeLocation;
+        RenderPipelineManager.beginCameraRendering += CheckProjection;
+        ChangeLocation(default,SceneManager.GetActiveScene());
+    }
+
+    private void ChangeLocation(Scene previous, Scene current)
+    {
+        onSurface = IsPlanetScene(current);
+        meter.ProjectOnLens(onSurface);
+        if (onSurface && mount && !visor) visor = gameObject.AddComponent<FlightVisor>();
         PositionReadout();
+    }
+
+    public static bool IsPlanetScene(Scene current)
+    {
+        string scene = current.name;
+        return current == SceneSwap.SurfaceScene || scene == PlayerSurfaceAudio.SnowScene ||
+            scene == PlayerSurfaceAudio.IceScene || (scene != TerminalShipIntro.ShipScene && TerminalGameSession.IsSurveyScene(scene));
+    }
+
+    private void CheckProjection(ScriptableRenderContext context, Camera camera)
+    {
+        if (camera == mount && (camera.pixelRect != fittedViewport || camera.aspect != fittedAspect ||
+            camera.fieldOfView != fittedFov))
+        {
+            PositionReadout();
+            Canvas.ForceUpdateCanvases();
+        }
     }
 
     private void OnDisable()
     {
+        SceneManager.activeSceneChanged -= ChangeLocation;
+        RenderPipelineManager.beginCameraRendering -= CheckProjection;
         if (display) display.enabled = false;
+        if (visor) visor.SetVisible(false);
         if (source) source.OnHealthChanged -= Refresh;
     }
 
     private void LateUpdate()
     {
         if (!source) return;
-        if (percent.color != meter.SignalColor) percent.color = meter.SignalColor;
+        Color digits = meter.SignalColor;
+        if (percent.color != digits) percent.color = digits;
         PositionReadout();
     }
 
     private void PositionReadout()
     {
         display.enabled = source && (!mount || mount.isActiveAndEnabled) &&
-            !TerminalShipIntro.IsActive && !(TerminalToolInput.CurrentTool is MasterComputerStation);
+            !TerminalShipIntro.IsActive && (onSurface || !TerminalToolInput.CurrentTool);
+        if (visor) visor.SetVisible(onSurface && display.enabled);
         if (!display.enabled) return;
+        var derelict = DerelictShipEvent.Active;
+        float waveAtVisor = 0f;
         RectTransform panel = meter.rectTransform;
-        Vector2 position = meterOrigin + meter.ReadoutOffset;
+        Vector2 position = onSurface ? meterOrigin : meterOrigin + meter.ReadoutOffset;
         if (mount)
         {
             Rect viewport = mount.pixelRect;
             if (viewport.width <= 0 || viewport.height <= 0) return;
-            float scale = Mathf.Min(viewport.height * viewportHeight / panel.rect.height,
+            fittedViewport = viewport; fittedFov = mount.fieldOfView; fittedAspect = mount.aspect;
+            float depth = mount.nearClipPlane + .065f;
+            Vector3 lowerLeft = mount.ViewportToWorldPoint(new Vector3(0,0,depth));
+            Vector3 upperLeft = mount.ViewportToWorldPoint(new Vector3(0,1,depth));
+            float unitsPerPixel = Vector3.Distance(lowerLeft,upperLeft) / viewport.height;
+            var glass = (RectTransform)display.transform;
+            glass.SetPositionAndRotation(lowerLeft,mount.transform.rotation);
+            Vector3 parentScale = glass.parent ? glass.parent.lossyScale : Vector3.one;
+            glass.localScale = new Vector3(unitsPerPixel/parentScale.x,unitsPerPixel/parentScale.y,unitsPerPixel/parentScale.z);
+            glass.sizeDelta = viewport.size;
+            float scale = Mathf.Min(viewport.height * (onSurface ? Mathf.Min(.094f, viewportHeight * 1.08f) : viewportHeight) / panel.rect.height,
                 viewport.width * .48f / panel.rect.width);
             float inset = Mathf.Max(.018f, GamePreferences.SafeArea) * Mathf.Min(viewport.width, viewport.height);
-            Vector2 corner = Vector2.Max(viewport.min, Screen.safeArea.min) + Vector2.one * Mathf.Round(inset);
-            position = corner + position * scale;
+            // A render texture has its own pixel space, independent of the desktop safe area.
+            Rect safe = mount.targetTexture ? viewport : Screen.safeArea;
+            Vector2 corner = Vector2.Max(viewport.min, safe.min) + Vector2.one * Mathf.Round(inset);
+            if (onSurface && visor)
+            {
+                float left = Mathf.Max(viewport.xMin, safe.xMin);
+                float right = Mathf.Min(viewport.xMax, safe.xMax);
+                corner.x = (left + right - panel.rect.width * scale) * .5f;
+                meter.FitRim((corner.y - viewport.yMin) / scale);
+                visor.Fit(viewport.size);
+                visor.LightLens(mount);
+            }
+            position = corner - viewport.min + position * scale;
             Vector3 stretch = Vector3.one;
-            var encounter = DerelictShipEvent.Active;
-            if (encounter != null && !GamePreferences.ReducedMotion)
+            var encounter = derelict;
+            if (encounter != null)
             {
                 // Sample both ends so the readout bends as the pressure wave crosses it.
                 Vector2 left = new Vector2((corner.x - viewport.xMin) / viewport.width,
@@ -84,6 +151,8 @@ public sealed class HelmetVitals : MonoBehaviour
                 Vector2 right = left + Vector2.right * (panel.rect.width * scale / viewport.width);
                 float near = encounter.VisorResponse(left);
                 float far = encounter.VisorResponse(right);
+                waveAtVisor = Mathf.Max(near, far);
+                if (GamePreferences.ReducedMotion) near = far = 0;
                 float bend = far - near;
                 position += scale * new Vector2(5f * near, -2f * near);
                 stretch.x += .045f * bend;
@@ -93,6 +162,7 @@ public sealed class HelmetVitals : MonoBehaviour
             else panel.localRotation = Quaternion.identity;
             panel.localScale = stretch * scale;
         }
+        meter.SetSignalPressure(LightsOutEvent.Interfering ? 1f : waveAtVisor);
         panel.anchoredPosition = position;
     }
 
