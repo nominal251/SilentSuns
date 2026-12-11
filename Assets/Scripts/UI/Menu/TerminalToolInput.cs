@@ -30,6 +30,32 @@ namespace SilentSuns.Menu
             Cursor.visible = true;
         }
 
+        private static RaycastHit[] pointerHits = new RaycastHit[8];
+
+        // A console moves the lens away from the operator. Their own capsule can then
+        // stand between the lens and the controls, even when the body mesh is hidden.
+        public static bool TryGetPhysicalHit(Camera camera, Ray ray, float reach, out RaycastHit hit)
+        {
+            if (!Physics.Raycast(ray, out hit, reach)) return false;
+            var body = hit.rigidbody;
+            if (!body || !camera.transform.IsChildOf(body.transform)) return true;
+
+            int count;
+            while ((count = Physics.RaycastNonAlloc(ray, pointerHits, reach)) == pointerHits.Length)
+                Array.Resize(ref pointerHits, pointerHits.Length * 2);
+
+            float nearest = float.PositiveInfinity;
+            hit = default;
+            for (int i = 0; i < count; i++)
+            {
+                var candidate = pointerHits[i];
+                if (candidate.rigidbody == body || candidate.distance >= nearest) continue;
+                hit = candidate;
+                nearest = candidate.distance;
+            }
+            return nearest < float.PositiveInfinity;
+        }
+
         public static void End(UnityEngine.Object tool)
         {
             if (owner != tool) return;
