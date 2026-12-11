@@ -183,7 +183,9 @@ namespace SilentSuns.Menu
             CheckShipTestKeys();
             if (!failurePending || events.Suspended) return;
             failurePending = false;
-            if (game.Resources.IsOxygenDepleted || game.Resources.HullPips == 0)
+            bool shipOxygenFailure = game.Resources.IsOxygenDepleted &&
+                game.Phase != GameManager.GamePhase.PlanetaryExploration;
+            if (shipOxygenFailure || game.Resources.HullPips == 0)
                 TerminalFailure.Begin("GameOverScene");
         }
 

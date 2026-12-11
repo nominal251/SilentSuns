@@ -26,6 +26,7 @@ namespace SilentSuns.Menu.Tests
             yield return LoadSurface();
             var resources = TerminalGameSession.Manager.Resources;
             resources.DrainOxygen(resources.OxygenCapacity);
+            RunEmptyTankToFailure(SurfacePlayer());
             yield return null;
             yield return null;
             Assert.That(TerminalFailure.Active, Is.True);
@@ -85,6 +86,7 @@ namespace SilentSuns.Menu.Tests
             GamePreferences.SetReducedMotion(true);
             yield return LoadSurface();
             TerminalGameSession.Manager.Resources.DrainOxygen(300);
+            RunEmptyTankToFailure(SurfacePlayer());
             yield return new WaitForSecondsRealtime(1);
             var transition = Object.FindFirstObjectByType<TerminalFailure>();
             var glitch = (Material)ReadMember(transition, "signal");

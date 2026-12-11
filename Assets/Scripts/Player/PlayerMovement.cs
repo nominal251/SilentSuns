@@ -7,6 +7,17 @@ public class PlayerMovement : MonoBehaviour
 {
     [SerializeField] private bool isGravityOn = false;
     public bool movementLocked = false;
+
+    [Header("First-person station and minigame views")]
+    [Tooltip("Hide the capsule from the player camera when a station moves the camera close to the body.")]
+    [SerializeField] private bool hideBodyNearConsoleCamera = true;
+    [Tooltip("Distance in meters from the outside of the body mesh. Inside the mesh counts as zero.")]
+    [SerializeField, Min(0f)] private float bodyHideDistance = .8f;
+    [Tooltip("Optional override. Defaults to the Player Body mesh on the capsule.")]
+    [SerializeField] private Renderer playerBodyRenderer;
+    private Camera playerView;
+    private bool hiddenForCamera, previousForceOff;
+
     [Header("General Parameters")]
     [SerializeField] private float mouseSens = 1f;
 
@@ -47,6 +58,11 @@ public class PlayerMovement : MonoBehaviour
     private Transform currentOxygenStation;
     private Vector3 previousPosition;
     private float totalDistanceTraveled;
+    private PlayerHealth suitHealth;
+    private float emptySeconds, untilDamage = 2.5f;
+    internal bool RunningInSuit => inputHandler && inputHandler.sprintInput && !movementLocked && !inMinigame &&
+        !SilentSuns.Menu.TerminalToolInput.BlocksInput && inputHandler.moveInput.sqrMagnitude > .01f &&
+        Vector3.ProjectOnPlane(rBody.linearVelocity, Vector3.up).sqrMagnitude > .64f;
     private bool wasInsideCircle = true;
     private GameManager game;
     private ResourceManager resources;
@@ -73,7 +89,15 @@ public class PlayerMovement : MonoBehaviour
     private void Awake()
     {
         rBody = GetComponent<Rigidbody>();
+        suitHealth = GetComponent<PlayerHealth>();
+        if (!GetComponent<SuitBreathing>()) gameObject.AddComponent<SuitBreathing>();
         bodyCollider = GetComponentInChildren<Collider>();
+        if (!playerBodyRenderer && playerCollider) playerBodyRenderer = playerCollider.GetComponent<Renderer>();
+        if (!playerBodyRenderer)
+        {
+            var body = transform.Find("Player Body");
+            if (body) playerBodyRenderer = body.GetComponent<Renderer>();
+        }
         Cursor.lockState = CursorLockMode.Locked;
         if (isGravityOn)
         {
@@ -88,6 +112,7 @@ public class PlayerMovement : MonoBehaviour
     private void Start()
     {
         camera = transform.Find("Player Camera").gameObject;
+        playerView = camera.GetComponent<Camera>();
         inputHandler = InputHandler.instance;
         physicsInteractor = GetComponent<PhysicsInteractor>();
         game = SilentSuns.Menu.TerminalGameSession.Manager;
@@ -146,6 +171,10 @@ public class PlayerMovement : MonoBehaviour
     {
         TrackDistance();
         CheckSafeCircle();
+        if (CanUseSuitOxygen && HelmetVitals.IsPlanetScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene()))
+            TickEmptyTank(Time.fixedDeltaTime);
+        else if (!isGravityOn)
+            ResetSuffocation();
         if (SilentSuns.Menu.TerminalPause.BlocksGameplayInput || SilentSuns.Menu.TerminalToolInput.BlocksInput)
             return;
 
@@ -186,6 +215,7 @@ public class PlayerMovement : MonoBehaviour
         transform.rotation = Quaternion.Euler(0, yRotation, 0);
         camera.transform.localRotation = Quaternion.Euler(cameraXRotation, 0, 0);
     }
+
 
     private void HandleMovementGravity()
     {
@@ -306,19 +336,39 @@ public class PlayerMovement : MonoBehaviour
         else
         {
             totalDistanceTraveled = Mathf.Clamp(totalDistanceTraveled + distanceMoved, 0, maxTotalDistance);
-            if (OxygenRemaining <= 0) SilentSuns.Menu.TerminalFailure.Begin("GameOverScene");
         }
     }
 
     // The station calls this once per physics step while the player is inside its trigger.
     public void ResetDistance()
     {
-        if (!CanUseSuitOxygen || OxygenRemaining <= 0) return;
+        if (!CanUseSuitOxygen) return;
         float amount = oxygenRegenRate * Time.fixedDeltaTime;
         if (resources != null)
             resources.AddOxygen(Mathf.Min(amount * SecondsPerUnit, Mathf.Max(0, resources.OxygenCapacity - resources.OxygenSeconds)));
         else
             totalDistanceTraveled = Mathf.Max(0, totalDistanceTraveled - amount);
+        if (OxygenRemaining > 0) ResetSuffocation();
+    }
+
+    private void ResetSuffocation()
+    {
+        untilDamage = 2.5f;
+        emptySeconds = 0;
+    }
+
+    private void TickEmptyTank(float seconds)
+    {
+        if (OxygenRemaining > 0) { ResetSuffocation(); return; }
+        if (!suitHealth || suitHealth.health <= 0) return;
+        emptySeconds += seconds;
+        untilDamage -= seconds;
+        if (untilDamage > 0) return;
+        float severity = Mathf.SmoothStep(0, 1, emptySeconds / 35f);
+        untilDamage += Mathf.Lerp(2.5f, .85f, severity);
+        float damage = Mathf.Min(suitHealth.health, Mathf.Lerp(.5f, 7f, severity));
+        suitHealth.TakeDamage(damage);
+        if (suitHealth.health <= 0) SilentSuns.Menu.TerminalFailure.Begin("GameOverScene");
     }
 
     public void SetOxygenStation(Transform station)
@@ -339,10 +389,46 @@ public class PlayerMovement : MonoBehaviour
 
     private void ResetOxygenForNewRun()
     {
+        ResetSuffocation();
         totalDistanceTraveled = 0;
         currentOxygenStation = null;
         wasInsideCircle = true;
         previousPosition = rBody.position;
+    }
+
+    private void OnEnable()
+    {
+        RenderPipelineManager.beginCameraRendering += BeforeView;
+        RenderPipelineManager.endCameraRendering += AfterView;
+    }
+
+    private void BeforeView(ScriptableRenderContext context, Camera view)
+    {
+        if (view != playerView || !playerBodyRenderer || !hideBodyNearConsoleCamera || hiddenForCamera) return;
+        var tool = SilentSuns.Menu.TerminalToolInput.CurrentTool;
+        if (!inMinigame && !tool) return;
+        if (playerBodyRenderer.bounds.SqrDistance(view.transform.position) > bodyHideDistance*bodyHideDistance) return;
+        previousForceOff = playerBodyRenderer.forceRenderingOff;
+        playerBodyRenderer.forceRenderingOff = true;
+        hiddenForCamera = true;
+    }
+
+    private void AfterView(ScriptableRenderContext context, Camera view)
+    {
+        if (view == playerView) RestoreBody();
+    }
+
+    private void RestoreBody()
+    {
+        if (hiddenForCamera && playerBodyRenderer) playerBodyRenderer.forceRenderingOff = previousForceOff;
+        hiddenForCamera = false;
+    }
+
+    private void OnDisable()
+    {
+        RenderPipelineManager.beginCameraRendering -= BeforeView;
+        RenderPipelineManager.endCameraRendering -= AfterView;
+        RestoreBody();
     }
 
     private void OnDestroy()

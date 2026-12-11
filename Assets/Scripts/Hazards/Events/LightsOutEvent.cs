@@ -21,6 +21,8 @@ public class LightsOutEvent : MonoBehaviour, IGameEventSequence
     [Range(0f, 1f)][SerializeField] private float threat = 0.3f;
     private bool hasStarted;
     private bool onCooldown;
+    private static LightsOutEvent current;
+    public static bool Interfering => current && current.isActiveAndEnabled && current.glitchActive;
     private bool glitchActive;
     private float currentStrength;
     private float currentSeed;
@@ -92,6 +94,7 @@ public class LightsOutEvent : MonoBehaviour, IGameEventSequence
     //Sequence for lights out
     private IEnumerator BlackoutSequence()
     {
+        current = this;
         glitchStartTime = Time.time;
         yield return GlitchTransition(false);
         SetLights(false);

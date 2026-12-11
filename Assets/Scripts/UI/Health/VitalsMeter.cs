@@ -20,6 +20,20 @@ public sealed class VitalsMeter : MaskableGraphic
     [Tooltip("Minimum health lost in one hit to show the heavy impact expression.")]
     [SerializeField, Range(1f, 100f)] private float heavyHitDamage = 15f;
 
+    private bool signalFault;
+    private int faultPose;
+    private float faultLevel;
+
+    public void SetSignalPressure(float pressure)
+    {
+        faultLevel = Mathf.MoveTowards(faultLevel, Mathf.Clamp01(pressure),
+            Time.unscaledDeltaTime * (pressure > faultLevel ? 12f : 5f));
+        int pose = faultLevel < .12f ? 0 : faultLevel < .26f ? 1 : 2;
+        if (pose == faultPose) return;
+        faultPose = pose;
+        signalFault = pose != 0;
+        SetVerticesDirty();
+    }
     private float health = 100f;
     private float startingEdge;
     private HealthCondition condition;
@@ -197,12 +211,152 @@ public sealed class VitalsMeter : MaskableGraphic
             ReadoutOffset = readoutVelocity = Vector2.zero;
     }
 
+    private bool projected;
+    private TMPro.TMP_Text[] captions;
+    private Material printInk;
+    private float rimGap;
+
+    internal void IlluminateInk(Vector3 key, Color light, Vector3 fill, Color fillLight)
+    {
+        if (!printInk) return;
+        printInk.SetVector("_KeyBearing",key);
+        printInk.SetColor("_KeyLight",light);
+        printInk.SetVector("_FillBearing",fill);
+        printInk.SetColor("_FillLight",fillLight);
+    }
+    private Shader[] typeShaders;
+    private Material overlayType;
+
+    protected override void OnDestroy()
+    {
+        if (printInk) Destroy(printInk);
+        base.OnDestroy();
+    }
+
+
+    internal void FitRim(float gap)
+    {
+        if (Mathf.Abs(rimGap - gap) < .25f) return;
+        rimGap = gap;
+        SetVerticesDirty();
+    }
+
+    public void ProjectOnLens(bool enable)
+    {
+        if (projected == enable) return;
+        projected = enable;
+        if (captions == null)
+        {
+            captions = GetComponentsInChildren<TMPro.TMP_Text>(true);
+            printInk = new Material(Resources.Load<Shader>("VisorPrint"));
+            overlayType = Resources.Load<Material>("VisorLettering");
+            typeShaders = System.Array.ConvertAll(captions,t=>t.fontSharedMaterial.shader);
+        }
+        material = enable ? printInk : null;
+        foreach (Image tab in GetComponentsInChildren<Image>(true)) tab.material = material;
+        for (int i = 0; i < captions.Length; i++)
+        {
+            var font = captions[i].fontMaterial;
+            font.shader = enable ? overlayType.shader : typeShaders[i];
+            font.renderQueue = enable ? 4711 : -1;
+            if (font.HasProperty(TMPro.ShaderUtilities.ID_UnderlayColor))
+            {
+                if (enable)
+                {
+                    font.EnableKeyword("UNDERLAY_ON");
+                    font.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, new Color(.018f,.042f,.05f,.95f));
+                    font.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY,-.32f);
+                    font.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate,.17f);
+                }
+                else font.DisableKeyword("UNDERLAY_ON");
+                captions[i].UpdateMeshPadding();
+            }
+        }
+        SetVerticesDirty();
+    }
+
+    // A shallow molded shelf rises continuously from the lower seal.
+    // Only the narrow lip catches incident light above the recessed screen.
+    private void DrawRimMount(VertexHelper mesh)
+    {
+        Rect r = rectTransform.rect;
+        float baseY = -rimGap - 3f;
+        float shelf = r.height + 9;
+        float shoulder = r.width * .31f;
+        Color32 face = new Color32(43, 49, 53, 255);
+        Color32 top = new Color32(62, 69, 72, 255);
+        // The far edge is narrower. The visible top plane slopes toward
+        // the eye, with a front face that continues below the field of view.
+        for (int side = 0; side < 2; side++)
+        {
+            float sign = side == 0 ? -1 : 1;
+            float edge = side == 0 ? -9 : r.width + 9;
+            Vector2 rear = new Vector2(edge, shelf);
+            Vector2 front = rear + new Vector2(3 * sign, -4);
+            const int steps = 18;
+            for (int j = 1; j <= steps; j++)
+            {
+                float t = (float)j / steps;
+                float height = 1 - Mathf.SmoothStep(0, 1, t);
+                Vector2 nextRear = new Vector2(edge + sign * shoulder * t, Mathf.Lerp(baseY + 12, shelf, height));
+                Vector2 nextFront = nextRear + new Vector2(sign * (3 + 5*t), -4 - 3*t);
+                AddSolidQuad(mesh, new Vector2(front.x, baseY), front, nextFront, new Vector2(nextFront.x, baseY), face);
+                AddSolidQuad(mesh, front, rear, nextRear, nextFront, top);
+                front = nextFront;
+                rear = nextRear;
+            }
+        }
+        Solid(mesh, new Rect(-12, baseY, r.width + 24, shelf - 4 - baseY), face);
+        AddSolidQuad(mesh, new Vector2(-12,shelf-4), new Vector2(-9,shelf),
+            new Vector2(r.width+9,shelf), new Vector2(r.width+12,shelf-4), top);
+
+        // Rounded reveal around the tube. The upper wall shades the glass
+        // and the lower return picks up the light coming through the visor.
+        const int arcSteps = 6;
+        Vector2 previousOuter = default, previousInner = default;
+        for (int i = 0; i <= 4 * (arcSteps + 1); i++)
+        {
+            int n = i % (4 * (arcSteps + 1));
+            int quadrant = n / (arcSteps + 1);
+            float theta = (quadrant + (n % (arcSteps + 1)) / (float)arcSteps) * Mathf.PI * .5f;
+            Vector2 direction = new Vector2(Mathf.Cos(theta), Mathf.Sin(theta));
+            Vector2 center = new Vector2(quadrant == 0 || quadrant == 3 ? r.width-6 : 6,
+                quadrant < 2 ? r.height-6 : 6);
+            Vector2 inner = center + direction * 5.7f;
+            Vector2 outer = center + direction * 11;
+            if (i > 0)
+            {
+                float shade = Mathf.Clamp01(.5f - direction.y * .45f - direction.x * .1f);
+                Color tint = Color.Lerp(new Color32(13,17,21,255), new Color32(66,73,76,255), shade);
+                AddSolidQuad(mesh, previousInner, previousOuter, outer, inner, tint);
+            }
+            previousOuter = outer;
+            previousInner = inner;
+        }
+    }
+
+    private void SetLensCoordinates(VertexHelper mesh, int trimEnd, int glassStart)
+    {
+        UIVertex vertex = default;
+        Rect r = rectTransform.rect;
+        for (int i = 0; i < mesh.currentVertCount; i++)
+        {
+            mesh.PopulateUIVertex(ref vertex, i);
+            // The first quad of DrawBacking is the blue screen glass.
+            int layer = i >= glassStart ? 3 : i < trimEnd ? 2 : i < trimEnd + 4 ? 1 : 0;
+            vertex.uv1 = new Vector4(vertex.position.x / r.width, vertex.position.y / r.height, layer, 0);
+            mesh.SetUIVertex(vertex, i);
+        }
+    }
+
     protected override void OnPopulateMesh(VertexHelper mesh)
     {
         mesh.Clear();
         if (!options || !palette) return;
         Color signal = SignalColor;
         // Atlas source rectangles use top-left image coordinates.
+        if (projected) DrawRimMount(mesh);
+        int trimEnd = mesh.currentVertCount;
         DrawBacking(mesh);
         Solid(mesh, new Rect(ReadoutLeft, Inset, 132, 23), palette.frame);
         bool framed = faceStyle == VitalsFace.Terminal;
@@ -228,7 +382,18 @@ public sealed class VitalsMeter : MaskableGraphic
             source = new Rect(nearDanger ? 304 : 204, 912, 96, 72);
         }
         Color ink = framed ? palette.glass : Color.Lerp(palette.Signal(expression), palette.lettering, .22f * pulse);
-        if (hitHold > 0 && faceStyle == VitalsFace.Terminal)
+        if (signalFault && framed)
+        {
+            DrawBandHitEye(mesh, icon, faultPose == 1 ? HitMark.Wince : HitMark.Cross, false, ink);
+            float px = icon.width / 32f, py = icon.height / 24f;
+            float x = icon.x + 21 * px, y = icon.y + 13 * py;
+            Solid(mesh, new Rect(x + px, y, 5 * px, py), ink);
+            Solid(mesh, new Rect(x + px, y + 6 * py, 5 * px, py), ink);
+            Solid(mesh, new Rect(x, y + py, px, 5 * py), ink);
+            Solid(mesh, new Rect(x + 6 * px, y + py, px, 5 * py), ink);
+            Solid(mesh, new Rect(icon.x + 11 * px, icon.y + 6 * py, 10 * px, 2 * py), ink);
+        }
+        else if (hitHold > 0 && faceStyle == VitalsFace.Terminal)
         {
             DrawHitFace(mesh, icon, source, ink);
         }
@@ -258,6 +423,12 @@ public sealed class VitalsMeter : MaskableGraphic
         else Quad(mesh, icon, source, ink);
 
         DrawSegments(mesh);
+        if (projected)
+        {
+            int glassStart = mesh.currentVertCount;
+            Solid(mesh, new Rect(0, 0, rectTransform.rect.width, rectTransform.rect.height), Color.white);
+            SetLensCoordinates(mesh, trimEnd, glassStart);
+        }
     }
 
     private void DrawSegments(VertexHelper mesh)
