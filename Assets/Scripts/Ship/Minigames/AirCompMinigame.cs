@@ -8,7 +8,6 @@ public class AirCompMinigame : Objective, IMinigame
 {
     [SerializeField] private GameObject camera;
     [SerializeField] private GameObject cameraToMinigame;
-    [SerializeField] private GameObject cameraToPlayer;
     [SerializeField] private PlayerMovement playerMovement;
     [SerializeField] private Transform buttonParent;
     [SerializeField] private GameObject bar;
@@ -28,6 +27,12 @@ public class AirCompMinigame : Objective, IMinigame
 
     public List<UnityEngine.UI.Button> buttons = new List<UnityEngine.UI.Button>();
 
+    private TMPro.TMP_Text status;
+    private TMPro.TMP_Text[] legends;
+    private RectTransform spectrum;
+    private TMPro.TMP_Text[] gasMarkers;
+    private Image[] rankLights;
+
     void Awake()
     {
         if (minigameManager == null)
@@ -39,11 +44,6 @@ public class AirCompMinigame : Objective, IMinigame
         if (camera == null)
         {
             camera = GameObject.Find("Player Camera");
-        }
-
-        if (cameraToPlayer == null)
-        {
-            cameraToPlayer = GameObject.Find("Player");
         }
 
         if (cameraToMinigame == null)
@@ -58,6 +58,8 @@ public class AirCompMinigame : Objective, IMinigame
         }
     }
 
+    public override string Title => "Analyze atmosphere";
+
     public override string GetProgressText() =>
         IsComplete ? "Air composition analysis complete" : "Analyze the air composition";
 
@@ -66,24 +68,29 @@ public class AirCompMinigame : Objective, IMinigame
         HideHUD();
         playerMovement.MinigameOnOff(); //turns camera rotation off
 
-        Cursor.lockState = CursorLockMode.None;
+        Cursor.lockState = CursorLockMode.Confined;
         Cursor.visible = true;
 
-        camera.transform.position = cameraToMinigame.transform.position;
-        camera.transform.rotation = cameraToMinigame.transform.rotation;
+        minigameManager.FrameBoard(camera, cameraToMinigame.transform, this);
 
         bar.SetActive(true);
 
-        numCorrect = 0;
-        percentForBar.Clear();
-        correctOrder.Clear();
-
+        if (!status) BuildPanel();
+        if (correctOrder.Count > 0) return;
         ResetColors();
+        status.color = SurveyInstrumentPanel.Signal;
+        status.text = "0 / " + buttons.Count + " selected";
 
         CreateBarValues();
 
         BarGenerator();
         CreateSortedList();
+    }
+
+    protected override void OnObjectiveReset()
+    {
+        numCorrect = 0;
+        correctOrder.Clear();
     }
 
     void CreateBarValues()
@@ -125,7 +132,7 @@ public class AirCompMinigame : Objective, IMinigame
         }
 
         // The last section is whatever is left, so it needs the same check
-        if (cuts.Contains(remaining))
+        if (remaining < 3 || cuts.Contains(remaining))
         {
             return false;
         }
@@ -144,8 +151,7 @@ public class AirCompMinigame : Objective, IMinigame
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
-        camera.transform.position = cameraToPlayer.transform.position;
-        camera.transform.rotation = cameraToPlayer.transform.rotation;
+        minigameManager.ReleaseView(this);
 
         bar.SetActive(false);
     }
@@ -176,45 +182,79 @@ public class AirCompMinigame : Objective, IMinigame
         correctOrder.Reverse();
     }
 
+    private string Gas(int index) => ((char)('A' + index)).ToString();
+
+    private void BuildPanel()
+    {
+        var original = sections[0].GetComponentInParent<Canvas>();
+        var panel = SurveyInstrumentPanel.Mount(bar, camera.GetComponent<Camera>());
+        SurveyInstrumentPanel.Header(panel, "AIR COMPOSITION", new Color32(152, 190, 248, 255), () => minigameManager.EndIfActive(this));
+        SurveyInstrumentPanel.Label(panel, "Select bands from widest to narrowest.", 0, 112, 830, 40, 25, SurveyInstrumentPanel.Ink);
+        spectrum = SurveyInstrumentPanel.Plate(panel, "Spectrum", 0, 51, 820, 73, SurveyInstrumentPanel.Well).rectTransform;
+        legends = new TMPro.TMP_Text[buttons.Count];
+        gasMarkers = new TMPro.TMP_Text[sections.Count];
+        for (int i = 0; i < sections.Count; i++)
+        {
+            var segment = sections[i].GetComponent<Image>();
+            SurveyInstrumentPanel.Place(segment.rectTransform, spectrum, 0, 0, 1, 48);
+            segment.color = normalColors[i];
+            segment.raycastTarget = false;
+            SurveyInstrumentGraphic.Fit(segment.transform, SurveyInstrumentGraphic.Motif.Band, 0, 0, 1, 1, normalColors[i]).Stretch();
+            gasMarkers[i] = SurveyInstrumentPanel.Label(spectrum, Gas(i), 0, 0, 30, 36, 23, Color.black, TMPro.TextAlignmentOptions.Center);
+            legends[i] = SurveyInstrumentPanel.StyleKey(buttons[i], panel, -309 + i % 4 * 206, -21 - i / 4 * 61,
+                189, 51, "GAS " + Gas(i), normalColors[i]);
+        }
+        SurveyInstrumentPanel.Plate(panel, "Readout rule", 0, -126, 830, 2, SurveyInstrumentPanel.Face);
+        status = SurveyInstrumentPanel.Label(panel, "", -95, -164, 640, 56, 24, SurveyInstrumentPanel.Signal);
+        rankLights = new Image[buttons.Count];
+        for (int i = 0; i < rankLights.Length; i++)
+            rankLights[i] = SurveyInstrumentPanel.Plate(panel, "Rank lamp", 286 + i * 17, -164, 10, 18, SurveyInstrumentPanel.Face);
+        original.gameObject.SetActive(false);
+    }
+
     void BarGenerator()
     {
         for (int i = 0; i < sections.Count; i++)
         {
-            int sectionWidth = percentForBar[i + 1] - percentForBar[i];
-            sections[i].flexibleWidth = sectionWidth;
+            float width = (percentForBar[i + 1] - percentForBar[i]) * 8.2f;
+            float center = -410 + percentForBar[i] * 8.2f + width * .5f;
+            var rect = (RectTransform)sections[i].transform;
+            rect.anchoredPosition = new Vector2(center, 0);
+            rect.sizeDelta = new Vector2(Mathf.Max(1, width - 2), 73);
+            gasMarkers[i].rectTransform.anchoredPosition = new Vector2(center, -24);
+            gasMarkers[i].color = SurveyInstrumentPanel.Ink;
+            gasMarkers[i].transform.SetAsLastSibling();
         }
     }
 
     public void CheckIfCorrect()
     {
-        GameObject myButtonGameObject = EventSystem.current.currentSelectedGameObject;
-        if (myButtonGameObject == null)
+        var selected = EventSystem.current?.currentSelectedGameObject;
+        if (!selected || IsComplete || numCorrect >= correctOrder.Count) return;
+        if (!int.TryParse(selected.name, out int choice)) return;
+        int rank = correctOrder.IndexOf(choice);
+        if (rank < 0 || rank < numCorrect) return;
+        int next = correctOrder[numCorrect];
+        if (selected.name != next.ToString())
         {
-            Debug.Log("Unable to find GameObject.");
+            numCorrect = 0;
+            ResetColors();
+            status.color = SurveyInstrumentPanel.Amber;
+            status.text = "Sequence reset. Start with the widest band.";
             return;
         }
-
-        if (myButtonGameObject.name == correctOrder[numCorrect].ToString())
+        legends[next].text = Gas(next) + "  [" + (numCorrect + 1) + "]";
+        legends[next].color = SurveyInstrumentPanel.Signal;
+        rankLights[numCorrect].color = normalColors[next];
+        numCorrect++;
+        status.color = SurveyInstrumentPanel.Signal;
+        status.text = numCorrect + " / " + buttons.Count + " selected";
+        if (numCorrect == buttons.Count)
         {
-            Debug.Log("Correct Element");
-            buttons[correctOrder[numCorrect]].image.color = Color.green;
-            numCorrect++;
-        }
-        else
-        {
-            Debug.Log("Wrong Element");
-            ResetColors();
-            numCorrect = 0;
-        }
-
-        if (numCorrect == 8) // WIN
-        {
-            Debug.Log("Correct Air Composition");
-            minigameManager.EndCurrentMinigame();
             Complete();
+            minigameManager.EndIfActive(this);
         }
     }
-
 
     //Searches every loaded scene
     private static GameObject FindInLoadedScenes(string objectName)
@@ -253,7 +293,9 @@ public class AirCompMinigame : Objective, IMinigame
     {
         for (int i = 0; i < buttons.Count; i++)
         {
-            buttons[i].image.color = normalColors[i];
+            legends[i].text = "GAS " + Gas(i);
+            legends[i].color = SurveyInstrumentPanel.Ink;
+            rankLights[i].color = SurveyInstrumentPanel.Face;
         }
     }
 
@@ -267,6 +309,6 @@ public class AirCompMinigame : Objective, IMinigame
     void OnTriggerExit(Collider collider)
     {
         if (collider.name != "Player Body") return;
-        minigameManager.EndCurrentMinigame();
+        minigameManager.EndIfActive(this);
     }
 }

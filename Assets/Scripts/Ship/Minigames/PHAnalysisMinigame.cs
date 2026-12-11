@@ -10,29 +10,40 @@ public class PHAnalysisMinigame : Objective, IMinigame
     [SerializeField] private Image colorImage;
     [SerializeField] private GameObject camera;
     [SerializeField] private GameObject cameraToMinigame;
-    [SerializeField] private GameObject cameraToPlayer;
     [SerializeField] private GameObject playerObjectiveHUD; //Temp
     private MinigameManager minigameManager;
     private bool hudWasActive;
 
-    private int color = 0;
+    private int color = -1;
+    protected override void OnObjectiveReset() => color = -1;
+    private TMPro.TMP_Text reading;
+    private static readonly int WavePhase = Shader.PropertyToID("_Phase");
+    private Material liquidSurface;
+
+    private void OnDestroy()
+    {
+        if (liquidSurface) Destroy(liquidSurface);
+    }
+
+    private void Update()
+    {
+        if (!liquidSurface || !phBar.activeInHierarchy) return;
+        const float sloshPeriod = 4.5f;
+        float phase = SilentSuns.Menu.GamePreferences.ReducedMotion ? 0f :
+            Mathf.Repeat(Time.time, sloshPeriod) * (2f * Mathf.PI / sloshPeriod);
+        liquidSurface.SetFloat(WavePhase, phase);
+    }
 
     void Awake()
     {
+        minigameManager = GetComponentInParent<MinigameManager>();
         if (minigameManager == null)
-        {
-            GameObject tmp = GameObject.Find("Minigame Manager");
-            minigameManager = tmp.GetComponent<MinigameManager>();
-        }
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+                if ((minigameManager = root.GetComponentInChildren<MinigameManager>()) != null) break;
 
         if (camera == null)
         {
             camera = GameObject.Find("Player Camera");
-        }
-
-        if (cameraToPlayer == null)
-        {
-            cameraToPlayer = GameObject.Find("Player");
         }
 
         if (cameraToMinigame == null)
@@ -43,9 +54,11 @@ public class PHAnalysisMinigame : Objective, IMinigame
         if (playerMovement == null)
         {
             GameObject tmp = GameObject.Find("Player");
-            playerMovement = tmp.GetComponent<PlayerMovement>();
+            if (tmp != null) playerMovement = tmp.GetComponent<PlayerMovement>();
         }
     }
+
+    public override string Title => "Test sample acidity";
 
     public override string GetProgressText() =>
         IsComplete ? "pH analysis complete" : "Analyze the pH sample";
@@ -54,22 +67,23 @@ public class PHAnalysisMinigame : Objective, IMinigame
     {
         HideHUD();
         playerMovement.MinigameOnOff(); //turns camera rotation off
-        camera.transform.position = cameraToMinigame.transform.position;
-        camera.transform.rotation = cameraToMinigame.transform.rotation;
-        Cursor.lockState = CursorLockMode.None;
+        minigameManager.FrameBoard(camera, cameraToMinigame.transform, this);
+        Cursor.lockState = CursorLockMode.Confined;
         Cursor.visible = true;
 
         phBar.SetActive(true);
-        color = Random.Range(0, 14);
-        DisplayColor();
+        if (color < 0) color = Random.Range(0, ScaleColors.Length);
+        if (reading == null) BuildPanel();
+        reading.color = SurveyInstrumentPanel.Signal;
+        reading.text = "Match the color to the acidity level.";
+        colorImage.color = ScaleColor(color);
     }
 
     public void EndMinigame()
     {
         RestoreHUD();
         playerMovement.MinigameOnOff(); //turns camera rotation back on
-        camera.transform.position = cameraToPlayer.transform.position;
-        camera.transform.rotation = cameraToPlayer.transform.rotation;
+        minigameManager.ReleaseView(this);
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
         phBar.SetActive(false);
@@ -110,65 +124,80 @@ public class PHAnalysisMinigame : Objective, IMinigame
 
     public void CheckIfCorrect()
     {
-        GameObject myButtonGameObject = EventSystem.current.currentSelectedGameObject;
-        if (myButtonGameObject == null)
+        var selected = EventSystem.current?.currentSelectedGameObject;
+        if (selected == null || !int.TryParse(selected.name, out int value) || IsComplete) return;
+        if (value == color)
         {
-            Debug.Log("Unable to find GameObject.");
+            Complete();
+            minigameManager.EndIfActive(this);
             return;
         }
-
-        if (myButtonGameObject.name == color.ToString()) // WIN
-        {
-            Debug.Log("Winner");
-            phBar.SetActive(false);
-            Complete();
-        }
-        else
-        {
-            Debug.Log("Loser");
-        }
+        reading.color = SurveyInstrumentPanel.Amber;
+        reading.text = value < color ? "TRY A HIGHER pH" : "TRY A LOWER pH";
     }
 
-    void DisplayColor()
+    private static readonly string[] ScaleColors =
     {
-        switch (color)
-        {
-            case 0:  SetColor("#C21006"); break;
-            case 1:  SetColor("#EE2C23"); break;
-            case 2:  SetColor("#F54D40"); break;
-            case 3:  SetColor("#FC6023"); break;
-            case 4:  SetColor("#FFD10F"); break;
-            case 5:  SetColor("#FAE704"); break;
-            case 6:  SetColor("#74CC22"); break;
-            case 7:  SetColor("#41A044"); break;
-            case 8:  SetColor("#11E47B"); break;
-            case 9:  SetColor("#48C1F8"); break;
-            case 10: SetColor("#0285D7"); break;
-            case 11: SetColor("#0854A8"); break;
-            case 12: SetColor("#4904CF"); break;
-            case 13: SetColor("#790AA7"); break;
-            case 14: SetColor("#400579"); break;
-        }
+        "#C21006", "#EE2C23", "#F54D40", "#FC6023", "#FFD10F", "#FAE704", "#74CC22", "#41A044",
+        "#11E47B", "#48C1F8", "#0285D7", "#0854A8", "#4904CF", "#790AA7", "#400579"
+    };
+
+    private static Color ScaleColor(int index)
+    {
+        ColorUtility.TryParseHtmlString(ScaleColors[index], out var tint);
+        return tint;
     }
 
-    private void SetColor(string hexCode)
+    private void BuildPanel()
     {
-        if (ColorUtility.TryParseHtmlString(hexCode, out Color newColor))
+        var original = colorImage.canvas;
+        var keys = phBar.GetComponentsInChildren<UnityEngine.UI.Button>(true);
+        var panel = SurveyInstrumentPanel.Mount(phBar, camera.GetComponent<Camera>());
+        SurveyInstrumentPanel.Header(panel, "SAMPLE ACIDITY", SurveyInstrumentPanel.Signal, () => minigameManager.EndIfActive(this));
+        SurveyInstrumentPanel.Label(panel, "SAMPLE", -289, 100, 252, 38, 20, SurveyInstrumentPanel.Signal);
+        SurveyInstrumentPanel.Label(panel, "pH SCALE", 135, 100, 550, 38, 20, SurveyInstrumentPanel.Signal);
+        var rim = SurveyInstrumentPanel.Plate(panel, "Sample frame", -289, -10, 252, 175, new Color32(67, 93, 104, 255));
+        colorImage = SurveyInstrumentPanel.Plate(rim.transform, "Sample swatch", 0, 0, 246, 169, Color.white);
+        var shader = Resources.Load<Shader>("AcidityWaterline");
+        if (shader && shader.isSupported)
         {
-            colorImage.color = newColor;
+            var air = new GameObject("Sample surface", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            SurveyInstrumentPanel.Place(air.rectTransform, colorImage.transform, 0, 0, 246, 169);
+            air.raycastTarget = false;
+            air.maskable = false;
+            liquidSurface = new Material(shader);
+            air.material = liquidSurface;
         }
+        foreach (var key in keys)
+        {
+            if (!int.TryParse(key.name, out var n) || n < 0 || n >= ScaleColors.Length) continue;
+            var tint = ScaleColor(n);
+            SurveyInstrumentPanel.StyleKey(key, panel, -90 + n % 5 * 113, 44 - n / 5 * 59, 100, 49, n.ToString(), Color.clear);
+            SurveyInstrumentPanel.Plate(key.transform, "Reference swatch", -29, 0, 21, 25, tint);
+        }
+        SurveyInstrumentPanel.Plate(panel, "Readout rule", 0, -126, 830, 2, SurveyInstrumentPanel.Face);
+        reading = SurveyInstrumentPanel.Label(panel, "", 0, -164, 830, 50, 27, SurveyInstrumentPanel.Signal);
+        original.gameObject.SetActive(false);
     }
 
     void OnTriggerEnter(Collider collider)
     {
         if (collider.name != "Player Body") return;
-        if (IsComplete || !IsRunning) return;
-        minigameManager.StartMinigame(this);
+        if (IsComplete || !IsRunning || minigameManager == null) return;
+        var enteringPlayer = collider.GetComponentInParent<PlayerMovement>();
+        if (enteringPlayer != null)
+        {
+            playerMovement = enteringPlayer;
+            var view = enteringPlayer.GetComponentInChildren<Camera>();
+            if (view != null) camera = view.gameObject;
+        }
+        if (playerMovement != null && camera != null && cameraToMinigame != null)
+            minigameManager.StartMinigame(this);
     }
 
     void OnTriggerExit(Collider collider)
     {
-        if (collider.name != "Player Body") return;
-        minigameManager.EndCurrentMinigame();
+        if (collider.name != "Player Body" || minigameManager == null) return;
+        minigameManager.EndIfActive(this);
     }
 }
