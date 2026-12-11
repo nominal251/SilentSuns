@@ -1,0 +1,12 @@
+Round-trip FBX: 11 named meshes, no armature.
+Chin - CRT recessed bezel
+Chin - molded console
+Chin - phosphor glass
+Helmet return
+Inner compression lip
+Left brow clip
+Left cheek clip
+Pressure gasket
+Right brow clip
+Right cheek clip
+Visor lens
