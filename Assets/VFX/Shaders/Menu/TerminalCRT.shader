@@ -2,6 +2,8 @@ Shader "Silent Suns/Terminal CRT"
 {
     Properties
     {
+        _GlassWear ("Glass wear atlas", 2D) = "black" {}
+        _GlassTile ("Glass wear pattern", Float) = 0
         _ContentFit ("Content height", Float) = 1
         _ShipOverlay ("Cover the native instrument", Float) = 0
         _GameplayBlend ("Instrument handback", Float) = 0
@@ -52,9 +54,10 @@ Shader "Silent Suns/Terminal CRT"
             #pragma vertex Vert
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "PanelGlassWear.hlsl"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             TEXTURE2D(_PreviousTex); SAMPLER(sampler_PreviousTex);
-            float _ShipOverlay, _GameplayBlend, _Dormant, _WakePulse;
+            float _GlassTile, _ShipOverlay, _GameplayBlend, _Dormant, _WakePulse;
             float _HandoffFault, _SignalLevel;
             float _SyncRipple, _SyncPhase;
             float _ArchiveFault, _ArchiveTime, _ArchiveMode;
@@ -67,13 +70,17 @@ Shader "Silent Suns/Terminal CRT"
             float _Vignette, _Convergence, _Noise, _Flicker, _DisplayTime;
             float _InterferenceStrength, _Disturbance, _DiagnosticGlitch, _Warmup;
             float _DisplayBrightness, _DisplayContrast, _ClearDisplay;
-            struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half grazing : TEXCOORD1; half3 reflection : TEXCOORD2; };
             Varyings Vert(Attributes input)
             {
                 Varyings output;
                 output.positionCS = TransformObjectToHClip(input.positionOS.xyz);
                 output.uv = input.uv;
+                float3 normal = TransformObjectToWorldNormal(input.normalOS);
+                float3 view = GetWorldSpaceNormalizeViewDir(TransformObjectToWorld(input.positionOS.xyz));
+                output.grazing = 1 - saturate(abs(dot(normal, view)));
+                output.reflection = _ShipOverlay > .5 ? TubeReflection(normal, view, output.grazing) : 0;
                 return output;
             }
             float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
@@ -234,10 +241,11 @@ Shader "Silent Suns/Terminal CRT"
                     float rollingGap = 1 - smoothstep(.07, .13, abs(frac(input.uv.y + _DisplayTime * .42) - .5));
                     float lostSync = max(tornRow * .82, rollingGap) * handoff;
                     float cover = max(1 - _GameplayBlend, max(1 - _SignalLevel, lostSync));
+                    screen = ApplyGlassWear(screen, input.uv, _GlassTile, input.grazing) + input.reflection;
                     half3 picture = max(screen, 0) * _Power * _SignalLevel * rasterAperture * alpha;
                     half3 syncNoise = half3(.025, .045, .11) * Hash(float2(pixel.x, row + frame)) * handoff;
                     picture = lerp(picture, syncNoise, _GameplayBlend);
-                    return half4(picture, cover);
+                    return half4(picture * BezelShadow(input.uv), cover);
                 }
                 // Pause rendering is transparent outside its own panel; never tint gameplay.
                 float panelAlpha = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv).a;

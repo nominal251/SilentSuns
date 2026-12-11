@@ -26,6 +26,14 @@ Material:
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
+    - _GlassWear:
+        m_Texture: {fileID: 2800000, guid: 119d956e3e6f4bbe80b534381412fd47, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LegendAtlas:
+        m_Texture: {fileID: 2800000, guid: ac816d8371dc43aeb9df1b86976bfd35, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _BaseMap:
         m_Texture: {fileID: 8400000, guid: 7600ec248306b334584b832aa7d53acb, type: 2}
         m_Scale: {x: 1, y: 1}
@@ -84,6 +92,8 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _GlassTile: 3
+    - _LegendRow: -1
     - _AddPrecomputedVelocity: 0
     - _AlphaClip: 0
     - _AlphaToMask: 0

@@ -30,7 +30,7 @@ namespace SilentSuns.Menu
         private Renderer shipScreen;
         private Material[] instrumentMaterials;
         private TerminalShipScreenLight spill;
-        private Vector3 uvOrigin, uvRight, uvUp;
+        private TubeGlass glass;
         private float contentAspect = 16f / 9f;
         private float gameplayBlend;
         private bool dormant;
@@ -38,8 +38,8 @@ namespace SilentSuns.Menu
         private float wakePulse;
         private float standbyWarmup;
         public bool IsShipScreen => shipScreen != null;
-        public Vector3 ScreenRight => shipScreen.transform.TransformVector(uvRight);
-        public Vector3 ScreenUp => shipScreen.transform.TransformVector(uvUp);
+        public Vector3 ScreenRight => glass.Right;
+        public Vector3 ScreenUp => glass.Up;
         public Renderer ShipScreen => shipScreen;
         public Material EffectMaterial => material;
         private readonly System.Random random = new System.Random();
@@ -54,7 +54,7 @@ namespace SilentSuns.Menu
             shipScreen = target;
             instrumentMaterials = target.sharedMaterials;
             displayCamera = camera;
-            ReadScreenCoordinates(target.GetComponent<MeshFilter>().sharedMesh);
+            glass = TubeGlass.Fit(target);
             contentAspect = ScreenRight.magnitude / ScreenUp.magnitude;
             sourceCamera.orthographicSize = 8f / contentAspect;
             sourceCamera.aspect = contentAspect;
@@ -68,20 +68,6 @@ namespace SilentSuns.Menu
             material.SetFloat("_ContentFit", 1);
             material.SetFloat("_GameplayBlend", 0);
             ResizeTexture();
-        }
-
-        // UVs say where a texture sits on a mesh. Read three corners to find the screen's axes.
-        // The same coordinates are used for drawing and mouse clicks.
-        private void ReadScreenCoordinates(Mesh mesh)
-        {
-            int[] indices = mesh.triangles;
-            Vector3 a = mesh.vertices[indices[0]], b = mesh.vertices[indices[1]], c = mesh.vertices[indices[2]];
-            Vector2 ta = mesh.uv[indices[0]], tb = mesh.uv[indices[1]], tc = mesh.uv[indices[2]];
-            Vector2 ab = tb - ta, ac = tc - ta;
-            float determinant = ab.x * ac.y - ab.y * ac.x;
-            uvRight = ((b - a) * ac.y - (c - a) * ab.y) / determinant;
-            uvUp = ((c - a) * ab.x - (b - a) * ac.x) / determinant;
-            uvOrigin = a - uvRight * ta.x - uvUp * ta.y;
         }
 
         public void SetGameplayBlend(float value)
@@ -284,10 +270,7 @@ namespace SilentSuns.Menu
             contentPoint = Vector2.zero;
             if (Illumination < 0.99f || shipScreen == null || displayCamera == null || screenTexture == null) return false;
             Ray ray = displayCamera.ScreenPointToRay(screenPoint);
-            var plane = new Plane(Vector3.Cross(ScreenRight, ScreenUp), shipScreen.bounds.center);
-            if (!plane.Raycast(ray, out float distance)) return false;
-            Vector3 local = shipScreen.transform.InverseTransformPoint(ray.GetPoint(distance)) - uvOrigin;
-            Vector2 uv = new Vector2(Vector3.Dot(local, uvRight) / uvRight.sqrMagnitude, Vector3.Dot(local, uvUp) / uvUp.sqrMagnitude);
+            if (!glass.TryGetUV(ray, Mathf.Infinity, out var uv)) return false;
             Vector2 centered = uv * 2f - Vector2.one;
             centered *= 1f + Curvature * Mathf.Pow(centered.sqrMagnitude * 0.5f, 2f);
             uv = (centered + Vector2.one) * 0.5f;
@@ -305,7 +288,7 @@ namespace SilentSuns.Menu
             for (int i = 0; i < 8; i++)
                 curved = content / (1f + Curvature * Mathf.Pow(curved.sqrMagnitude * 0.5f, 2f));
             Vector2 uv = (curved + Vector2.one) * 0.5f;
-            return displayCamera.WorldToScreenPoint(shipScreen.transform.TransformPoint(uvOrigin + uvRight * uv.x + uvUp * uv.y));
+            return displayCamera.WorldToScreenPoint(glass.WorldPoint(uv));
         }
 
         private void OnDestroy()
