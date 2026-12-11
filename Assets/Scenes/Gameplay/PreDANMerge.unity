@@ -1100,9 +1100,10 @@ GameObject:
   - component: {fileID: 76305789}
   - component: {fileID: 76305788}
   - component: {fileID: 76305787}
+  - component: {fileID: 744288300000}
   m_Layer: 0
   m_Name: Plane
-  m_TagString: Untagged
+  m_TagString: Interactable
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -2758,7 +2759,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Analyze
+  m_text: ANALYZE
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -2785,8 +2786,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 30
-  m_fontSizeBase: 30
+  m_fontSize: 25
+  m_fontSizeBase: 25
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -2802,7 +2803,7 @@ MonoBehaviour:
   m_lineSpacingMax: 0
   m_paragraphSpacing: 0
   m_charWidthMaxAdj: 0
-  m_TextWrappingMode: 1
+  m_TextWrappingMode: 0
   m_wordWrappingRatios: 0.4
   m_overflowMode: 0
   m_linkedTextComponent: {fileID: 0}
@@ -5771,7 +5772,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '> COMP SCANNER (PLACEHOLDER)'
+  m_text: 'COMPOSITION READOUT'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 555d6fec0d8deb84684b0a26542b028e, type: 2}
   m_sharedMaterial: {fileID: -2243244980535575469, guid: 555d6fec0d8deb84684b0a26542b028e, type: 2}
@@ -7130,7 +7131,7 @@ PrefabInstance:
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: activeMat
       value: 
-      objectReference: {fileID: 2100000, guid: 0c08c88ba8d01f44a912062867d4bc21, type: 2}
+      objectReference: {fileID: 2100000, guid: 67d823d5611c56c46b735a4b088d70c2, type: 2}
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: pressClip
       value: 
@@ -7138,7 +7139,7 @@ PrefabInstance:
     - target: {fileID: 1808953352110124575, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: inactiveMat
       value: 
-      objectReference: {fileID: 2100000, guid: 87f094dbbd7b6a44a8ce00ac15ceac8a, type: 2}
+      objectReference: {fileID: 2100000, guid: d023ef9dc9d83f748a75e2763a4993f1, type: 2}
     - target: {fileID: 4697990928570399004, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.085873485
@@ -7218,7 +7219,7 @@ PrefabInstance:
     - target: {fileID: 6994179490993417943, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
-      objectReference: {fileID: 2100000, guid: 87f094dbbd7b6a44a8ce00ac15ceac8a, type: 2}
+      objectReference: {fileID: 2100000, guid: d023ef9dc9d83f748a75e2763a4993f1, type: 2}
     - target: {fileID: 7751104548552153534, guid: 82afec7f19e4ea34d8f84f1da611ea97, type: 3}
       propertyPath: m_LocalScale.x
       value: 0.1
@@ -7895,8 +7896,8 @@ MonoBehaviour:
   pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
-  inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
-  activeMat: {fileID: 2100000, guid: 40a73100ed12ec24da03b469ad3aa3aa, type: 2}
+  inactiveMat: {fileID: 2100000, guid: d023ef9dc9d83f748a75e2763a4993f1, type: 2}
+  activeMat: {fileID: 2100000, guid: 67d823d5611c56c46b735a4b088d70c2, type: 2}
   requiresEnable: 0
   onInteracted:
     m_PersistentCalls:
@@ -7947,7 +7948,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
+  - {fileID: 2100000, guid: d023ef9dc9d83f748a75e2763a4993f1, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8491,9 +8492,10 @@ GameObject:
   - component: {fileID: 613419857}
   - component: {fileID: 613419856}
   - component: {fileID: 613419855}
+  - component: {fileID: 744288300002}
   m_Layer: 0
   m_Name: ProbeLauncherScreen
-  m_TagString: Untagged
+  m_TagString: Interactable
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -8674,7 +8676,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
+  - {fileID: 2100000, guid: a0fc8e17932dcce439a421eb20af8666, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -8721,8 +8723,8 @@ MonoBehaviour:
   pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
-  inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
-  activeMat: {fileID: 2100000, guid: 40a73100ed12ec24da03b469ad3aa3aa, type: 2}
+  inactiveMat: {fileID: 2100000, guid: a0fc8e17932dcce439a421eb20af8666, type: 2}
+  activeMat: {fileID: 2100000, guid: 52d6078484477534abe4839dd0932c20, type: 2}
   requiresEnable: 0
   onInteracted:
     m_PersistentCalls:
@@ -9485,7 +9487,7 @@ GameObject:
   - component: {fileID: 683086562}
   - component: {fileID: 683086561}
   m_Layer: 0
-  m_Name: Plane
+  m_Name: WideFieldReadout
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -10757,7 +10759,7 @@ RectTransform:
   m_GameObject: {fileID: 760950256}
   m_LocalRotation: {x: -0.006986961, y: 0.70707154, z: -0.00000029802322, w: 0.70710754}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.09, y: 0.18681218, z: 0.18683001}
+  m_LocalScale: {x: 0.063, y: 0.1509, z: 0.18683001}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1583536856}
@@ -13706,7 +13708,7 @@ RectTransform:
   m_GameObject: {fileID: 1082272560}
   m_LocalRotation: {x: -0.006986961, y: 0.70707154, z: -0.00000029802322, w: 0.70710754}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.09, y: 0.18681218, z: 0.18683001}
+  m_LocalScale: {x: 0.063, y: 0.1509, z: 0.18683001}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 626200561}
@@ -14786,7 +14788,7 @@ MonoBehaviour:
   - {fileID: 963035021}
   - {fileID: 913949519}
   confidenceRange: 0.5
-  fullConfidenceMargin: 0.1
+  fullConfidenceMargin: 0.35
 --- !u!1001 &1156326917
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15552,7 +15554,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1196018597
 Transform:
   m_ObjectHideFlags: 0
@@ -15737,7 +15739,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: (DEBUG) PRESS F10 TO AUTO COMPLETE ENTIRE SYSTEM
+  m_text: ""
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -16507,7 +16509,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '> PROBE LAUNCHER (PLACEHOLDER)'
+  m_text: 'DOWNLINK IDLE'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 555d6fec0d8deb84684b0a26542b028e, type: 2}
   m_sharedMaterial: {fileID: -2243244980535575469, guid: 555d6fec0d8deb84684b0a26542b028e, type: 2}
@@ -16765,7 +16767,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &1338198805
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17074,9 +17076,10 @@ GameObject:
   - component: {fileID: 1348837667}
   - component: {fileID: 1348837666}
   - component: {fileID: 1348837665}
+  - component: {fileID: 744288300004}
   m_Layer: 0
   m_Name: ProbeLauncherScreen
-  m_TagString: Untagged
+  m_TagString: Interactable
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -20719,8 +20722,8 @@ MonoBehaviour:
   pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
-  inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
-  activeMat: {fileID: 2100000, guid: 40a73100ed12ec24da03b469ad3aa3aa, type: 2}
+  inactiveMat: {fileID: 2100000, guid: a0fc8e17932dcce439a421eb20af8666, type: 2}
+  activeMat: {fileID: 2100000, guid: 52d6078484477534abe4839dd0932c20, type: 2}
   requiresEnable: 0
   onInteracted:
     m_PersistentCalls:
@@ -20771,7 +20774,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
+  - {fileID: 2100000, guid: a0fc8e17932dcce439a421eb20af8666, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -21684,7 +21687,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '> TELESCOPE (PLACEHOLDER)'
+  m_text: 'OPTICAL CHANNEL'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 555d6fec0d8deb84684b0a26542b028e, type: 2}
   m_sharedMaterial: {fileID: -2243244980535575469, guid: 555d6fec0d8deb84684b0a26542b028e, type: 2}
@@ -22180,6 +22183,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 348f9e954078b9f448823146218a17cf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LightsOutEvent
+  empMaterial: {fileID: 2100000, guid: 16ead86cbe756a94bbbde5deba33fabf, type: 2}
 --- !u!1 &1717270544
 GameObject:
   m_ObjectHideFlags: 0
@@ -22777,6 +22781,7 @@ MonoBehaviour:
   downButton: {fileID: 1583536852}
   startButton: {fileID: 2070288823}
   stopButton: {fileID: 1744337954}
+  coordinates: {fileID: 1612581971}
   reticleMoveSpeed: 5
   shipMoveSpeed: 1
   movingOpacity: 0.04
@@ -23633,9 +23638,10 @@ GameObject:
   - component: {fileID: 1838835465}
   - component: {fileID: 1838835464}
   - component: {fileID: 1838835463}
+  - component: {fileID: 744288300005}
   m_Layer: 0
   m_Name: ProbeLauncherScreen
-  m_TagString: Untagged
+  m_TagString: Interactable
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -23822,7 +23828,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: DEBUG BUTTON TO COMPLETE ALL OBJECTIVES
+  m_text: ""
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -24027,9 +24033,10 @@ GameObject:
   - component: {fileID: 1898645875}
   - component: {fileID: 1898645874}
   - component: {fileID: 1898645873}
+  - component: {fileID: 744288300006}
   m_Layer: 0
   m_Name: ProbeLauncherScreen
-  m_TagString: Untagged
+  m_TagString: Interactable
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -26325,9 +26332,10 @@ GameObject:
   - component: {fileID: 2058062818}
   - component: {fileID: 2058062817}
   - component: {fileID: 2058062816}
+  - component: {fileID: 744288300007}
   m_Layer: 0
   m_Name: SineScreen
-  m_TagString: Untagged
+  m_TagString: Interactable
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -26526,7 +26534,7 @@ MonoBehaviour:
   pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
-  inactiveMat: {fileID: 2100000, guid: d023ef9dc9d83f748a75e2763a4993f1, type: 2}
+  inactiveMat: {fileID: 2100000, guid: 67d823d5611c56c46b735a4b088d70c2, type: 2}
   activeMat: {fileID: 2100000, guid: 67d823d5611c56c46b735a4b088d70c2, type: 2}
   requiresEnable: 0
   onInteracted:
@@ -26843,7 +26851,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
+  - {fileID: 2100000, guid: a0fc8e17932dcce439a421eb20af8666, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -26890,8 +26898,8 @@ MonoBehaviour:
   pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
-  inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
-  activeMat: {fileID: 2100000, guid: 40a73100ed12ec24da03b469ad3aa3aa, type: 2}
+  inactiveMat: {fileID: 2100000, guid: a0fc8e17932dcce439a421eb20af8666, type: 2}
+  activeMat: {fileID: 2100000, guid: 52d6078484477534abe4839dd0932c20, type: 2}
   requiresEnable: 0
   onInteracted:
     m_PersistentCalls:
@@ -27020,9 +27028,10 @@ GameObject:
   - component: {fileID: 2099611151}
   - component: {fileID: 2099611150}
   - component: {fileID: 2099611149}
+  - component: {fileID: 744288300008}
   m_Layer: 0
   m_Name: ProbeLauncherScreen
-  m_TagString: Untagged
+  m_TagString: Interactable
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -27829,8 +27838,8 @@ MonoBehaviour:
   pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
-  inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
-  activeMat: {fileID: 2100000, guid: 40a73100ed12ec24da03b469ad3aa3aa, type: 2}
+  inactiveMat: {fileID: 2100000, guid: a0fc8e17932dcce439a421eb20af8666, type: 2}
+  activeMat: {fileID: 2100000, guid: 52d6078484477534abe4839dd0932c20, type: 2}
   requiresEnable: 0
   onInteracted:
     m_PersistentCalls:
@@ -28248,8 +28257,8 @@ MonoBehaviour:
   pressClip: {fileID: 8300000, guid: 99fd5d20c56f49bc8ec03b8452f4d4b1, type: 3}
   isToggle: 0
   activated: 0
-  inactiveMat: {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
-  activeMat: {fileID: 2100000, guid: 40a73100ed12ec24da03b469ad3aa3aa, type: 2}
+  inactiveMat: {fileID: 2100000, guid: 67d823d5611c56c46b735a4b088d70c2, type: 2}
+  activeMat: {fileID: 2100000, guid: 67d823d5611c56c46b735a4b088d70c2, type: 2}
   requiresEnable: 0
   onInteracted:
     m_PersistentCalls:
@@ -29099,7 +29108,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
+  - {fileID: 2100000, guid: d023ef9dc9d83f748a75e2763a4993f1, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -29184,7 +29193,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3008f6643efb43d4a936c6e2a2ed7fed, type: 2}
+  - {fileID: 2100000, guid: a0fc8e17932dcce439a421eb20af8666, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -29542,3 +29551,130 @@ SceneRoots:
   - {fileID: 585133307}
   - {fileID: 1884392461}
   - {fileID: 55000305}
+--- !u!114 &744288300000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 76305785}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1291261358e467c90669925f40c1680, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  rightPanDegrees: 36
+  commands:
+  - label: LEFT
+    button: {fileID: 1404313993380662276}
+  - label: RIGHT
+    button: {fileID: 2094093046}
+  - label: UP
+    button: {fileID: 626200565}
+  - label: DOWN
+    button: {fileID: 1583536852}
+  - label: GO
+    button: {fileID: 2070288823}
+  - label: STOP
+    button: {fileID: 1744337954}
+  - label: CONFIRM
+    button: {fileID: 578116126}
+--- !u!114 &744288300002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 613419853}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1291261358e467c90669925f40c1680, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  commands: []
+--- !u!114 &744288300004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1348837663}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1291261358e467c90669925f40c1680, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  commands: []
+--- !u!114 &744288300005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1838835461}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1291261358e467c90669925f40c1680, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  commands:
+  - label: SCAN
+    button: {fileID: 1808953352284438086}
+--- !u!114 &744288300006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1898645871}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1291261358e467c90669925f40c1680, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  commands:
+  - label: ANALYZE
+    button: {fileID: 350154317}
+--- !u!114 &744288300007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2058062814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1291261358e467c90669925f40c1680, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  leftPanDegrees: 41
+  commands:
+  - label: MAG +
+    button: {fileID: 1977022112}
+  - label: MAG -
+    button: {fileID: 549691666}
+  - label: FREQ +
+    button: {fileID: 406809855}
+  - label: FREQ -
+    button: {fileID: 1328684153}
+  - label: OFFSET +
+    button: {fileID: 1503690385}
+  - label: OFFSET -
+    button: {fileID: 1377489192}
+  - label: CONFIRM
+    button: {fileID: 722863642}
+--- !u!114 &744288300008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2099611147}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1291261358e467c90669925f40c1680, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  commands:
+  - label: PREPARE CRYO
+    button: {fileID: 4170078813923749780}

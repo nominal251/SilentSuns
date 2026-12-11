@@ -20,6 +20,16 @@ public class MasterComputerView : MonoBehaviour
 
     public void Begin(Renderer screen)
     {
+        float width = screen.transform.TransformVector(Vector3.right).magnitude;
+        float height = screen.transform.TransformVector(Vector3.up).magnitude;
+        Begin(screen.transform.position, screen.transform.forward, screen.transform.up, width, height);
+    }
+
+    private bool allowPan;
+    private float rightPanLimit, leftPanLimit;
+
+    public void Begin(Vector3 center, Vector3 forward, Vector3 up, float width, float height, bool pan = true, float rightPanDegrees = 8f, float leftPanDegrees = 8f)
+    {
         camera = Camera.main;
         if (camera == null) return;
         savedPosition = camera.transform.localPosition;
@@ -32,13 +42,13 @@ public class MasterComputerView : MonoBehaviour
             previousConstraints = body.constraints;
             body.constraints = RigidbodyConstraints.FreezeAll;
         }
-        // Fit the real glass without cropping it on wide or narrow windows.
+        allowPan = pan;
+        rightPanLimit = rightPanDegrees;
+        leftPanLimit = leftPanDegrees;
         float tangent = Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * .5f);
-        float width = screen.transform.TransformVector(Vector3.right).magnitude;
-        float height = screen.transform.TransformVector(Vector3.up).magnitude;
         float distance = Mathf.Max(height / (2 * tangent * .72f), width / (2 * tangent * camera.aspect * .86f));
-        focusPosition = screen.transform.position - screen.transform.forward * distance;
-        focusRotation = Quaternion.LookRotation(screen.transform.forward, screen.transform.up);
+        focusPosition = center - forward * distance;
+        focusRotation = Quaternion.LookRotation(forward, up);
         look = smoothLook = Vector2.zero;
         elapsed = 0; returning = pointerMoved = false;
         initialPointer = Mouse.current == null ? Vector2.zero : Mouse.current.position.ReadValue();
@@ -58,7 +68,7 @@ public class MasterComputerView : MonoBehaviour
             if (t >= 1) Restore();
             return;
         }
-        if (Settled)
+        if (Settled && allowPan)
         {
             Vector2 input = Vector2.zero;
             var mouse = Mouse.current;
@@ -77,7 +87,7 @@ public class MasterComputerView : MonoBehaviour
                     input = new Vector2(stick.x, stick.y * (GamePreferences.InvertLook ? 1 : -1)) * GamePreferences.ControllerSensitivity;
             }
             look += input * (38 * Time.unscaledDeltaTime);
-            look = new Vector2(Mathf.Clamp(look.x, -8, 8), Mathf.Clamp(look.y, -5, 34));
+            look = new Vector2(Mathf.Clamp(look.x, -leftPanLimit, rightPanLimit), Mathf.Clamp(look.y, -5, 34));
         }
         smoothLook = Vector2.Lerp(smoothLook, look, 1 - Mathf.Exp(-12 * Time.unscaledDeltaTime));
         camera.transform.SetPositionAndRotation(Vector3.Lerp(startPosition, focusPosition, t),

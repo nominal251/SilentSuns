@@ -18,6 +18,7 @@ public class SineWave : MonoBehaviour
     public float offsetButtonSens = 0.1f;
 
     private LineRenderer lineRenderer;
+    public float DisplayGain { get; set; } = 1f;
 
     [ContextMenu("VisualizeSineWave")]
     public void EditorVisualize()
@@ -36,14 +37,15 @@ public class SineWave : MonoBehaviour
         GenerateWave();
     }
 
-    void Update()
+    void LateUpdate()
     {
         GenerateWave();
     }
 
     public void GenerateWave()
     {
-        offset -= scrollSpeed * Time.deltaTime;
+        // The CRT sweeps both traces on the same time base. The dial setting must stay still.
+        float sweep = (float)((Time.timeAsDouble * scrollSpeed) % (2.0 * System.Math.PI));
 
         lineRenderer.positionCount = resolution;
 
@@ -53,7 +55,7 @@ public class SineWave : MonoBehaviour
 
             float x = t * xLength;
 
-            float y = Mathf.Sin(x * frequency + offset) * magnitude;
+            float y = Mathf.Sin(x * frequency + offset - sweep) * magnitude * DisplayGain;
 
             lineRenderer.SetPosition(i, new Vector3(x, y, 0f) + transform.position);
         }
