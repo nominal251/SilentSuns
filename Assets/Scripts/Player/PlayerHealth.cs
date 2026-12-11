@@ -34,6 +34,10 @@ public class PlayerHealth : MonoBehaviour
         }
     }
 
+    private AudioSource damageSpeaker;
+    private AudioClip damageTick;
+    private float nextTick;
+
     private float lastHealth = float.NaN;
     private HealthCondition lastCondition;
     private float lastIntensity = float.NaN;
@@ -48,6 +52,12 @@ public class PlayerHealth : MonoBehaviour
             if (volumeVignette != null) volumeVignette.intensity.value = 0;
         }
 
+        damageTick = Resources.Load<AudioClip>("SuitVoice/DamageTick");
+        damageSpeaker = gameObject.AddComponent<AudioSource>();
+        damageSpeaker.playOnAwake = false;
+        var mixer = Resources.Load<UnityEngine.Audio.AudioMixer>("SilentSunsAudio");
+        if (mixer && mixer.FindMatchingGroups("FX") is { Length: > 0 } groups)
+            damageSpeaker.outputAudioMixerGroup = groups[0];
         RefreshFeedback();
     }
 
@@ -82,6 +92,11 @@ public class PlayerHealth : MonoBehaviour
             _ => dangerIntensity
         };
         if (health == lastHealth && condition == lastCondition && intensity == lastIntensity) return;
+        if (health < lastHealth && Time.unscaledTime >= nextTick && damageTick)
+        {
+            damageSpeaker.PlayOneShot(damageTick, Mathf.Lerp(.26f,.49f,Mathf.Clamp01((lastHealth-health)/20f)));
+            nextTick = Time.unscaledTime + .22f;
+        }
         if (suitVignette)
         {
             float critical = condition == HealthCondition.Danger

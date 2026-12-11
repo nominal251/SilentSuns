@@ -47,7 +47,7 @@ namespace SilentSuns.Menu
             camera.cullingMask = ~0;
             var rootUI = new GameObject("Lost connection", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             rootUI.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            rootUI.GetComponent<Canvas>().sortingOrder = 150;
+            rootUI.GetComponent<Canvas>().sortingOrder = 32760;
             var scaler = rootUI.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1600, 900);
@@ -61,6 +61,7 @@ namespace SilentSuns.Menu
             Time.timeScale = 1;
             AudioListener.pause = false;
 
+            TerminalUI.Panel("Opaque screen backing", rootUI.transform, 0, 0, 1, 1, Color.black).raycastTarget = false;
             var face = TerminalUI.Panel("Signal", rootUI.transform, 0, 0, 1, 1, Color.white);
             failure.wake = new Material(Resources.Load<Material>("TerminalWake"));
             face.material = failure.wake;
@@ -99,7 +100,7 @@ namespace SilentSuns.Menu
             Time.timeScale = 0;
             var root = new GameObject("Failure transition", typeof(Canvas));
             root.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            root.GetComponent<Canvas>().sortingOrder = 200;
+            root.GetComponent<Canvas>().sortingOrder = 32760;
             var failure = root.AddComponent<TerminalFailure>();
             failure.StartCoroutine(failure.LoseSignal(destination));
         }

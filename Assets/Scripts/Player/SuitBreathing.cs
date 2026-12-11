@@ -10,7 +10,10 @@ public sealed class SuitBreathing : MonoBehaviour
     private AudioSource voice;
     private AudioClip rest, secondBreath, running, wheeze;
     private float exertion, restTime;
-    private int cycle;
+    private bool lastWasRasp;
+    private int consecutivePants;
+    private AudioClip[] pants;
+    private int lastPant = -1;
     private bool paused, onSurface;
 
     private void Awake()
@@ -27,6 +30,8 @@ public sealed class SuitBreathing : MonoBehaviour
         rest = Resources.Load<AudioClip>("SuitVoice/Quiet");
         secondBreath = Resources.Load<AudioClip>("SuitVoice/Quiet2");
         running = Resources.Load<AudioClip>("SuitVoice/Running");
+        pants = new[] { running, Resources.Load<AudioClip>("SuitVoice/Pant2"),
+            Resources.Load<AudioClip>("SuitVoice/Pant3"), Resources.Load<AudioClip>("SuitVoice/Pant4") };
         wheeze = Resources.Load<AudioClip>("SuitVoice/Wheeze");
     }
 
@@ -48,7 +53,8 @@ public sealed class SuitBreathing : MonoBehaviour
         paused = false;
         restTime = .25f;
         exertion = 0;
-        cycle = 0;
+        consecutivePants = 0;
+        lastWasRasp = false;
     }
 
     private void Update()
@@ -72,16 +78,30 @@ public sealed class SuitBreathing : MonoBehaviour
         restTime -= dt;
         if (restTime > 0) return;
 
-        float strain = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.04f,.28f,movement.OxygenFraction));
-        bool critical = movement.OxygenFraction <= .075f;
-        bool rasp = critical && (movement.OxygenFraction <= .025f || cycle % 2 == 0);
-        bool pant = exertion > .68f && strain < .4f;
-        voice.clip = rasp ? wheeze : pant ? running : cycle % 2 == 0 ? rest : secondBreath;
-        voice.volume = Mathf.Lerp(.11f,.25f,Mathf.Max(strain,exertion));
-        voice.pitch = Mathf.Lerp(Mathf.Lerp(.95f,1.12f,exertion),.80f,strain);
-        restTime = Mathf.Lerp(Mathf.Lerp(1.15f,.16f,exertion),1.35f,strain);
+        PlayNextBreath(movement.OxygenFraction);
+    }
+
+    private void PlayNextBreath(float oxygenFraction)
+    {
+        float strain = 1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.04f,.28f,oxygenFraction));
+        bool critical = oxygenFraction <= .075f;
+        bool rasp = critical && (!lastWasRasp || Random.value < .35f);
+        float pantChance = Mathf.InverseLerp(.3f,.85f,exertion) * (1-strain);
+        bool pant = !rasp && consecutivePants < 2 && Random.value < pantChance;
+        var recovery = voice.clip == rest ? secondBreath : voice.clip == secondBreath ? rest :
+            (Random.value < .5f ? rest : secondBreath);
+        if (pant)
+        {
+            lastPant = (lastPant + Random.Range(1,pants.Length)) % pants.Length;
+            voice.clip = pants[lastPant];
+        }
+        else voice.clip = rasp ? wheeze : recovery;
+        consecutivePants = pant ? consecutivePants + 1 : 0;
+        lastWasRasp = rasp;
+        voice.volume = Mathf.Lerp(.105f,.20f,Mathf.Max(strain,exertion)) * Random.Range(.83f,1.06f);
+        voice.pitch = Mathf.Lerp(Mathf.Lerp(.96f,1.16f,exertion),.84f,strain) * Random.Range(.94f,1.055f);
+        restTime = Mathf.Lerp(Mathf.Lerp(1.12f,.26f,exertion),1.25f,strain) * Random.Range(.72f,1.30f);
         if (voice.clip) voice.Play();
-        cycle++;
     }
 
     private void OnDisable()

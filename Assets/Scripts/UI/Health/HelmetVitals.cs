@@ -20,6 +20,7 @@ public sealed class HelmetVitals : MonoBehaviour
     private Canvas display;
     private FlightVisor visor;
     private bool onSurface;
+    private readonly Vector3[] frustum = new Vector3[4];
     private Rect fittedViewport;
     private float fittedAspect, fittedFov;
 
@@ -103,7 +104,7 @@ public sealed class HelmetVitals : MonoBehaviour
 
     private void PositionReadout()
     {
-        display.enabled = source && (!mount || mount.isActiveAndEnabled) &&
+        display.enabled = source && !TerminalFailure.Active && (!mount || mount.isActiveAndEnabled) &&
             !TerminalShipIntro.IsActive && (onSurface || !TerminalToolInput.CurrentTool);
         if (visor) visor.SetVisible(onSurface && display.enabled);
         if (!display.enabled) return;
@@ -117,12 +118,13 @@ public sealed class HelmetVitals : MonoBehaviour
             if (viewport.width <= 0 || viewport.height <= 0) return;
             fittedViewport = viewport; fittedFov = mount.fieldOfView; fittedAspect = mount.aspect;
             float depth = mount.nearClipPlane + .065f;
-            Vector3 lowerLeft = mount.ViewportToWorldPoint(new Vector3(0,0,depth));
-            Vector3 upperLeft = mount.ViewportToWorldPoint(new Vector3(0,1,depth));
+            mount.CalculateFrustumCorners(new Rect(0,0,1,1), depth, Camera.MonoOrStereoscopicEye.Mono, frustum);
+            Vector3 lowerLeft = frustum[0], upperLeft = frustum[1];
             float unitsPerPixel = Vector3.Distance(lowerLeft,upperLeft) / viewport.height;
             var glass = (RectTransform)display.transform;
-            glass.SetPositionAndRotation(lowerLeft,mount.transform.rotation);
-            Vector3 parentScale = glass.parent ? glass.parent.lossyScale : Vector3.one;
+            Vector3 parentScale = mount.transform.lossyScale;
+            glass.SetLocalPositionAndRotation(new Vector3(lowerLeft.x/parentScale.x, lowerLeft.y/parentScale.y,
+                lowerLeft.z/parentScale.z),Quaternion.identity);
             glass.localScale = new Vector3(unitsPerPixel/parentScale.x,unitsPerPixel/parentScale.y,unitsPerPixel/parentScale.z);
             glass.sizeDelta = viewport.size;
             float scale = Mathf.Min(viewport.height * (onSurface ? Mathf.Min(.094f, viewportHeight * 1.08f) : viewportHeight) / panel.rect.height,
@@ -142,7 +144,7 @@ public sealed class HelmetVitals : MonoBehaviour
             }
             position = corner - viewport.min + position * scale;
             Vector3 stretch = Vector3.one;
-            var encounter = derelict;
+            var encounter = onSurface ? null : derelict;
             if (encounter != null)
             {
                 // Sample both ends so the readout bends as the pressure wave crosses it.
