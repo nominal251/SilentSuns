@@ -2,7 +2,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-public class PieceDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+public class PieceDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler, IPointerClickHandler, IPointerMoveHandler
 {
     private GridManager gridManager;
 
@@ -12,9 +12,28 @@ public class PieceDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, 
     private Vector3 originalPosition;
     private Vector3 dragOffset;
 
-    private Vector2Int originalGridPosition;
 
-    private bool wasPlaced;
+    private bool dragging;
+
+    public void OnPointerClick(PointerEventData e)
+    {
+        if (!gridManager || e.dragging || !e.eligibleForClick || e.button != PointerEventData.InputButton.Left) return;
+        var piece = GetComponent<StoragePiece>();
+        if (gridManager.HasSelection && piece.isPlaced) gridManager.PointAt(e,true);
+        else gridManager.Select(piece);
+    }
+
+    public void OnPointerMove(PointerEventData e)
+    {
+        if (gridManager && gridManager.HasSelection) gridManager.PointAt(e,false);
+    }
+    private void OnDisable()
+    {
+        if (!dragging) return;
+        dragging = false;
+        rectTransform.position = originalPosition;
+        gridManager.EndPreview();
+    }
 
     private void Awake()
     {
@@ -30,21 +49,13 @@ public class PieceDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, 
     public void OnBeginDrag(PointerEventData eventData)
     {
 
+        dragging = true;
+        eventData.eligibleForClick = false;
+        gridManager.StartDrag(GetComponent<StoragePiece>());
         //remember original position
         originalPosition = rectTransform.position;
 
-        //if it was placed now we know
-        wasPlaced = GetComponent<StoragePiece>().isPlaced;
-
-        StoragePiece piece = GetComponent<StoragePiece>();
-
-        originalGridPosition = piece.GridOrigin;
-
-        //removes from grid if it is already placed
-        if (wasPlaced)
-        {
-            gridManager.RemovePiece(piece);
-        }
+        // Keep the original cells reserved until a valid destination is accepted.
 
         //mouse offset calculations
         RectTransformUtility.ScreenPointToWorldPointInRectangle(canvasRect, eventData.position, eventData.pressEventCamera, out Vector3 pointerWorldPosition);
@@ -58,6 +69,8 @@ public class PieceDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, 
         RectTransformUtility.ScreenPointToWorldPointInRectangle(canvasRect, eventData.position, eventData.pressEventCamera, out Vector3 pointerWorldPosition);
 
         rectTransform.position = pointerWorldPosition + dragOffset;
+        gridManager.TryGetGridOrigin(rectTransform.position, out var origin);
+        gridManager.Preview(GetComponent<StoragePiece>(), origin);
     }
 
     public void OnEndDrag(PointerEventData eventData)
@@ -67,21 +80,15 @@ public class PieceDragHandler : MonoBehaviour, IBeginDragHandler, IDragHandler, 
         //find the nearest coordinates
         gridManager.TryGetGridOrigin(rectTransform.position, out Vector2Int newPosition);
 
+        dragging = false;
+        gridManager.EndPreview();
         //attempt to place piece
         bool placed = gridManager.TryPlacePiece(piece, newPosition);
 
         if (!placed)
         {
-            //restore to previous position
-            if (wasPlaced)
-            {
-                gridManager.TryPlacePiece(piece, originalGridPosition);
-            }
-            else
-            {
-                //else return to start pos outside of grid
-                rectTransform.position = originalPosition;
-            }
+            rectTransform.position = originalPosition;
+            gridManager.RejectDrop(piece,newPosition);
         }
     }
 }

@@ -5,13 +5,13 @@ public class StorageMinigame : Objective, IMinigame
 {
     [SerializeField] private GameObject camera;
     [SerializeField] private GameObject cameraToMinigame;
-    [SerializeField] private GameObject cameraToPlayer;
     [SerializeField] private PlayerMovement playerMovement;
     [SerializeField] private MinigameManager minigameManager;
     [SerializeField] private GameObject playerObjectiveHUD; //Temp
     [SerializeField] private GameObject plane;
 
     private bool hudWasActive;
+    private TMPro.TMP_Text bayStatus;
 
     void Awake()
     {
@@ -26,11 +26,6 @@ public class StorageMinigame : Objective, IMinigame
         if (camera == null)
         {
             camera = GameObject.Find("Player Camera");
-        }
-
-        if (cameraToPlayer == null)
-        {
-            cameraToPlayer = GameObject.Find("Player");
         }
 
         if (cameraToMinigame == null)
@@ -78,6 +73,8 @@ public class StorageMinigame : Objective, IMinigame
         hudWasActive = false;
     }
 
+    public override string Title => "Organize cargo";
+
     public override string GetProgressText() =>
         IsComplete ? "Storage organized" : "Organize the storage";
 
@@ -88,11 +85,31 @@ public class StorageMinigame : Objective, IMinigame
 
         playerMovement.MinigameOnOff(); //turns camera rotation off
 
-        Cursor.lockState = CursorLockMode.None;
+        Cursor.lockState = CursorLockMode.Confined;
         Cursor.visible = true;
 
-        camera.transform.position = cameraToMinigame.transform.position;
-        camera.transform.rotation = cameraToMinigame.transform.rotation;
+        minigameManager.FrameBoard(camera, cameraToMinigame.transform, this);
+        if (!bayStatus)
+        {
+            var reset = plane.GetComponentInChildren<UnityEngine.UI.Button>(true);
+            var panel = SurveyInstrumentPanel.Mount(plane, camera.GetComponent<Camera>());
+            SurveyInstrumentPanel.Plate(panel, "Bay nameplate", 0, 184, 290, 44, SilentSuns.Menu.TerminalUI.Blue);
+            SurveyInstrumentPanel.Plate(panel, "Bay readout rule", 0, -159, 284, 2, SurveyInstrumentPanel.Face);
+            SurveyInstrumentPanel.Label(panel, "CARGO STOWAGE", 0, 184, 282, 44, 29, SurveyInstrumentPanel.Ink, TMPro.TextAlignmentOptions.Center);
+            bayStatus = SurveyInstrumentPanel.Label(panel, "", -5, -185, 320, 40, 20, SurveyInstrumentPanel.Signal, TMPro.TextAlignmentOptions.Center);
+            if (reset)
+            {
+                foreach (var text in reset.GetComponentsInChildren<TMPro.TMP_Text>()) text.gameObject.SetActive(false);
+                SurveyInstrumentPanel.StyleKey(reset, panel, 311, -177, 169, 44, "RESET BAY", SurveyInstrumentPanel.Amber);
+            }
+            SurveyInstrumentPanel.LeaveKey(panel, 311, -110, () => minigameManager.EndIfActive(this));
+            SetBayStatus("Bay empty");
+        }
+    }
+
+    public void SetBayStatus(string message)
+    {
+        if (bayStatus) bayStatus.text = message;
     }
 
     public void EndMinigame()
@@ -105,8 +122,7 @@ public class StorageMinigame : Objective, IMinigame
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
-        camera.transform.position = cameraToPlayer.transform.position;
-        camera.transform.rotation = cameraToPlayer.transform.rotation;
+        minigameManager.ReleaseView(this);
     }
 
     void OnTriggerEnter(Collider collider)
@@ -119,7 +135,7 @@ public class StorageMinigame : Objective, IMinigame
     void OnTriggerExit(Collider collider)
     {
         if (collider.name != "Player Body") return;
-        minigameManager.EndCurrentMinigame();
+        minigameManager.EndIfActive(this);
     }
 
     public void CompletePuzzle()
