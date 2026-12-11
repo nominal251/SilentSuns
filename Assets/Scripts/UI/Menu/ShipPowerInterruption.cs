@@ -15,6 +15,7 @@ namespace SilentSuns.Menu
         private readonly List<(Renderer renderer, Material[] saved, Material[] temporary)> refractedLabels = new();
         private readonly List<(Material material, RenderTexture texture, Texture source)> interference = new();
         private readonly List<(Renderer renderer, int slot, MaterialPropertyBlock saved, MaterialPropertyBlock effect)> controls = new();
+        private readonly Texture2D lampMask = Resources.Load<Texture2D>("ConsoleKeySeam");
         private readonly Camera view;
         private readonly Vector3 windowPosition;
         private bool disposed;
@@ -44,10 +45,12 @@ namespace SilentSuns.Menu
                     off.SetTexture("_MainTex", Texture2D.blackTexture);
                     off.SetTexture("_EmissionMap", Texture2D.blackTexture);
                     off.SetColor("_EmissionColor", Color.black);
+                    if (material.HasProperty("_LegendRow")) off.SetFloat("_LegendRow",-1);
                     screens.Add((renderer, i, saved, off));
                     if(interferenceTemplate!=null)
                     {
                         var pulse=new Material(interferenceTemplate);
+                        CopyInstrumentFrame(material, pulse);
                         pulse.name="Derelict monitor interference";
                         pulse.SetFloat("_Seed",screens.Count*3.7f);
                         var texture=new RenderTexture(512,256,0,RenderTextureFormat.ARGB32);
@@ -66,7 +69,8 @@ namespace SilentSuns.Menu
                 for(int i=0;i<renderer.sharedMaterials.Length;i++)
                 {
                     var saved=new MaterialPropertyBlock(); var effect=new MaterialPropertyBlock();
-                    renderer.GetPropertyBlock(saved,i); renderer.GetPropertyBlock(effect,i);
+                    renderer.GetPropertyBlock(saved,i);
+                    if (saved.isEmpty) renderer.GetPropertyBlock(effect); else renderer.GetPropertyBlock(effect,i);
                     controls.Add((renderer,i,saved,effect));
                 }
             }
@@ -81,6 +85,8 @@ namespace SilentSuns.Menu
             {
                 if (label.gameObject.scene != scene) continue;
                 var canvas = label.GetComponentInParent<Canvas>();
+                // A camera-mounted world-space canvas is suit electronics, independent of cabin lighting.
+                if (canvas && canvas.worldCamera == view && canvas.gameObject.layer == LayerMask.NameToLayer("UI")) continue;
                 if (canvas == null || canvas.renderMode == RenderMode.WorldSpace)
                 {
                     labels.Add((label,label.color));
@@ -116,6 +122,13 @@ namespace SilentSuns.Menu
             }
             UnityEngine.Rendering.RenderPipelineManager.beginCameraRendering+=BeginCamera;
             UnityEngine.Rendering.RenderPipelineManager.endCameraRendering+=EndCamera;
+        }
+
+        public static void CopyInstrumentFrame(Material source, Material destination)
+        {
+            if (!source || !source.HasProperty("_LegendRow") || !destination.HasProperty("_LegendRow")) return;
+            destination.SetFloat("_LegendRow", source.GetFloat("_LegendRow"));
+            destination.SetTexture("_LegendAtlas", source.GetTexture("_LegendAtlas"));
         }
 
         private void BeginCamera(UnityEngine.Rendering.ScriptableRenderContext context,Camera camera)
@@ -166,6 +179,10 @@ namespace SilentSuns.Menu
             color.a=original.a;
             control.effect.SetColor("_BaseColor",color);
             control.effect.SetColor("_Color",color);
+            if (lampMask && material.HasProperty("_EmissionMap"))
+                control.effect.SetTexture("_EmissionMap", lampMask);
+            float backlight = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(strength * 1.65f));
+            control.effect.SetColor("_EmissionColor", Color.Lerp(original, Color.white, .16f) * (2.2f * backlight));
             control.renderer.SetPropertyBlock(control.effect,control.slot);
         }
 

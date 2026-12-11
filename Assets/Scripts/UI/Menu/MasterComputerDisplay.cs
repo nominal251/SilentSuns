@@ -18,6 +18,7 @@ namespace SilentSuns.Menu
         public float ShipPower { get; set; } = 1;
         private GameObject content;
         private Material previousMaterial;
+        private TubeGlass glass;
         private float nextFault, rippleStarted = -100, rippleDuration = 1, rippleAmount;
         private const int ContentLayer = 26;
         private static int nextScreen;
@@ -28,6 +29,7 @@ namespace SilentSuns.Menu
         private void Awake()
         {
             if (screen == null) { enabled = false; return; }
+            glass = TubeGlass.Fit(screen);
             content = new GameObject("Master computer content", typeof(RectTransform), typeof(Canvas));
             var rect = (RectTransform)content.transform;
             // Keep pixels separate from the model's scale. Space out screens so their cameras cannot overlap.
@@ -63,6 +65,7 @@ namespace SilentSuns.Menu
             EffectMaterial.name = "Master computer CRT (instance)";
             EffectMaterial.mainTexture = Texture;
             EffectMaterial.SetFloat("_ShipOverlay", 1);
+            EffectMaterial.SetFloat("_GlassTile", ShipGlassWear.PatternFor(screen.transform));
             EffectMaterial.SetFloat("_GameplayBlend", 0);
             EffectMaterial.SetFloat("_ContentFit", 1);
             EffectMaterial.SetFloat("_Persistence", 0);
@@ -139,11 +142,12 @@ namespace SilentSuns.Menu
             point = default;
             if (UI == null || !UI.InUse || !UI.Ready || TerminalPause.BlocksGameplayInput || Camera.main == null) return false;
             Ray ray = Camera.main.ScreenPointToRay(pointer);
-            var plane = new Plane(screen.transform.forward, screen.transform.position);
-            if (!plane.Raycast(ray, out float distance) || distance > 5) return false;
-            Vector3 local = screen.transform.InverseTransformPoint(ray.GetPoint(distance));
-            if (Mathf.Abs(local.x) > .5f || Mathf.Abs(local.y) > .5f) return false;
-            point = new Vector2((local.x + .5f) * Texture.width, (local.y + .5f) * Texture.height);
+            if (!glass.TryGetUV(ray, 5f, out var uv)) return false;
+            Vector2 centered = uv * 2 - Vector2.one;
+            float curvature = TerminalSettings.EffectsSuspended ? 0 : EffectMaterial.GetFloat("_Curvature");
+            centered *= 1 + curvature * Mathf.Pow(centered.sqrMagnitude * .5f, 2);
+            uv = (centered + Vector2.one) * .5f;
+            point = new Vector2(uv.x * Texture.width, uv.y * Texture.height);
             return true;
         }
 

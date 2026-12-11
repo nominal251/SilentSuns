@@ -25,6 +25,324 @@ namespace SilentSuns.Menu.Tests
         private Vector3 masterStartPosition;
         private Quaternion masterStartRotation;
 
+        [UnityTest, Category("Menu")]
+        public IEnumerator FirstClickOnNavArrowFocusesWithoutSteering()
+        {
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return null;
+            var player = SurfacePlayer();
+            HoldPlayer(player);
+            ((Behaviour)player).enabled = false;
+            var cam = Camera.main;
+            var nav = (Component)Object.FindFirstObjectByType(GameplayType("NavScreen"));
+            var console = Object.FindObjectsByType(GameplayType("ShipInstrumentStation"), FindObjectsSortMode.None)
+                .Cast<Component>().Single(s => s.GetComponent<Renderer>().sharedMaterial.name == "NavRenderTexture");
+            var key = (Component)ReadMember(nav, "leftButton");
+            Vector3 forward = -console.transform.up;
+            Vector3 target = key.GetComponent<Collider>().bounds.center;
+            Vector3 position = target - forward * 1.35f;
+            player.transform.position += position - cam.transform.position;
+            cam.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up));
+            Physics.SyncTransforms();
+            yield return null;
+            yield return null;
+            Assert.That(Physics.Raycast(position, forward, out var hit, 3), Is.True);
+            Assert.That(hit.collider.gameObject, Is.SameAs(key.gameObject));
+            yield return new WaitForSecondsRealtime(.13f);
+            var glow = GameObject.Find("Interaction reticle").GetComponent<Canvas>();
+            Assert.That(glow.enabled, Is.True);
+            Assert.That(GameObject.Find("Screen interaction hint"), Is.Null);
+            if (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SILENT_SUNS_MENU_CAPTURES")))
+            {
+                Assert.That(glow.GetComponentInChildren<UnityEngine.UI.RawImage>().texture, Is.Not.Null);
+                var lit = CaptureGameplay("aim-at-nav-arrow");
+                glow.enabled = false;
+                var plain = CaptureGameplay(null);
+                glow.enabled = true;
+                var center = new Vector2Int(lit.width / 2, lit.height / 2);
+                float blueGain = 0f;
+                for (int y = -10; y <= 10; y++)
+                    for (int x = -10; x <= 10; x++)
+                        blueGain = Mathf.Max(blueGain, lit.GetPixel(center.x + x, center.y + y).b - plain.GetPixel(center.x + x, center.y + y).b);
+                Object.Destroy(lit);
+                Object.Destroy(plain);
+                Assert.That(blueGain, Is.GreaterThan(.10f), "An actionable target should tint the center of the rendered view blue.");
+            }
+            InputSystem.QueueStateEvent(mouse, new MouseState().WithButton(MouseButton.Left));
+            yield return null;
+            yield return null;
+            Assert.That(TerminalToolInput.CurrentTool, Is.SameAs(console));
+            Assert.That(ReadMember(key, "activated"), Is.EqualTo(false));
+            Assert.That(glow.enabled, Is.False);
+            InputSystem.QueueStateEvent(mouse, new MouseState());
+            yield return new WaitForSecondsRealtime(.7f);
+            Vector2 pointer = cam.WorldToScreenPoint(target);
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Left));
+            yield return null;
+            yield return null;
+            Assert.That(ReadMember(key, "activated"), Is.EqualTo(true));
+            InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+            yield return null;
+            yield return null;
+            Assert.That(ReadMember(key, "activated"), Is.EqualTo(false));
+            Assert.That(TerminalToolInput.TryExitOnEscape(), Is.True);
+            yield return new WaitForSecondsRealtime(.7f);
+            Assert.That(TerminalToolInput.CurrentTool, Is.Null);
+            cam.transform.rotation = Quaternion.LookRotation(-forward, Vector3.up);
+            yield return new WaitForSecondsRealtime(.18f);
+            Assert.That(glow.enabled, Is.False);
+        }
+
+        [UnityTest, Category("Menu")]
+        public IEnumerator ShipInstrumentsFocusAndReleaseTheirRealControls()
+        {
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return null;
+            var camera = Camera.main;
+            var player = (Component)Object.FindFirstObjectByType(GameplayType("PlayerMovement"));
+            HoldPlayer(player);
+            var consoles = Object.FindObjectsByType(GameplayType("ShipInstrumentStation"), FindObjectsSortMode.None).Cast<Component>().ToArray();
+            Assert.That(consoles.Length, Is.EqualTo(7));
+            var tubes = Object.FindObjectsByType<TubeGlass>(FindObjectsSortMode.None);
+            Assert.That(tubes.Length, Is.GreaterThanOrEqualTo(10));
+            foreach (var tube in tubes)
+            {
+                var frameCenter = (tube.WorldPoint(Vector2.zero) + tube.WorldPoint(Vector2.one)) * .5f;
+                var relief = tube.WorldPoint(Vector2.one * .5f) - frameCenter;
+                Assert.That(relief.magnitude / Mathf.Min(tube.Right.magnitude, tube.Up.magnitude),
+                    Is.EqualTo(.065f).Within(.001f), tube.name);
+                Assert.That(tube.GetComponent<MeshCollider>().sharedMesh,
+                    Is.SameAs(tube.GetComponent<MeshFilter>().sharedMesh), tube.name);
+                var uv = new Vector2(.22f, .74f);
+                var direction = (relief.normalized + tube.Right.normalized * .45f).normalized;
+                var ray = new Ray(tube.WorldPoint(uv) + direction, -direction);
+                Assert.That(tube.TryGetUV(ray, 2, out var hit), Is.True, tube.name);
+                Assert.That(Vector2.Distance(hit, uv), Is.LessThan(.002f), tube.name);
+            }
+            Assert.That(consoles.Any(c => c.GetComponent<Renderer>().sharedMaterial.name == "SpectrogramRenderTexture"), Is.False);
+            foreach (var console in consoles)
+            {
+                var renderer = console.GetComponent<MeshRenderer>();
+                string feed = renderer.sharedMaterial.name;
+                Assert.That(console.CompareTag("Interactable"), Is.True);
+                bool nativeFace = feed == "ObjectiveTrackerTexture" || feed == "TelescopeTexture" || feed == "ProbeScreenTexture" || feed == "CompScannerTexture";
+                Assert.That(renderer.sharedMaterial.GetFloat("_LegendRow") < 0, Is.EqualTo(nativeFace));
+                Assert.That(renderer.sharedMaterial.GetTexture("_LegendAtlas"), Is.Not.Null);
+                var savedPosition = camera.transform.localPosition;
+                Call(console, "Interact", player.gameObject);
+                Assert.That(TerminalToolInput.CurrentTool, Is.SameAs(console), feed);
+                yield return new WaitForSecondsRealtime(.65f);
+                var center = camera.WorldToViewportPoint(renderer.bounds.center);
+                Assert.That(center.y, Is.InRange(.10f,.9f), feed);
+                Assert.That(center.z, Is.GreaterThan(0));
+                Assert.That(GameObject.Find("Station controls"), Is.Null, "Physical buttons are the only controls on screen.");
+                var controls = new SerializedObject(console).FindProperty("commands");
+                for (int i = 0; i < controls.arraySize; i++)
+                {
+                    var key = (Component)controls.GetArrayElementAtIndex(i).FindPropertyRelative("button").objectReferenceValue;
+                    var point = camera.WorldToViewportPoint(key.GetComponent<Collider>().bounds.center);
+                    Assert.That(point.x, Is.InRange(.01f,.99f), key.name);
+                    Assert.That(point.y, Is.InRange(.01f,.99f), key.name);
+                    Assert.That(UnityEditor.EditorUtility.IsPersistent(key.GetComponent<MeshFilter>().sharedMesh), Is.True, key.name);
+                    Assert.That(key.transform.Find("Key collar"), Is.Null, key.name);
+                    var ray = camera.ViewportPointToRay(point);
+                    Assert.That(Physics.Raycast(ray, out var hit, 4.5f), Is.True, feed + " / " + key.name);
+                    Assert.That(hit.collider.gameObject, Is.SameAs(key.gameObject), feed + " / " + key.name);
+                }
+                if (feed == "NavRenderTexture")
+                {
+                    var nav = (Component)Object.FindFirstObjectByType(GameplayType("NavScreen"));
+                    var port = (Component)ReadMember(nav, "leftButton");
+                    var pointer = camera.WorldToScreenPoint(port.GetComponent<Collider>().bounds.center);
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Left));
+                    yield return null;
+                    yield return null;
+                    Assert.That(ReadMember(port, "activated"), Is.EqualTo(true), "Click the real port arrow.");
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
+                    yield return null;
+                    yield return null;
+                    Assert.That(ReadMember(port, "activated"), Is.EqualTo(false));
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Enter));
+                    yield return null;
+                    yield return null;
+                    Assert.That(ReadMember(port, "activated"), Is.EqualTo(true));
+                    InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                    yield return null;
+                    yield return null;
+                    Assert.That(ReadMember(port, "activated"), Is.EqualTo(false));
+                    var scanner = ScreenPart("WideFieldScanner");
+                    var target = (GameObject)ReadMember(scanner, "currentPlanet");
+                    var vertical = (Transform)ReadMember(nav, "verticalLine");
+                    var horizontal = (Transform)ReadMember(nav, "horizontalLine");
+                    vertical.position += Vector3.right * (target.transform.position.x - vertical.position.x);
+                    horizontal.position += Vector3.up * (target.transform.position.y - horizontal.position.y);
+                    yield return null;
+                    yield return null;
+                    var confirm = (Component)ReadMember(scanner, "confirmButton");
+                    Assert.That(ReadMember(confirm, "FocusStation"), Is.SameAs(console));
+                    Assert.That(ReadMember(confirm, "CanPressOnScreen"), Is.True);
+                    var clickPoint = camera.WorldToScreenPoint(confirm.GetComponent<Collider>().bounds.center);
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = clickPoint }.WithButton(MouseButton.Left));
+                    yield return null;
+                    yield return null;
+                    Assert.That(target.activeSelf, Is.True, "File the contact from the navigation controls.");
+                    Assert.That(TerminalToolInput.CurrentTool, Is.SameAs(console));
+                    Object.Destroy(CaptureGameplay("Navigation-confirm"));
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = clickPoint });
+                    yield return null;
+                    Vector2 rightEdge = new Vector2(Screen.width - 1, Screen.height * .5f);
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = rightEdge });
+                    yield return new WaitForSecondsRealtime(1.4f);
+                    var scannerGlass = GameObject.Find("WideFieldReadout");
+                    Assert.That(scannerGlass.CompareTag("Untagged") && !scannerGlass.GetComponent(GameplayType("ShipInstrumentStation")));
+                    var scannerMesh = scannerGlass.GetComponent<MeshFilter>().sharedMesh;
+                    foreach (var vertex in scannerMesh.vertices)
+                    {
+                        var point = camera.WorldToViewportPoint(scannerGlass.transform.TransformPoint(vertex));
+                        Assert.That(point.z, Is.GreaterThan(0));
+                        Assert.That(point.x, Is.InRange(.015f, .985f), "Both ends of the luminosity display should fit.");
+                        Assert.That(point.y, Is.InRange(.015f, .985f));
+                    }
+                }
+                if (feed == "WaveformRenderTexture")
+                {
+                    var spectrum = ScreenPart("Spectrogram");
+                    var manager = ReadMember(spectrum, "planetManager");
+                    var planet = ((IList)ReadMember(manager, "planets")).Cast<Component>().First(p => (Sprite)ReadMember(p, "spectrogramImage"));
+                    ((Behaviour)ScreenPart("ShipPlanetDetector")).enabled = false;
+                    planet.gameObject.SetActive(true);
+                    Call(manager, "SetCurrentPlanet", planet);
+                    var sine = ReadMember(spectrum, "sineUI");
+                    var input = ReadMember(sine, "playerSine");
+                    foreach (var dial in new[] { "magnitude", "frequency", "offset" })
+                        input.GetType().GetField(dial).SetValue(input, ReadMember(ReadMember(sine, "targetSine"), dial));
+                    yield return null;
+                    yield return null;
+                    var key = (Component)ReadMember(spectrum, "confirmButton");
+                    var pointOnKey = camera.WorldToScreenPoint(key.GetComponent<Collider>().bounds.center);
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = pointOnKey }.WithButton(MouseButton.Left));
+                    yield return null;
+                    yield return null;
+                    InputSystem.QueueStateEvent(mouse, new MouseState { position = new Vector2(1, Screen.height * .5f) });
+                    yield return new WaitForSecondsRealtime(1.7f);
+                    var recording = (UnityEngine.UI.Image)ReadMember(spectrum, "spectrogramImage");
+                    Assert.That(recording.fillAmount, Is.GreaterThan(0));
+                    var glass = GameObject.Find("SpectrogramScreen").GetComponent<MeshFilter>();
+                    foreach (var vertex in glass.sharedMesh.vertices)
+                    {
+                        var point = camera.WorldToViewportPoint(glass.transform.TransformPoint(vertex));
+                        Assert.That(point.x, Is.InRange(.005f,.995f), "The generated image must fit when looking left.");
+                        Assert.That(point.y, Is.InRange(.005f,.995f));
+                        Assert.That(point.z, Is.Positive);
+                    }
+                }
+                if (!string.IsNullOrEmpty(System.Environment.GetEnvironmentVariable("SILENT_SUNS_MENU_CAPTURES")))
+                    Object.Destroy(CaptureGameplay("console-" + feed));
+                Assert.That(TerminalToolInput.TryExitOnEscape(), Is.True);
+                yield return new WaitForSecondsRealtime(.65f);
+                Assert.That(TerminalToolInput.CurrentTool, Is.Null);
+                Assert.That(Vector3.Distance(camera.transform.localPosition, savedPosition), Is.LessThan(.02f));
+            }
+        }
+
+        [UnityTest, Category("MasterComputer")]
+        public IEnumerator HullDisplaySeparatesLocatedAndUnknownDamage()
+        {
+            yield return OpenMaster();
+            var resources = TerminalGameSession.Manager.Resources;
+            resources.ApplyHullDamageAtSection(ResourceManager.HullSection.Reactor);
+            yield return null;
+            var labels = master.UI.GetComponentsInChildren<TMP_Text>();
+            Assert.That(labels.Any(t => t.text == "REACTOR / HIT"), Is.True);
+            Assert.That(labels.Any(t => t.text == "NAV / HIT"), Is.False);
+            yield return new WaitForSecondsRealtime(.15f);
+            CaptureMaster("hull-reactor-hit");
+            var schematic = master.UI.GetComponentInChildren<HullSchematic>();
+            Assert.That(ReadMember(schematic, "damage"), Is.EqualTo(1 << 4));
+            var target = (RenderTexture)ReadMember(schematic, "display");
+            var previousTarget = RenderTexture.active;
+            var frame = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
+            try
+            {
+                RenderTexture.active = target;
+                frame.ReadPixels(new Rect(0, 0, frame.width, frame.height), 0, 0);
+                frame.Apply();
+                var pixels = frame.GetPixels32();
+                Assert.That(pixels.Count(p => p.a == 0), Is.GreaterThan(pixels.Length / 5), "Transparent area around the silhouette.");
+                Assert.That(pixels.Count(p => p.a > 200 && p.b > p.r), Is.GreaterThan(500), "Visible healthy section edges.");
+                Assert.That(pixels.Count(p => p.a > 200 && p.r > p.b), Is.GreaterThan(50), "Visible reactor damage.");
+            }
+            finally { RenderTexture.active = previousTarget; Object.Destroy(frame); }
+            bool wasReduced = GamePreferences.ReducedMotion;
+            try
+            {
+                GamePreferences.SetReducedMotion(false);
+                float before = (float)ReadMember(schematic, "angle");
+                yield return new WaitForSecondsRealtime(1.1f);
+                Assert.That((float)ReadMember(schematic, "angle") - before, Is.InRange(6f, 12f));
+                GamePreferences.SetReducedMotion(true);
+                yield return null;
+                before = (float)ReadMember(schematic, "angle");
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(ReadMember(schematic, "angle"), Is.EqualTo(before));
+                CaptureMaster("hull-rotated");
+            }
+            finally { GamePreferences.SetReducedMotion(wasReduced); }
+            resources.ApplyHullDamage();
+            yield return null;
+            Assert.That(labels.Any(t => t.text == "DAMAGE / LOCATION UNKNOWN"), Is.True);
+            Assert.That(resources.TryRepairHullPip(), Is.True);
+            yield return null;
+            Assert.That(labels.Any(t => t.text == "REACTOR / HIT"), Is.False);
+            resources.ResetForNewRun();
+            Assert.That(resources.SectionDamaged(ResourceManager.HullSection.Unlocated), Is.False);
+        }
+
+        [UnityTest, Category("Menu")]
+        public IEnumerator ScannerShowsReversibleTransitDip()
+        {
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return null;
+            var scanner = (Component)Object.FindFirstObjectByType(GameplayType("WideFieldScanner"));
+            var marker = (GameObject)ReadMember(scanner, "shipMarker");
+            var planets = (List<GameObject>)ReadMember(scanner, "planets");
+            var manager = ReadMember(scanner, "planetManager");
+            var target = planets.First(p => Equals(ReadMember(p.GetComponent(GameplayType("Planet")), "system"), ReadMember(manager, "currentSystem")));
+            planets.Clear(); planets.Add(target);
+            float ReadAt(float distance)
+            {
+                marker.transform.position = target.transform.position + Vector3.left * distance;
+                scanner.SendMessage("Calculate");
+                return (float)ReadMember(scanner, "luminosity");
+            }
+            Assert.That(ReadAt(12), Is.EqualTo(1).Within(.001f));
+            float middle = ReadAt(3.5f);
+            Assert.That(middle, Is.InRange(.75f,.9f));
+            Assert.That(ReadAt(.01f), Is.EqualTo(.64f).Within(.001f));
+            Assert.That(ReadAt(3.5f), Is.EqualTo(middle).Within(.001f));
+            Assert.That(target.activeSelf, Is.False);
+
+            var cursor = (Transform)ReadMember(scanner, "scanCursor");
+            var button = (Component)ReadMember(scanner, "confirmButton");
+            var text = (TMP_Text)ReadMember(scanner, "wfsText");
+            void CheckLock(float distance, bool ready, int percent)
+            {
+                var aim = target.transform.position + Vector3.right * distance;
+                cursor.position = aim;
+                scanner.SendMessage("Calculate");
+                Assert.That(cursor.position, Is.EqualTo(aim));
+                Assert.That(ReadMember(button, "CanPressOnScreen"), Is.EqualTo(ready));
+                StringAssert.Contains("CURSOR LOCK: " + percent + "%", text.text);
+            }
+            CheckLock(.36f, false, 99);
+            CheckLock(.34f, true, 100);
+            CheckLock(.36f, false, 99);
+            CheckLock(.30f, true, 100);
+            button.SendMessage("Interact", scanner.gameObject);
+            scanner.SendMessage("Update");
+            Assert.That(target.activeSelf, Is.True);
+        }
+
         private IEnumerator WaitForMasterPage()
         {
             float deadline = Time.realtimeSinceStartup + 2;
@@ -184,7 +502,7 @@ namespace SilentSuns.Menu.Tests
             var button = master.UI.GetComponentsInChildren<TerminalButton>().Single(b => b.name == "EXIT COMPUTER");
             Canvas.ForceUpdateCanvases();
             Vector3 contentPoint = master.SourceCamera.WorldToViewportPoint(button.transform.position);
-            Vector3 glassPoint = master.Screen.transform.TransformPoint(new Vector3(contentPoint.x - .5f, contentPoint.y - .5f, 0));
+            Vector3 glassPoint = master.Screen.GetComponent<TubeGlass>().WorldPoint(contentPoint);
             Vector2 pointer = Camera.main.WorldToScreenPoint(glassPoint);
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = pointer }, hits);
@@ -246,7 +564,7 @@ namespace SilentSuns.Menu.Tests
         private Vector2 MasterPointer(Vector3 contentPosition)
         {
             Vector3 point = master.SourceCamera.WorldToViewportPoint(contentPosition);
-            return Camera.main.WorldToScreenPoint(master.Screen.transform.TransformPoint(new Vector3(point.x - .5f, point.y - .5f, 0)));
+            return Camera.main.WorldToScreenPoint(master.Screen.GetComponent<TubeGlass>().WorldPoint(point));
         }
 
         [UnityTest, Category("Menu"), Category("MasterComputer")]
@@ -275,7 +593,7 @@ namespace SilentSuns.Menu.Tests
             Assert.That(master.UI.Ready, Is.True);
             var logs = master.UI.GetComponentsInChildren<TerminalButton>().Single(b => b.name == "EXIT COMPUTER");
             Vector3 point = master.SourceCamera.WorldToViewportPoint(logs.transform.position);
-            Vector2 pointer = Camera.main.WorldToScreenPoint(master.Screen.transform.TransformPoint(new Vector3(point.x - .5f, point.y - .5f, 0)));
+            Vector2 pointer = Camera.main.WorldToScreenPoint(master.Screen.GetComponent<TubeGlass>().WorldPoint(point));
             InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
             yield return null;
             InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Left));
