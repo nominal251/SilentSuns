@@ -85,18 +85,16 @@ namespace SilentSuns.Menu.Tests
             var target = ((IEnumerable)ReadMember(manager, "planets")).Cast<Component>()
                 .First(p => (bool)ReadMember(p, "isLandable") && !p.gameObject.activeSelf);
             var reticle = (Transform)ReadMember(nav, "reticleCenter");
-            var ship = (Transform)ReadMember(nav, "shipPos");
             var destination = target.transform.position;
             var oldFrameTime = Time.captureDeltaTime;
             Time.captureDeltaTime = 1f / 60f;
             try
             {
-                // Cross below the planet to obtain a transit before moving into orbit.
+                // Align the nav cursor while stationary, then confirm before engaging the drive.
                 yield return AimControl(nav, "rightButton", "leftButton", () => reticle.position.x, destination.x, .045f);
-                yield return AimControl(nav, "upButton", "downButton", () => reticle.position.y, destination.y - .4f, .05f);
-                yield return TapPanel(nav, "startButton");
-                yield return AwaitStation(() => ReadMember(scanner, "lockedPlanet") as GameObject == target.gameObject &&
-                    Vector2.Distance(ship.position, reticle.position) < .06f, "Transit lock", 150);
+                yield return AimControl(nav, "upButton", "downButton", () => reticle.position.y, destination.y, .045f);
+                yield return AwaitStation(() => ReadMember(scanner, "lockedPlanet") as GameObject == target.gameObject,
+                    "Cursor lock before GO");
                 var camera = Camera.main.transform;
                 var oldPosition = camera.position;
                 var oldRotation = camera.rotation;
@@ -114,7 +112,7 @@ namespace SilentSuns.Menu.Tests
                 Assert.That(target.gameObject.activeSelf, Is.True, "CONFIRM reveals the contact");
                 yield return AimControl(nav, "upButton", "downButton", () => reticle.position.y, destination.y, .045f);
                 yield return TapPanel(nav, "startButton");
-                yield return AwaitStation(() => ReferenceEquals(ReadMember(manager, "CurrentPlanet"), target), "Orbit");
+                yield return AwaitStation(() => ReferenceEquals(ReadMember(manager, "CurrentPlanet"), target), "Orbit", 150);
 
                 var tuning = StationComponent("SineUpdater");
                 var wave = ReadMember(tuning, "sineWave");
@@ -122,7 +120,7 @@ namespace SilentSuns.Menu.Tests
                 foreach (var axis in new[] { ("mag", "magnitude"), ("freq", "frequency") })
                     yield return AimControl(tuning, axis.Item1 + "UpButton", axis.Item1 + "DownButton",
                         () => (float)ReadMember(wave, axis.Item2), (float)ReadMember(signal, axis.Item2), .06f);
-                // Both traces scroll during play; tune their relative phase until the instrument reports a match.
+                // Advance the phase dial until the instrument reports a match.
                 var sineUI = ReadMember(manager, "sineUI");
                 var phaseButton = ReadMember(tuning, "offsetUpButton");
                 Call(phaseButton, "Interact", Camera.main.gameObject);

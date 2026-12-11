@@ -1,66 +1,95 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
-using static UnityEngine.Rendering.DebugUI;
 
 public class Spectrogram : MonoBehaviour
 {
     public PlanetManager planetManager;
-
     public AudioSource spectrogramScreen;
-
     public TextMeshPro spectrogramBackgroundText;
-
     public Image spectrogramImage;
     public Button confirmButton;
+    [InspectorName("ScreenZoneWaveform")] public SineUI sineUI;
+    [Range(0, 1)] public float volume = 1f;
+    [SerializeField, Min(.1f)] private float recordingSeconds = 10f;
+    private TMP_Text recordingLabel;
+    private UnityEngine.UI.Image captionBand;
+    private Planet contact;
+    private bool recording;
+    private bool interrupted;
 
-    [InspectorName("ScreenZoneWaveform")]
-    public SineUI sineUI;
-
-    public float volume = 1f;
-
-    private float fillSpeed = 0.1f;
-
-    private bool activate;
-
-    private bool audioPlayed = false;
-
-    void Update()
+    private void Start()
     {
-        if (confirmButton.activated)
-            activate = true;
-
-        if (sineUI.isMatched == false || planetManager.CurrentPlanet == null)
-            activate = false;
-
-        if (sineUI.isMatched == true && activate == true)
-        {
-            if (!audioPlayed)
-            {
-                SequenceStart();
-                audioPlayed = true;
-
-                planetManager.CurrentPlanet.waveformComplete = true;
-            }
-
-            spectrogramImage.fillAmount += fillSpeed * Time.deltaTime;
-            Mathf.Clamp(spectrogramImage.fillAmount, 0f, 1f);
-        }
-        else
-            Reset();
+        spectrogramImage.fillAmount=0;
+        captionBand=SilentSuns.Menu.TerminalUI.Panel("Recording strip",spectrogramImage.transform,0,.84f,1,.16f,new Color32(12,23,38,255));
+        captionBand.raycastTarget=false;
+        recordingLabel=SilentSuns.Menu.TerminalUI.Text("Record state",captionBand.transform,"",.05f,0,.9f,1,6);
+        recordingLabel.alignment=TextAlignmentOptions.Center;
+        captionBand.gameObject.SetActive(false);
+        confirmButton.SetConsoleAvailability(() => planetManager.CurrentPlanet && !planetManager.CurrentPlanet.waveformComplete && sineUI.isMatched && !recording, "AWAIT SIGNAL LOCK");
+        confirmButton.onInteracted.AddListener(StartRecording);
     }
 
-    void Reset()
+    private void StartRecording()
     {
+        var planet = planetManager.CurrentPlanet;
+        if (!planet || planet.waveformComplete || !sineUI.isMatched || recording) return;
+        contact = planet;
+        recording = true;
+        interrupted = false;
         spectrogramImage.fillAmount = 0;
-        audioPlayed = false;
-        spectrogramBackgroundText.text = "SIGNAL NOT ISOLATED";
+        spectrogramImage.sprite = planet.spectrogramImage;
+        if (spectrogramScreen && planet.spectrogramAudio) spectrogramScreen.PlayOneShot(planet.spectrogramAudio, volume);
     }
 
-    void SequenceStart()
+    private void CancelRecording()
     {
-        spectrogramImage.sprite = planetManager.CurrentPlanet.spectrogramImage;
-        spectrogramScreen.PlayOneShot(planetManager.CurrentPlanet.spectrogramAudio);
-        spectrogramBackgroundText.text = "";
+        if (recording && spectrogramScreen) spectrogramScreen.Stop();
+        recording = false;
+        spectrogramImage.fillAmount = 0;
     }
+
+    private void Update()
+    {
+        var planet = planetManager.CurrentPlanet;
+        if (contact != planet)
+        {
+            CancelRecording();
+            interrupted = false;
+            contact = planet;
+        }
+        sineUI.RejectedConfirm = confirmButton.ShowingRejection ?
+            (!planet ? "ENTER ORBIT FIRST" : planet.waveformComplete ? "WAVEFORM ALREADY FILED" :
+            recording ? $"RECORDING  {Mathf.FloorToInt(spectrogramImage.fillAmount * 100)}%" : "NO LOCK - MATCH BOTH TRACES") : null;
+        captionBand.gameObject.SetActive(planet && (recording || planet.waveformComplete));
+        if (!planet) { spectrogramBackgroundText.text = "NO PLANET IN RANGE"; return; }
+        if (planet.waveformComplete)
+        {
+            spectrogramImage.sprite = planet.spectrogramImage;
+            spectrogramImage.fillAmount = 1;
+            recordingLabel.text = "WAVEFORM FILED";
+            spectrogramBackgroundText.text = "";
+            return;
+        }
+        if (recording && !sineUI.isMatched) { CancelRecording(); interrupted = true; }
+        if (!recording)
+        {
+            spectrogramBackgroundText.text = sineUI.isMatched ? "SIGNAL LOCKED\nPRESS CONFIRM" :
+                interrupted ? "LOCK LOST\nREALIGN AND CONFIRM" : "ALIGN BOTH TRACES";
+            return;
+        }
+        if (SilentSuns.Menu.TerminalPause.BlocksGameplayInput) return;
+        spectrogramImage.fillAmount = Mathf.MoveTowards(spectrogramImage.fillAmount,1,Time.deltaTime/recordingSeconds);
+        spectrogramBackgroundText.text="";
+        recordingLabel.SetText("RECORDING  {0}%",Mathf.Floor(spectrogramImage.fillAmount*100));
+        if (spectrogramImage.fillAmount >= 1)
+        {
+            recording = false;
+            planet.waveformComplete = true;
+            recordingLabel.text = "WAVEFORM FILED";
+        }
+    }
+
+    private void OnDisable() { if (spectrogramImage) CancelRecording(); }
+    private void OnDestroy() { if (confirmButton) confirmButton.onInteracted.RemoveListener(StartRecording); }
 }

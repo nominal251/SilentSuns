@@ -14,16 +14,25 @@ public class SineUI : MonoBehaviour
     [HideInInspector]
     public bool isMatched = false;
 
+    public string RejectedConfirm { get; set; }
+
     void Start()
     {
+        // Leave room for all three rows within the instrument camera's overscan.
+        UITextValues.rectTransform.anchoredPosition += new Vector2(0, .35f);
         UpdateTargetSineState();
         UpdateText();
     }
 
     void Update()
     {
+        // Both pens use the same vertical range. Keep the trace clear of the status and dial readings.
+        float span = Mathf.Max(2.8f, Mathf.Abs(playerSine.magnitude));
+        if (targetSine.gameObject.activeSelf) span = Mathf.Max(span, Mathf.Abs(targetSine.magnitude));
+        playerSine.DisplayGain = targetSine.DisplayGain = 1.85f / span;
         CheckMatch();
         UpdateText();
+        if (RejectedConfirm != null) UITextMatch.text = RejectedConfirm;
     }
 
     public void UpdateTargetSineState()
@@ -36,17 +45,24 @@ public class SineUI : MonoBehaviour
 
     void UpdateText()
     {
-        UITextValues.text = (
-            "P Mag " + playerSine.magnitude.ToString("F2") + " - P Freq " + playerSine.frequency.ToString("F2") +
-            "\nT Mag " + targetSine.magnitude.ToString("F2") + " - T Freq " + targetSine.frequency.ToString("F2")
-        );
+        if (!planetManager.CurrentPlanet)
+        {
+            UITextValues.text = "TARGET  --";
+            UITextMatch.text = "ENTER ORBIT TO TUNE";
+            return;
+        }
+
+        UITextValues.text = $"        MAG   FREQ  OFFSET\n" +
+            $"INPUT   {playerSine.magnitude:F2}  {playerSine.frequency:F2}  {playerSine.offset:F2}\n" +
+            $"TARGET  {targetSine.magnitude:F2}  {targetSine.frequency:F2}  {targetSine.offset:F2}";
 
         if (isMatched)
             UITextMatch.text = "! SIGNAL ISOLATED !";
-        else if (planetManager.CurrentPlanet != null)
-            UITextMatch.text = "SIGNAL NOT ISOLATED";
         else
-            UITextMatch.text = "NO SIGNAL DETECTED";
+            UITextMatch.text = Mathf.Abs(playerSine.magnitude-targetSine.magnitude) > .15f
+                ? "MAG  /  MATCH PEAK HEIGHT"
+                : Mathf.Abs(playerSine.frequency-targetSine.frequency) > .15f
+                    ? "FREQ  /  MATCH PEAK SPACING" : "OFFSET  /  LINE UP PEAKS";
     }
 
     void CheckMatch()

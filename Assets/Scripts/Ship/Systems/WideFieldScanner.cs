@@ -19,27 +19,36 @@ public class WideFieldScanner : MonoBehaviour
     private bool confirmHeld;
 
     public GameObject shipMarker;
+    private Transform scanCursor;
 
     // Filled automatically with the current system's undiscovered planets
     public List<GameObject> planets = new List<GameObject>();
 
     public float confidenceRange = 0.3f;
-    public float fullConfidenceMargin = 0.1f;
+    public float fullConfidenceMargin = 0.35f;
 
+    [SerializeField, Min(.01f)] private float transitRange = 7f;
+    [SerializeField, Range(0f, .6f)] private float maximumLightDrop = .36f;
     private float luminosity = 1f;
     private float confidence = 0.1f;
 
-    private string readyText;
+    // Use the terminal font's dash as the pen so the trace inherits the CRT pass.
+    private const int TraceSegments = 24;
+    private static readonly string TraceRow = "|" + new string('-', TraceSegments) + "|";
+    private readonly float[] trace = new float[TraceSegments + 1];
+    private int traceCount, nextSample;
+    private float sampleTime;
+
+    private string readyText, filedContact;
+    private float filedUntil;
 
     private GameObject currentPlanet;
 
     private bool scanComplete = false;
 
-    private string MakeProgressBar(float progress, int length = 20)
+    private string MakeProgressBar(int percent, int length = 20)
     {
-        progress = Mathf.Clamp01(progress);
-
-        int filled = Mathf.RoundToInt(progress * length);
+        int filled = percent * length / 100;
         int empty = length - filled;
 
         return "[" + new string('▒', filled) + new string(' ', empty) + "]";
@@ -63,13 +72,19 @@ public class WideFieldScanner : MonoBehaviour
             return;
         }
 
+        foreach (var nav in FindObjectsByType<NavScreen>(FindObjectsSortMode.None))
+            if (nav.shipPos && nav.shipPos.gameObject == shipMarker) { scanCursor = nav.reticleCenter; break; }
+        confirmButton.SetConsoleAvailability(() => this && NeedsLocating(lockedPlanet), "NO LOCK");
         panelAudio = ShipPanelAudio.CreateEmitter(confirmButton);
+        wfsText.OnPreRenderText += DrawTransitTrace;
         planetManager.SystemChanged += RebuildPlanetList;
         RebuildPlanetList();
     }
 
     void OnDestroy()
     {
+        if (wfsText != null)
+            wfsText.OnPreRenderText -= DrawTransitTrace;
         if (planetManager != null)
             planetManager.SystemChanged -= RebuildPlanetList;
     }
@@ -78,6 +93,8 @@ public class WideFieldScanner : MonoBehaviour
     void RebuildPlanetList()
     {
         planets.Clear();
+        traceCount = nextSample = 0;
+        sampleTime = 0f;
 
         foreach (Planet planet in planetManager.planets)
         {
@@ -85,6 +102,7 @@ public class WideFieldScanner : MonoBehaviour
                 planets.Add(planet.gameObject);
         }
 
+        filedUntil = 0;
         scanComplete = false;
         currentPlanet = null;
         lockedPlanet = null;
@@ -102,8 +120,11 @@ public class WideFieldScanner : MonoBehaviour
 
         bool pressed = confirmButton.activated && !confirmHeld;
         confirmHeld = confirmButton.activated;
-        if (pressed && confidence == 1f && NeedsLocating(currentPlanet))
+        if (pressed && NeedsLocating(lockedPlanet))
         {
+            var planet = currentPlanet.GetComponent<Planet>();
+            filedContact = string.IsNullOrWhiteSpace(planet.name) ? currentPlanet.name : planet.name;
+            filedUntil = Time.unscaledTime + 2.25f;
             currentPlanet.SetActive(true);
             planets.Remove(currentPlanet);
             if (confirmClip != null)
@@ -130,25 +151,22 @@ public class WideFieldScanner : MonoBehaviour
     void Calculate()
     {
         float closestDistance = Mathf.Infinity;
+        float nearestRange = Mathf.Infinity;
         currentPlanet = null;
         int remaining = 0;
 
-        // find the planet closest to the ship marker on the X axis
-        // ignore located planets, planets in other systems, and planets below the ship
+        // The finder points at the plotted cursor. The photometer rides aboard the ship.
+        Vector2 aim = scanCursor ? scanCursor.position : shipMarker.transform.position;
         foreach (GameObject planet in planets)
         {
             if (!NeedsLocating(planet))
                 continue;
 
             remaining++;
+            Vector2 offset = (Vector2)(planet.transform.position - shipMarker.transform.position);
+            nearestRange = Mathf.Min(nearestRange, offset.magnitude);
 
-            if (shipMarker.transform.position.y > planet.transform.position.y)
-                continue;
-
-            float distance = Mathf.Abs(
-                shipMarker.transform.position.x - planet.transform.position.x
-            );
-
+            float distance = Vector2.Distance(aim, planet.transform.position);
             if (distance < closestDistance)
             {
                 closestDistance = distance;
@@ -163,7 +181,7 @@ public class WideFieldScanner : MonoBehaviour
             scanComplete = true;
             lockedPlanet = null;
 
-            wfsText.text = "ALL PLANETARY MASS\nOBJECTS LOCATED";
+            wfsText.text = "SWEEP CLEAR\nSet course at navigation.";
 
             return;
         }
@@ -178,31 +196,83 @@ public class WideFieldScanner : MonoBehaviour
             // decrease confidence as distance increases
             confidence = 1f - (
                 (closestDistance - fullConfidenceMargin) /
-                (confidenceRange - fullConfidenceMargin)
+                Mathf.Max(.001f, Mathf.Max(confidenceRange, transitRange) - fullConfidenceMargin)
             );
 
             confidence = Mathf.Clamp01(confidence);
         }
 
-        var contact = confidence >= 1f ? currentPlanet : null;
+        var contact = closestDistance <= fullConfidenceMargin ? currentPlanet : null;
         if (contact != null && contact != lockedPlanet && lockClip != null)
             panelAudio.PlayOneShot(lockClip);
         lockedPlanet = contact;
-        readyText = contact != null ? "! POS CONFIRM READY !" : "POS CONFIRM NOT READY";
+        readyText = contact ? "LOCKED - PRESS CONFIRM" : confidence > 0f
+            ? "ALIGN THE NAV CURSOR" : "SWEEP WITH NAV ARROWS";
 
-        luminosity = 1f - (confidence * 0.008f);
+        // A broad transit dip gives the player a trail to follow before the narrow alignment lock.
+        float proximity = 1f - Mathf.Clamp01(nearestRange / Mathf.Max(.01f, transitRange));
+        luminosity = 1f - maximumLightDrop * Mathf.SmoothStep(0f, 1f, proximity);
 
+        if (Time.time >= sampleTime)
+        {
+            trace[nextSample] = Mathf.InverseLerp(1f - maximumLightDrop, 1f, luminosity);
+            nextSample = (nextSample + 1) % trace.Length;
+            traceCount = Mathf.Min(traceCount + 1, trace.Length);
+            sampleTime = Time.time + .18f;
+            wfsText.SetVerticesDirty();
+        }
         RefreshText();
+    }
+
+    private void DrawTransitTrace(TMP_TextInfo info)
+    {
+        if (info.lineCount < 3) return;
+        var line = info.lineInfo[1];
+        int start = line.firstCharacterIndex;
+        if (line.lastCharacterIndex < start + TraceSegments + 1 || info.characterInfo[start].character != '|') return;
+
+        float height = line.ascender - line.descender;
+        float low = line.descender + height * .04f;
+        float range = height * .93f;
+        int oldest = (nextSample - traceCount + trace.Length) % trace.Length;
+        for (int i = 0; i < TraceSegments; i++)
+        {
+            var glyph = info.characterInfo[start + 1 + i];
+            if (!glyph.isVisible || glyph.character != '-') continue;
+            var mesh = info.meshInfo[glyph.materialReferenceIndex];
+            int v = glyph.vertexIndex;
+            int sample = i - (trace.Length - traceCount);
+            if (sample < 0)
+            {
+                for (int j = 0; j < 4; j++) mesh.colors32[v + j].a = 0;
+                continue;
+            }
+
+            float left = low + range * trace[(oldest + sample) % trace.Length];
+            float right = low + range * trace[(oldest + sample + 1) % trace.Length];
+            // Preserve glyph height for legibility after the ship camera downsamples the feed.
+            float offset = (mesh.vertices[v].y + mesh.vertices[v + 1].y) * .5f;
+            for (int j = 0; j < 4; j++)
+            {
+                bool atLeft = j < 2;
+                var point = mesh.vertices[v + j];
+                point.x = atLeft ? glyph.origin : glyph.xAdvance;
+                point.y += (atLeft ? left : right) - offset;
+                mesh.vertices[v + j] = point;
+            }
+        }
     }
 
     void RefreshText()
     {
+        int lockPercent = confirmButton.CanPressOnScreen ? 100 : Mathf.Min(99, Mathf.RoundToInt(confidence * 100f));
         wfsText.text = (
-            "PRIMARY STAR LUMINOSITY: " + (luminosity * 100f).ToString("F0") + "%\n" +
-            MakeProgressBar(luminosity) +
-            "\n\nPLANET POS CONFIDENCE: " + (confidence * 100f).ToString("F0") + "%\n" +
-            MakeProgressBar(confidence) +
-            "\n\n" + readyText
+            "STARLIGHT AT SHIP: " + (luminosity * 100f).ToString("F0") + "%\n" +
+            TraceRow +
+            "\n\nCURSOR LOCK: " + lockPercent + "%\n" +
+            MakeProgressBar(lockPercent) +
+            "\n\n" + (confirmButton.ShowingRejection && confidence < 1f ? "NO LOCK - STEER THE CURSOR" :
+                Time.unscaledTime < filedUntil ? "CONTACT FILED: " + filedContact.ToUpperInvariant() : readyText)
         );
     }
 }

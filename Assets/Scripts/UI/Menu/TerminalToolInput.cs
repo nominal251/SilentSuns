@@ -12,11 +12,12 @@ namespace SilentSuns.Menu
         private static Action escape;
         private static CursorLockMode previousLock;
         private static bool previousVisible;
+        private static bool confinePointer;
         private static int releaseFrame = -1;
         public static UnityEngine.Object CurrentTool => owner;
         public static bool BlocksInput => owner != null || Time.frameCount <= releaseFrame;
 
-        public static void Begin(UnityEngine.Object tool, Action closeTool, Action exitOnEscape = null)
+        public static void Begin(UnityEngine.Object tool, Action closeTool, Action exitOnEscape = null, bool confine = false)
         {
             CloseActive();
             previousLock = Cursor.lockState;
@@ -24,7 +25,8 @@ namespace SilentSuns.Menu
             owner = tool;
             close = closeTool;
             escape = exitOnEscape;
-            Cursor.lockState = CursorLockMode.None;
+            confinePointer = confine;
+            Cursor.lockState = confine ? CursorLockMode.Confined : CursorLockMode.None;
             Cursor.visible = true;
         }
 
@@ -32,6 +34,7 @@ namespace SilentSuns.Menu
         {
             if (owner != tool) return;
             owner = null;
+            confinePointer = false;
             close = null;
             escape = null;
             Cursor.lockState = previousLock;
@@ -52,6 +55,12 @@ namespace SilentSuns.Menu
             return true;
         }
 
+        private static void RestoreFocus(bool focused)
+        {
+            if (focused && owner && confinePointer && !TerminalPause.BlocksGameplayInput)
+                Cursor.lockState = CursorLockMode.Confined;
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void Reset()
         {
@@ -59,6 +68,9 @@ namespace SilentSuns.Menu
             close = null;
             escape = null;
             releaseFrame = -1;
+            confinePointer = false;
+            Application.focusChanged -= RestoreFocus;
+            Application.focusChanged += RestoreFocus;
         }
     }
 }
