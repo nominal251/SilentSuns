@@ -90,11 +90,38 @@ namespace SilentSuns.Menu
         {
             Pending = false;
             editing = false;
-            if (!Application.isEditor && PlayerPrefs.HasKey("SilentSuns.Display.Width"))
-                Screen.SetResolution(PlayerPrefs.GetInt("SilentSuns.Display.Width"), PlayerPrefs.GetInt("SilentSuns.Display.Height"),
-                    (FullScreenMode)PlayerPrefs.GetInt("SilentSuns.Display.Mode"));
+            if (!Application.isEditor && !Application.isBatchMode)
+                RestoreDisplayMode();
             ApplyFrameRate();
         }
+        private static void RestoreDisplayMode()
+        {
+            foreach (string arg in System.Environment.GetCommandLineArgs())
+            {
+                switch (arg.ToLowerInvariant())
+                {
+                    case "-screen-width":
+                    case "-screen-height":
+                    case "-screen-fullscreen":
+                    case "-window-mode":
+                    case "-popupwindow":
+                    case "-monitor":
+                        return;
+                }
+            }
+
+            int width = PlayerPrefs.GetInt("SilentSuns.Display.Width", 0);
+            int height = PlayerPrefs.GetInt("SilentSuns.Display.Height", 0);
+            int mode = PlayerPrefs.GetInt("SilentSuns.Display.Mode", -1);
+            if (width <= 0 || height <= 0 || !System.Enum.IsDefined(typeof(FullScreenMode), mode)) return;
+
+            // A saved mode may belong to a larger monitor that is no longer attached.
+            var monitor = Screen.mainWindowDisplayInfo;
+            if ((monitor.width > 0 && width > monitor.width) || (monitor.height > 0 && height > monitor.height)) return;
+            if (width != Screen.width || height != Screen.height || (FullScreenMode)mode != Screen.fullScreenMode)
+                Screen.SetResolution(width, height, (FullScreenMode)mode);
+        }
+
         public static void ApplyFrameRate()
         {
             QualitySettings.vSyncCount = (int)GamePreferences.Read("VSync", 1, 0, 1);
