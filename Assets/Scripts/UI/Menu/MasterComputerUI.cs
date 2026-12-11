@@ -41,8 +41,10 @@ namespace SilentSuns.Menu
         private readonly TMP_Text[] resourceValues = new TMP_Text[3];
         private Image recordAccent;
         private MasterComputerGraphic recordSymbol;
-        private Image surveyFill, hullFill;
-        private MasterComputerGraphic shipDrawing;
+        private Image hullFill;
+        private HullSchematic hullSchematic;
+        private static readonly string[] SectionLabels = { "NAV", "HAB", "CRYO", "RAD", "REACTOR", "FRAME" };
+        private readonly TMP_Text[] sectionLabels = new TMP_Text[6];
         private Transform pageRoot, warningRoot, bootRoot;
         private TMP_Text pageTitle, shipStatus, survey, bootText, alertText, details, detailTitle, detailMeta, pageNumber;
         private TMP_Text bootStatus;
@@ -61,7 +63,7 @@ namespace SilentSuns.Menu
         private ScrollRect detailScroll;
         private RectTransform detailContent;
         private int listPage, selected = -1, listCount = -1, unread = -1;
-        private int discovered, catalogued, total;
+        private int discovered, catalogued;
         private bool dirty = true;
         private TMP_Text archiveSignal;
         private GameObject corruptionExitMessage;
@@ -112,9 +114,11 @@ namespace SilentSuns.Menu
         }
 
         // The station reads the existing PlanetManager and sends the counts here.
-        public void SetSurvey(int found, int complete, int count)
+        private string surveyHint;
+        public void SetSurvey(int found, int complete, string hint = null)
         {
-            discovered = found; catalogued = complete; total = count;
+            surveyHint = hint;
+            discovered = found; catalogued = complete;
         }
 
         private void Start()
@@ -456,11 +460,21 @@ namespace SilentSuns.Menu
             var left = Frame("Ship status", pageRoot, 0, 0, .59f, .70f);
             Section(left, "SHIP INTEGRITY", good);
             Drawing(left, "Diagram grid", MasterComputerGraphic.Drawing.Grid, .03f, .16f, .94f, .59f, new Color32(30, 56, 65, 255));
-            shipDrawing = Drawing(left, "Ship outline", MasterComputerGraphic.Drawing.Ship, .08f, .17f, .84f, .53f, good);
-            Label(left, "Diagram caption", "ARCA / OVERALL HULL", .045f, .72f, .40f, .075f, 22).color = muted;
-            shipStatus = Label(left, "Hull", "AWAITING TELEMETRY", .44f, .70f, .515f, .12f, 33);
+            var diagram = TerminalUI.Rect("Arcadia hull", left, .012f, .125f, .976f, .52f);
+            var fitted = TerminalUI.Rect("Projected hull", diagram, 0, 0, 1, 1);
+            var fit = fitted.gameObject.AddComponent<AspectRatioFitter>();
+            fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+            fit.aspectRatio = 640f / 260f;
+            hullSchematic = fitted.gameObject.AddComponent<HullSchematic>();
+            for (int i = 0; i < SectionLabels.Length; i++)
+            {
+                sectionLabels[i] = Label(left, SectionLabels[i], SectionLabels[i], .035f + (i % 3) * .31f, .65f + (i / 3) * .062f, .31f, .06f, 18);
+                sectionLabels[i].alignment = TextAlignmentOptions.Center;
+            }
+            Label(left, "Diagram caption", "ARCADIA / HULL", .045f, .785f, .40f, .068f, 22).color = muted;
+            shipStatus = Label(left, "Hull", "AWAITING TELEMETRY", .44f, .762f, .515f, .107f, 33);
             shipStatus.alignment = TextAlignmentOptions.Right;
-            var hullTrack = TerminalUI.Panel("Hull track", left, .045f, .85f, .91f, .035f, panel);
+            var hullTrack = TerminalUI.Panel("Hull track", left, .045f, .878f, .91f, .03f, panel);
             hullFill = TerminalUI.Panel("Hull fill", hullTrack.transform, 0, 0, 1, 1, good);
             // These are divisions of total hull health, not separate damage readings for each module.
             for (int i = 1; i < 24; i++) TerminalUI.Panel("Hull division", hullTrack.transform, i / 24f, 0, .004f, 1, TerminalUI.Dark);
@@ -472,8 +486,7 @@ namespace SilentSuns.Menu
             currentSystem = Label(middle, "Current system", "", .055f, .18f, .89f, .08f, 25);
             completion = Label(middle, "Completion", "", .055f, .28f, .89f, .16f, 42);
             completion.color = cyan;
-            var surveyTrack = TerminalUI.Panel("Survey track", middle, .055f, .47f, .89f, .025f, panel);
-            surveyFill = TerminalUI.Panel("Survey fill", surveyTrack.transform, 0, 0, 0, 1, cyan);
+            TerminalUI.Panel("Section rule", middle, .055f, .47f, .89f, .005f, panel);
             survey = Label(middle, "Survey counts", "", .055f, .54f, .89f, .17f, 25);
             survey.alignment = TextAlignmentOptions.TopLeft;
             catalogState = Label(middle, "Catalog state", "", .055f, .72f, .89f, .07f, 21);
@@ -994,18 +1007,26 @@ namespace SilentSuns.Menu
             bool critical = r.HullPips <= Mathf.Max(1, r.MaxHullPips / 3);
             shipStatus.text = $"{hull}% / " + (critical ? "CRITICAL" : hull < 100 ? "DAMAGED" : "STABLE");
             shipStatus.color = critical ? TerminalUI.Conflict : hull < 100 ? warning : good;
-            hullFill.color = shipDrawing.color = shipStatus.color;
+            hullFill.color = shipStatus.color;
+            int damageMask = 0;
+            for (int i = 0; i < SectionLabels.Length; i++)
+            {
+                bool damaged = r.SectionDamaged((ResourceManager.HullSection)(i + 1));
+                if (damaged) damageMask |= 1 << i;
+                sectionLabels[i].text = SectionLabels[i] + (damaged ? " / HIT" : "");
+                sectionLabels[i].color = damaged ? TerminalUI.Conflict : muted;
+            }
+            hullSchematic.SetDamage(damageMask);
             hullFill.rectTransform.anchorMax = new Vector2(hull / 100f, 1);
-            hullCaption.text = critical ? "REPAIR REQUIRED" : hull < 100 ? "DAMAGE REGISTERED" : "INTEGRITY WITHIN OPERATING LIMITS";
+            hullCaption.text = r.SectionDamaged(ResourceManager.HullSection.Unlocated) ? "DAMAGE / LOCATION UNKNOWN" : critical ? "REPAIR REQUIRED" : hull < 100 ? "DAMAGE REGISTERED" : "INTEGRITY WITHIN OPERATING LIMITS";
             resourceValues[0].text = $"{r.NitrogenCanisters:00}";
             resourceValues[1].text = $"{r.ShipParts:00}";
             resourceValues[2].text = $"{r.ParanormalEnergy:0}";
-            string progress = total > 0 ? $"{catalogued} / {total} CATALOGUED\n{discovered} / {total} DISCOVERED" : "AWAITING SCANNER DATA";
+            string progress = discovered > 0 ? $"CONTACTS LOGGED  {discovered:00}\nSURVEYS FILED   {catalogued:00}" : "AWAITING FIRST CONTACT";
             currentSystem.text = $"CURRENT SYSTEM: {game.CurrentSystemNumber:00}";
-            completion.text = game.CatalogSubmitted ? "SUBMITTED" : total > 0 ? $"{Mathf.RoundToInt(100f * catalogued / total)}% COMPLETE" : "SCANNING";
-            surveyFill.rectTransform.anchorMax = new Vector2(total > 0 ? Mathf.Clamp01((float)catalogued / total) : 0, 1);
+            completion.text = game.CatalogSubmitted ? "SUBMITTED" : "LOG OPEN";
             survey.text = progress;
-            catalogState.text = game.CatalogSubmitted ? "CATALOG ACCEPTED" : game.Phase == GameManager.GamePhase.SystemComplete ? "READY FOR SUBMISSION" : "COMPLETE REQUIRED SCANS TO SUBMIT";
+            catalogState.text = game.CatalogSubmitted ? "CATALOG ACCEPTED" : game.Phase == GameManager.GamePhase.SystemComplete ? "READY FOR SUBMISSION" : surveyHint ?? "COMPLETE REQUIRED SCANS TO SUBMIT";
             submit.interactable = InUse && !AlertBlocking && Data.CatalogReady;
         }
 
