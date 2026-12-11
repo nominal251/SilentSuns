@@ -135,6 +135,8 @@ public class MasterComputerStation : MonoBehaviour, Interactable
     }
 
     public void SetScreen(int position) => UI?.SelectPage(position);
+    public bool DiskReaderOnline => data != null;
+
     public bool InsertDisk(MasterComputerRecord record) => data != null && data.InsertDisk(record);
     public bool RegisterTool(MasterComputerRecord record) => data != null && data.RegisterTool(record);
 

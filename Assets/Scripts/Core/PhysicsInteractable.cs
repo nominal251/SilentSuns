@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
@@ -17,6 +18,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
     private CollisionDetectionMode modeBefore;
     private RigidbodyInterpolation interpBefore;
     public bool pickupAllowed = true;
+    private readonly List<(Collider item, Collider carrier)> ignoredContacts = new();
 
     private void Awake()
     {
@@ -25,12 +27,8 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
 
     public void Interact(GameObject interactionSource)
     {
-        if (!pickupAllowed)
-        {
-            Released?.Invoke(this);
-            return;
-        }
-
+        if (!pickupAllowed) { Released?.Invoke(this); return; }
+        if (hand != null) return;
         hand = interactionSource.transform;
 
         gravityBefore = rBody.useGravity;
@@ -42,7 +40,43 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         rBody.useGravity = false;
         rBody.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         rBody.interpolation = RigidbodyInterpolation.Interpolate;
+        var carrier = hand.GetComponentInParent<Rigidbody>();
+        if (carrier != null && carrier != rBody)
+            IgnoreCarrierContacts(carrier);
     }
+
+    private void IgnoreCarrierContacts(Rigidbody carrier)
+    {
+        var carrierColliders = carrier.GetComponentsInChildren<Collider>();
+        foreach (var item in rBody.GetComponentsInChildren<Collider>())
+        {
+            if (!item.enabled || item.isTrigger || item.attachedRigidbody != rBody) continue;
+            foreach (var body in carrierColliders)
+            {
+                if (!body.enabled || body.isTrigger || body.attachedRigidbody != carrier) continue;
+                if (Physics.GetIgnoreCollision(item, body)) continue;
+                Physics.IgnoreCollision(item, body);
+                ignoredContacts.Add((item, body));
+            }
+        }
+    }
+
+    private void RestoreCarrierContacts(bool immediately)
+    {
+        for (int i = ignoredContacts.Count - 1; i >= 0; i--)
+        {
+            var (item, carrier) = ignoredContacts[i];
+            if (item != null && carrier != null)
+            {
+                // Releasing inside the suit must not give the player a separation impulse.
+                if (!immediately && item.enabled && carrier.enabled && item.bounds.Intersects(carrier.bounds))
+                    continue;
+                Physics.IgnoreCollision(item, carrier, false);
+            }
+            ignoredContacts.RemoveAt(i);
+        }
+    }
+
     public void StopInteract()
     {
         if (hand == null) return;
@@ -53,12 +87,17 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         rBody.interpolation = interpBefore;
         rBody.angularVelocity = Vector3.zero;
 
+        RestoreCarrierContacts(false);
         Released?.Invoke(this);
     }
 
     private void FixedUpdate()
     {
-        if (hand == null) return;
+        if (hand == null)
+        {
+            if (ignoredContacts.Count > 0) RestoreCarrierContacts(false);
+            return;
+        }
 
         Vector3 toTarget = hand.position - rBody.position;
         if (toTarget.magnitude > breakDistance)
@@ -78,11 +117,18 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         else
             rBody.angularVelocity = Vector3.zero;
     }
+
     public void SetPickupAllowed(bool allowed)
     {
         pickupAllowed = allowed;
         
         if (!pickupAllowed && hand != null)
             StopInteract();
+    }
+
+    private void OnDisable()
+    {
+        StopInteract();
+        RestoreCarrierContacts(true);
     }
 }
