@@ -17,29 +17,62 @@ public class FloppyReader : MonoBehaviour
     [SerializeField] private AudioClip insertClip;
 
     private readonly Dictionary<FloppyData, MasterComputerRecord> records = new Dictionary<FloppyData, MasterComputerRecord>();
-    private bool busy;
     private PhysicsInteractor interactor;
+    private FloppyDisk readingDisk;
+    private Material lensMaterial;
+    private Material originalLensMaterial;
+    private MeshRenderer lens;
 
-    private void Start(){interactor = FindFirstObjectByType<PhysicsInteractor>();}
+    private void Start()
+    {
+        interactor = FindFirstObjectByType<PhysicsInteractor>();
+        if (station == null) return;
+        // The console FBX has a separate lens next to the printed IN USE legend.
+        Transform console = station.transform.parent != null ? station.transform.parent : station.transform;
+        foreach (var surface in console.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            if (surface.name != "InUseLight") continue;
+            lens = surface;
+            break;
+        }
+    }
+
+    private void SetLens(bool lit)
+    {
+        if (lens == null) return;
+        if (!lit)
+        {
+            if (lensMaterial != null && lens.sharedMaterial == lensMaterial)
+                lens.sharedMaterial = originalLensMaterial;
+            return;
+        }
+        // The wake sequence restores the console's material slots. Take the live
+        // slot when the drive actually starts, and return it between pulses.
+        originalLensMaterial = lens.sharedMaterial;
+        if (lensMaterial == null)
+        {
+            lensMaterial = new Material(originalLensMaterial);
+            lensMaterial.EnableKeyword("_EMISSION");
+            lensMaterial.color = new Color(1f, .055f, .023f);
+            lensMaterial.SetColor("_EmissionColor", new Color(1.45f, .018f, .006f));
+        }
+        lens.sharedMaterial = lensMaterial;
+    }
 
     private void OnTriggerStay(Collider other)
     {
-        if (busy) return;
+        if (readingDisk != null || !isActiveAndEnabled) return;
         var disk = other.GetComponentInParent<FloppyDisk>();
-        if (disk == null || disk.IsInserted) return;
-
-        // Only insert once the player has let go of it.
-        var interactable = disk.GetComponentInParent<PhysicsInteractable>();
-        if (interactor != null && interactable != null && interactor.HeldObject == interactable) return;
-
-        TryInsert(disk);
+        if (disk != null) TryInsert(disk);
     }
 
-    //Try insert into system
     public bool TryInsert(FloppyDisk disk)
     {
-        if (busy || disk == null || disk.floppyData == null || station == null) return false;
+        if (!isActiveAndEnabled || readingDisk != null || slotPoint == null || disk == null || disk.IsInserted || disk.floppyData == null ||
+            station == null || !station.DiskReaderOnline) return false;
 
+        if (disk.IsHeld || (interactor != null && interactor.HeldObject != null &&
+            interactor.HeldObject == disk.GetComponentInParent<PhysicsInteractable>())) return false;
         var record = GetRecord(disk.floppyData);
 
         if (!station.InsertDisk(record)) return false;
@@ -69,7 +102,7 @@ public class FloppyReader : MonoBehaviour
 
     private IEnumerator SlideIn(FloppyDisk disk)
     {
-        busy = true;
+        readingDisk = disk;
         disk.SetInserted(true);
 
         //Stop physics and collisions
@@ -97,13 +130,41 @@ public class FloppyReader : MonoBehaviour
 
         //Slide into the machine
         Vector3 inPos = slotPoint.position + slotPoint.forward * slideDistance;
+        bool steady = GamePreferences.ReducedMotion;
+        bool lit = true;
+        SetLens(true);
         for (float ease = 0; ease < slideTime; ease += Time.deltaTime)
         {
+            float phase = Mathf.Repeat(ease, .46f);
+            bool next = steady || phase < .14f || (phase >= .23f && phase < .31f);
+            if (next != lit)
+            {
+                SetLens(next);
+                lit = next;
+            }
             transform.position = Vector3.Lerp(slotPoint.position, inPos, Mathf.SmoothStep(0, 1, ease / slideTime));
             yield return null;
         }
 
-        Destroy(disk.gameObject);
-        busy = false;
+        FinishRead();
+    }
+
+    private void FinishRead()
+    {
+        SetLens(false);
+        if (readingDisk != null) Destroy(readingDisk.gameObject);
+        readingDisk = null;
+    }
+
+    private void OnDisable()
+    {
+        StopAllCoroutines();
+        FinishRead();
+    }
+
+    private void OnDestroy()
+    {
+        if (lens != null && lens.sharedMaterial == lensMaterial) lens.sharedMaterial = originalLensMaterial;
+        if (lensMaterial != null) Destroy(lensMaterial);
     }
 }

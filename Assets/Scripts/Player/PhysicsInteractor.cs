@@ -41,8 +41,8 @@ public class PhysicsInteractor : MonoBehaviour
         observedObject = null;
         if (Physics.Raycast(ray, out RaycastHit hit, interactDistance))
         {
-            if (hit.collider.TryGetComponent<PhysicsInteractable>(out PhysicsInteractable script))
-                observedObject = script;
+            if (hit.rigidbody != null)
+                observedObject = hit.rigidbody.GetComponent<PhysicsInteractable>();
         }
 
         //pickup logic: hold to carry, release to drop
