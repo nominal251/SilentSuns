@@ -196,7 +196,10 @@ namespace SilentSuns.Menu
 
         private void LateUpdate()
         {
-            if (!released) Time.timeScale = 0;
+            if (released) return;
+            Time.timeScale = 0;
+            // The camera is a child of the player. Keep the glass framed after the rig updates.
+            FitCamera();
         }
 
         public static void BeginSurvey()

@@ -17,6 +17,39 @@ namespace SilentSuns.Menu.Tests
     public partial class TerminalMenuTests
     {
         [UnityTest, Category("Menu")]
+        public IEnumerator WakeGlassStaysInViewWhenPlayerRigAndViewportChange()
+        {
+            var camera = Camera.main;
+            var display = terminal.Find("CRT Display").GetComponent<TerminalDisplay>();
+            var glass = display.ShipScreen.GetComponent<TubeGlass>();
+            var body = camera.GetComponentInParent<Rigidbody>();
+            try
+            {
+                // Let a late player placement move the camera after the scene's initial fit.
+                body.transform.position += camera.transform.forward * .65f + camera.transform.right * .25f;
+                Physics.SyncTransforms();
+                foreach (float aspect in new[] { 16f/9f, 4f/3f, 21f/9f })
+                {
+                    camera.aspect = aspect;
+                    yield return null;
+                    yield return null;
+                    foreach (var uv in new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one })
+                    {
+                        Vector3 corner = camera.WorldToViewportPoint(glass.WorldPoint(uv));
+                        Assert.That(corner.z, Is.Positive);
+                        Assert.That(corner.x, Is.InRange(.001f, .999f), $"Glass corner {uv} at aspect {aspect}");
+                        Assert.That(corner.y, Is.InRange(.001f, .999f), $"Glass corner {uv} at aspect {aspect}");
+                    }
+                    Vector3 center = camera.WorldToViewportPoint(glass.WorldPoint(new Vector2(.5f,.5f)));
+                    Assert.That(center.x, Is.EqualTo(.5f).Within(.005f));
+                    Assert.That(center.y, Is.EqualTo(.5f).Within(.005f));
+                }
+            }
+            finally { camera.ResetAspect(); }
+        }
+
+
+        [UnityTest, Category("Menu")]
         public IEnumerator ColdScreenWarmsBeforeInvitation()
         {
             var menu = terminal.GetComponent<TerminalMenu>();
@@ -255,16 +288,20 @@ namespace SilentSuns.Menu.Tests
             Assert.That(rgba.GetPixel(4, 4).a, Is.Zero.Within(.001f));
             Assert.That(rgba.GetPixel(rgba.width - 5, rgba.height - 5).a, Is.Zero.Within(.001f));
             Assert.That(rgba.GetPixel(rgba.width / 2, rgba.height / 2).a, Is.GreaterThan(.99f));
+
             Object.Destroy(rgba);
             var face = display.Presentation.GetComponentInChildren<RawImage>();
             Material effect = face.material;
             effect.SetFloat("_DisplayTime", 0);
             effect.SetFloat("_DiagnosticGlitch", 0);
             effect.SetFloat("_Disturbance", 0);
-            var calm = CaptureGameplay(null);
-            effect.SetFloat("_DisplayTime", 300);
-            effect.SetFloat("_DiagnosticGlitch", 1);
-            var glitch = CaptureGameplay("43-pause-panel-glitch");
+            Texture2D calm = null;
+            var glitch = CaptureGameplay("43-pause-panel-glitch", baseline =>
+            {
+                calm = baseline;
+                effect.SetFloat("_DisplayTime", 300);
+                effect.SetFloat("_DiagnosticGlitch", 1);
+            });
             float outside = 0, inside = 0;
             for (int y = 100; y < 950; y += 10)
                 for (int x = 100; x < 1800; x += 10)
@@ -351,7 +388,7 @@ namespace SilentSuns.Menu.Tests
             finally { GamePreferences.EndEdit(); }
         }
 
-        private Texture2D CaptureGameplay(string name)
+        private Texture2D CaptureGameplay(string name, System.Action<Texture2D> beforeComparison = null)
         {
             Camera camera = Camera.main;
             var overlays = new List<Canvas>();
@@ -376,11 +413,28 @@ namespace SilentSuns.Menu.Tests
             foreach (Camera instrument in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
                 if (instrument != camera && instrument.enabled && instrument.targetTexture != null && instrument != pauseDisplay?.SourceCamera)
                     RenderPipeline.SubmitRenderRequest(instrument, new UniversalRenderPipeline.SingleCameraRequest { destination = instrument.targetTexture });
-            RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
-            var image = new Texture2D(1920, 1080, TextureFormat.RGBA32, false);
-            var previous = RenderTexture.active; RenderTexture.active = target;
-            image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); image.Apply();
-            RenderTexture.active = previous;
+            Texture2D ReadTarget()
+            {
+                var pixels = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
+                var previous = RenderTexture.active;
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+                pixels.Apply();
+                RenderTexture.active = previous;
+                return pixels;
+            }
+            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
+            if (beforeComparison != null)
+            {
+                // Compare the shader in a single camera setup. Switching target aspect between
+                // samples also repositions camera-mounted graphics, including the vitals.
+                RenderPipeline.SubmitRenderRequest(camera, request);
+                Canvas.ForceUpdateCanvases();
+                RenderPipeline.SubmitRenderRequest(camera, request);
+                beforeComparison(ReadTarget());
+            }
+            RenderPipeline.SubmitRenderRequest(camera, request);
+            var image = ReadTarget();
             string folder = System.Environment.GetEnvironmentVariable("SILENT_SUNS_MENU_CAPTURES");
             if (name != null && !string.IsNullOrEmpty(folder))
             {
