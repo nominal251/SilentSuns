@@ -25,6 +25,11 @@ public class WeepingEnemy : EnemyBase
 
     void Update()
     {
+        if (PlayerInCabin())
+        {
+            damageTimer = 0;
+            return;
+        }
         Logic();
         MoveEnemy();
         //Debug.Log($"{enemySight} {playerSight}");

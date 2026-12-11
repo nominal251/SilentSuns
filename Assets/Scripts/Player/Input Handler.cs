@@ -15,6 +15,7 @@ public class InputHandler : MonoBehaviour
     private InputAction jumpAction;
     private InputAction crouchAction;
     private InputAction toolAction;
+    private InputAction collectAction;
     private InputAction interactAction;
     private InputAction physicsInteractAction;
     private InputAction physicsRotateAction;
@@ -33,6 +34,7 @@ public class InputHandler : MonoBehaviour
     public bool debugInput { get; private set; }
     public bool debugPressed => debugAction.WasPerformedThisFrame();
     // Both interaction scripts read these actions from the same copy that Settings edits.
+    public bool collectPressed => collectAction != null && collectAction.WasPressedThisFrame();
     public bool interactInput => interactAction.IsPressed();
     public bool interactPressed => interactAction.WasPressedThisFrame();
     public bool interactReleased => interactAction.WasReleasedThisFrame();
@@ -68,6 +70,7 @@ public class InputHandler : MonoBehaviour
         crouchAction = playerControls.FindAction("Crouch");
         debugAction = playerControls.FindActionMap("Player").FindAction("Debug");
         toolAction = playerControls.FindActionMap("Player").FindAction("Tool");
+        collectAction = playerControls.FindAction("Collect");
         interactAction = playerControls.FindAction("Interact");
         physicsInteractAction = playerControls.FindAction("Physics Interact");
         physicsRotateAction = playerControls.FindAction("Physics Rotate");
@@ -134,6 +137,7 @@ public class InputHandler : MonoBehaviour
         debugAction.Enable();
         toolAction.Enable();
         playerControls.FindAction("ControllerLook").Enable();
+        collectAction?.Enable();
         interactAction.Enable();
         physicsInteractAction.Enable();
         physicsRotateAction.Enable();
@@ -154,6 +158,7 @@ public class InputHandler : MonoBehaviour
         debugAction?.Disable();
         toolAction?.Disable();
         playerControls?.FindAction("ControllerLook").Disable();
+        collectAction?.Disable();
         interactAction?.Disable();
         physicsInteractAction?.Disable();
         physicsRotateAction?.Disable();

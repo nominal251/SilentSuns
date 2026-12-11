@@ -21254,6 +21254,11 @@ MonoBehaviour:
   planetManager: {fileID: 1902666199}
   statusText: {fileID: 589933236}
   surfaceLander: {fileID: 0}
+  cabinSections:
+  - {fileID: 212518855}
+  - {fileID: 1711813855281827836}
+  - {fileID: 1711813854501420796}
+  - {fileID: 1711813856215666929}
   requireObjectivesToReturn: 1
   launchDelay: 10
   effectsGroup: {fileID: 8198602535400912438, guid: 6ba1912214dcc834da469f647167fc39, type: 2}

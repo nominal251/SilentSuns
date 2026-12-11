@@ -9,6 +9,11 @@ public class ChaseEnemy : EnemyBase
     private float damageTimer = 0f;
     private void Update()
     {
+        if (PlayerInCabin())
+        {
+            damageTimer = 0;
+            return;
+        }
         agent.speed = moveSpeedHolder;
         agent.SetDestination(playerTransform.position);
         DamageLogic();

@@ -64,6 +64,9 @@ public class Sampler : Objective
         pendingStart = true;        // starts in Update once unpaused
     }
 
+    public override Transform TrackerTarget => stored > 0 && !analyzing ? transform : null;
+    public override string TrackerLabel => "Return sample to analyzer";
+
     public bool Collect()
     {
         if (!IsRunning) return false;

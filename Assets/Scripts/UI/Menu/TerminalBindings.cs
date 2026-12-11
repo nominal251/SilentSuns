@@ -102,6 +102,7 @@ namespace SilentSuns.Menu
 
         public static string Label(InputAction action, int index)
         {
+            if (action.name == "Collect") return "COLLECT SAMPLE / CARRY DRILL";
             if (action.name == "Physics Interact") return "PICK UP / DROP";
             if (action.name == "Physics Rotate") return "ROTATE HELD OBJECT";
             if (action.name == "Physics Extend")
@@ -116,6 +117,7 @@ namespace SilentSuns.Menu
             switch (action.name)
             {
                 case "Physics Interact": return "Pick up the object you are looking at. Press again to drop it.";
+                case "Collect": return "Take a surface sample or pick up the excavator. Press again to put the excavator down.";
                 case "Physics Rotate": return "Hold and move the mouse or right stick to turn the held object. The camera stays still.";
                 case "Physics Extend": return "Move the held object closer or farther. Scroll for small steps, or hold a key or controller button.";
                 default: return "This binding applies both on foot and in ship. ESC cancels rebinding.";
@@ -125,7 +127,7 @@ namespace SilentSuns.Menu
         public static string MovementContext(InputAction action, int index)
         {
             // PlayerMovement ignores vertical movement on foot and sprint in zero gravity.
-            if (action.name == "Sprint" || action.name == "Jump") return "ON FOOT";
+            if (action.name == "Collect" || action.name == "Sprint" || action.name == "Jump") return "ON FOOT";
             if (action.name == "Roll" || action.name == "Reorient") return "IN SHIP";
             if (action.name == "Move")
                 return action.bindings[index].name == "up" || action.bindings[index].name == "down" ?

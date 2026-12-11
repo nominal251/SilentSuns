@@ -12,6 +12,39 @@ public class Lander : MonoBehaviour
     public TextMeshPro statusText;
     public LanderSurface surfaceLander;
 
+    [SerializeField] private MeshRenderer[] cabinSections = {};
+    private static Lander landedCabin;
+
+    public static bool Shelters(Vector3 point)
+    {
+        if (!landedCabin) return false;
+        foreach (var section in landedCabin.cabinSections)
+            if (section && section.gameObject.activeInHierarchy &&
+                section.localBounds.Contains(section.transform.InverseTransformPoint(point))) return true;
+        return false;
+    }
+
+    private void SetCabinLanded(bool landed)
+    {
+        if (landed) landedCabin = this;
+        else if (landedCabin == this) landedCabin = null;
+        foreach (var section in cabinSections)
+        {
+            if (!section) continue;
+            var obstacle = section.GetComponent<UnityEngine.AI.NavMeshObstacle>();
+            if (!obstacle && landed)
+            {
+                obstacle = section.gameObject.AddComponent<UnityEngine.AI.NavMeshObstacle>();
+                obstacle.shape = UnityEngine.AI.NavMeshObstacleShape.Box;
+                obstacle.center = section.localBounds.center;
+                obstacle.size = section.localBounds.size;
+                obstacle.carving = true;
+                obstacle.carveOnlyStationary = false;
+            }
+            if (obstacle) obstacle.enabled = landed;
+        }
+    }
+
     [Header("Launch")]
     [SerializeField] private bool requireObjectivesToReturn = true;
     [SerializeField, Min(0f)] private float launchDelay = 3f;
@@ -124,6 +157,7 @@ public class Lander : MonoBehaviour
     private void HandleSurfaceEntered()
     {
         ReleaseButton();
+        SetCabinLanded(true);
         PlaySound(touchdownSound);
         onLanderLand?.Invoke();
 
@@ -151,6 +185,7 @@ public class Lander : MonoBehaviour
         StopAllCoroutines();
         ReleaseButton();
         UnhookObjectives();
+        SetCabinLanded(false);
         surfaceLander = null;
         launching = false;
         objectivesComplete = false;

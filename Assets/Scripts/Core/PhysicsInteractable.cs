@@ -17,6 +17,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
     private bool gravityBefore;
     private CollisionDetectionMode modeBefore;
     private RigidbodyInterpolation interpBefore;
+    public bool IsCarried => hand != null;
     public bool pickupAllowed = true;
     private readonly List<(Collider item, Collider carrier)> ignoredContacts = new();
 

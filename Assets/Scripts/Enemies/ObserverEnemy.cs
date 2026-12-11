@@ -59,6 +59,12 @@ public class ObserverEnemy : EnemyBase
 
     void Update()
     {
+        if (PlayerInCabin())
+        {
+            if (isGrasped) UnGraspPlayer();
+            isMoving = false; killTimer = 0; enemyState = EnemyState.Stalk;
+            return;
+        }
         //Debug.Log(enemyState);
 
         while (enemyState == EnemyState.Stunned)
@@ -82,7 +88,7 @@ public class ObserverEnemy : EnemyBase
 
     void FixedUpdate()
     {
-        if (enemyState == EnemyState.Grasp && isMoving)
+        if (!PlayerInCabin() && enemyState == EnemyState.Grasp && isMoving)
         {
             elapsedTimer += Time.deltaTime;
             float t = Mathf.Clamp01(elapsedTimer / raiseTime); //clamping so we dont fly into oblivion
@@ -129,7 +135,7 @@ public class ObserverEnemy : EnemyBase
                 enemyState = EnemyState.Hunt;
             }
 
-            if (DistanceToPlayer() <= 5) //if at any point you are close enough, you are grasped and we exit out of this block
+            if (enemySight && DistanceToPlayer() <= 5) //if at any point you are close enough, you are grasped and we exit out of this block
             {
                 enemyState = EnemyState.Grasp;
                 ResetGrasp();

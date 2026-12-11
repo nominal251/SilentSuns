@@ -13,6 +13,9 @@ public abstract class Objective : MonoBehaviour
 
     // The survey objective uses the planet name for its title.
     public virtual string Title => title;
+    public virtual Transform TrackerTarget => transform;
+    public virtual string TrackerLabel => Title;
+    public virtual bool PrioritizeOnTracker => false;
     public string Description => description;
     public bool TriggersOnStart => triggersOnStart;
     public int Phases => phases;

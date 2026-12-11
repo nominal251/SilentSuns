@@ -148,6 +148,34 @@ public class ExcavationDrillObjective : Objective
             FinishExcavation();
     }
 
+    public override bool PrioritizeOnTracker => physicsInteractable && physicsInteractable.IsCarried;
+    public override string TrackerLabel => PrioritizeOnTracker
+        ? (sampleRetrieved ? "Return drill to deposit" : "Carry drill to dig site") : GetProgressText();
+    public override Transform TrackerTarget
+    {
+        get
+        {
+            if (!PrioritizeOnTracker) return transform;
+            if (sampleRetrieved) return depositSwitch ? depositSwitch.transform : transform;
+            Collider closest = null;
+            float best = float.PositiveInfinity;
+            if (placementZones == null) return null;
+            foreach (var zone in placementZones)
+            {
+                if (!zone || !zone.enabled || !zone.gameObject.activeInHierarchy) continue;
+                float distance = (zone.bounds.center - transform.position).sqrMagnitude;
+                if (distance < best) { best = distance; closest = zone; }
+            }
+            return closest ? closest.transform : null;
+        }
+    }
+
+    public void PlaceIfAtSite()
+    {
+        if (IsRunning && state == DrillState.Inactive && !sampleRetrieved && IsInsidePlacementZone())
+            PlaceDrill();
+    }
+
     public override string GetProgressText()
     {
         if (IsComplete)

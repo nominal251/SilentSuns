@@ -19,6 +19,11 @@ public class WormScript : EnemyBase
 
     void Update()
     {
+        if (PlayerInCabin())
+        {
+            timer = 0;
+            return;
+        }
         //Debug.Log(timer);
         if (enemyState == States.outOfGround)
         {
