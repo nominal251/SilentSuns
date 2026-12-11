@@ -20,6 +20,7 @@ public class MasterComputerStation : MonoBehaviour, Interactable
     private PlanetManager planets;
     private GameManager manager;
     private bool connected;
+    private float nextSurveyRefresh;
     private int openedFrame;
     private MasterComputerView view;
     private bool closing;
@@ -69,10 +70,11 @@ public class MasterComputerStation : MonoBehaviour, Interactable
         }
         if (!connected) return;
         if (planets == null) planets = FindFirstObjectByType<PlanetManager>();
-        if (planets != null)
+        if (planets != null && Time.unscaledTime >= nextSurveyRefresh)
         {
-            var list = planets.planets.Where(p => p != null && !p.isAnomaly).ToArray();
-            UI.SetSurvey(list.Count(p => p.gameObject.activeInHierarchy), list.Count(p => p.waveformComplete && p.compComplete), list.Length);
+            nextSurveyRefresh = Time.unscaledTime + .2f;
+            var list = planets.planets.Where(p => p != null && !p.isAnomaly && p.gameObject.activeInHierarchy).ToArray();
+            UI.SetSurvey(list.Length, list.Count(p => p.waveformComplete && p.compComplete), SurveyGuidance.NextStep(planets).ToUpperInvariant());
         }
         // Startup and power interruptions own the room lighting until gameplay resumes.
         if (!TerminalShipIntro.IsActive && !DerelictShipEvent.PowerInterrupted)
@@ -108,7 +110,7 @@ public class MasterComputerStation : MonoBehaviour, Interactable
     public void Interact(GameObject interactionSource)
     {
         if (!connected || !UI.Initialized || UI.InUse || closing || TerminalPause.BlocksGameplayInput) return;
-        TerminalToolInput.Begin(this, EndUse, RequestExit);
+        TerminalToolInput.Begin(this, EndUse, RequestExit, confine: true);
         if (view == null) view = gameObject.AddComponent<MasterComputerView>();
         view.Begin(display.Screen);
         openedFrame = Time.frameCount;

@@ -8,6 +8,8 @@ namespace SilentSuns.Menu
     {
         public TMP_FontAsset font;
         public Sprite shuttle;
+        public GameObject shipModel;
+        public Shader hullShader;
         public AudioClip disconnected;
         public TextAsset credits;
         public Material crtMaterial;

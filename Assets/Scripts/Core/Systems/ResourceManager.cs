@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class ResourceManager : MonoBehaviour
@@ -18,6 +19,10 @@ public class ResourceManager : MonoBehaviour
     public float OxygenCapacity => Mathf.Max(0, startingOxygenSeconds);
     public int ShipParts { get; private set; }
     public float ParanormalEnergy { get; private set; }
+    public enum HullSection { Unlocated, Navigation, Habitation, Cryo, Radiators, Reactor, Structure }
+    private readonly List<HullSection> hullImpacts = new List<HullSection>();
+    public bool SectionDamaged(HullSection section) => hullImpacts.Contains(section);
+
     public int HullPips { get; private set; }
     public int MaxHullPips => maxHullPips;
     public bool IsOxygenDepleted => OxygenSeconds <= 0f;
@@ -39,6 +44,7 @@ public class ResourceManager : MonoBehaviour
         OxygenSeconds = Mathf.Max(0f, startingOxygenSeconds);
         ShipParts = startingShipParts;
         ParanormalEnergy = Mathf.Max(0f, startingParanormalEnergy);
+        hullImpacts.Clear();
         HullPips = maxHullPips;
         oxygenDepletedRaised = OxygenSeconds <= 0f;
         ResourcesChanged?.Invoke();
@@ -118,11 +124,14 @@ public class ResourceManager : MonoBehaviour
         NotifyResourcesChanged();
     }
 
-    public void ApplyHullDamage(int pips = 1)
+    public void ApplyHullDamage(int pips = 1) => ApplyHullDamageAtSection(HullSection.Unlocated, pips);
+
+    public void ApplyHullDamageAtSection(HullSection section, int pips = 1)
     {
         if (pips <= 0) return;
         int previous = HullPips;
-        HullPips = Mathf.Clamp(HullPips - pips, 0, maxHullPips);
+        HullPips = Mathf.Max(0, HullPips - pips);
+        for (int i = HullPips; i < previous; i++) hullImpacts.Add(section);
         if (previous != HullPips)
             HullChanged?.Invoke(HullPips, maxHullPips);
     }
@@ -134,6 +143,7 @@ public class ResourceManager : MonoBehaviour
             return false;
 
         ShipParts -= shipPartsPerHullPip;
+        if (hullImpacts.Count > 0) hullImpacts.RemoveAt(0);
         HullPips = Mathf.Min(maxHullPips, HullPips + 1);
         NotifyResourcesChanged();
         HullChanged?.Invoke(HullPips, maxHullPips);

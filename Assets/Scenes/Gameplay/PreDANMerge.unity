@@ -14612,6 +14612,7 @@ GameObject:
   - component: {fileID: 1121937803}
   - component: {fileID: 1121937805}
   - component: {fileID: 1121937804}
+  - component: {fileID: 744288310002}
   m_Layer: 0
   m_Name: Camera
   m_TagString: Untagged
@@ -19058,6 +19059,7 @@ GameObject:
   - component: {fileID: 1465282992}
   - component: {fileID: 1465282994}
   - component: {fileID: 1465282993}
+  - component: {fileID: 744288310001}
   m_Layer: 0
   m_Name: Camera
   m_TagString: Untagged
@@ -24379,6 +24381,7 @@ GameObject:
   - component: {fileID: 1920799891}
   - component: {fileID: 1920799893}
   - component: {fileID: 1920799892}
+  - component: {fileID: 744288310000}
   m_Layer: 0
   m_Name: Camera
   m_TagString: Untagged
@@ -29678,3 +29681,48 @@ MonoBehaviour:
   commands:
   - label: PREPARE CRYO
     button: {fileID: 4170078813923749780}
+--- !u!114 &744288310000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1920799890}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4965021b299743ecb0ab4e09fe6c883b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  instrument: 0
+  planets: {fileID: 1902666199}
+  cryo: {fileID: 63704306}
+--- !u!114 &744288310001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1465282991}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4965021b299743ecb0ab4e09fe6c883b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  instrument: 1
+  planets: {fileID: 1902666199}
+  cryo: {fileID: 63704306}
+--- !u!114 &744288310002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1121937802}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4965021b299743ecb0ab4e09fe6c883b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  instrument: 2
+  planets: {fileID: 1902666199}
+  cryo: {fileID: 63704306}

@@ -31,7 +31,7 @@ public class ObjectiveTracker : MonoBehaviour
         {
             // Keep objectives on their planets so future map markers use the right positions.
             surveys[i] = planets[i].gameObject.AddComponent<PlanetSurveyObjective>();
-            surveys[i].SetPlanet(planets[i], i + 1);
+            surveys[i].SetPlanet(planets[i]);
             objectiveSystem.Register(surveys[i]);
         }
         objectiveSystem.AllObjectivesCompleted += SurveyComplete;
@@ -92,10 +92,10 @@ public class ObjectiveTracker : MonoBehaviour
 
     private void RefreshText()
     {
-        string[] lines = new string[4];
-        for (int i = 0; i < surveys.Length; i++)
-            lines[i] = surveys[i] != null ? surveys[i].GetProgressText() : "PLANET " + (i + 1) + " NOT LOCATED";
-        objText.text = "Bodies Surveyed:\n" + string.Join("\n", lines);
+        var log = new System.Text.StringBuilder();
+        foreach (var entry in surveys)
+            if (entry && entry.Located) log.Append('\n').Append(entry.GetProgressText());
+        objText.text = log.Length == 0 ? "SURVEY LOG\nNo contacts entered." : "SURVEY LOG" + log;
     }
 
     private void OnDestroy()

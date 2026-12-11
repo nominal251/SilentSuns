@@ -9,6 +9,10 @@ public class CryoStation : MonoBehaviour
     public string victoryScene;
 
     private bool wasComplete;
+    private void Start()
+    {
+        if (cryoButton) cryoButton.SetConsoleAvailability(() => this && planetManager && SystemComplete(), "CRYO LOCKED");
+    }
 
     void Update()
     {
@@ -26,11 +30,13 @@ public class CryoStation : MonoBehaviour
             if (planetManager.HasNextSystem)
                 planetManager.AdvanceToNextSystem();
             else
+            {
                 SceneManager.LoadScene(victoryScene);
+            }
         }
     }
 
-    bool SystemComplete()
+    public bool SystemComplete()
     {
         // A system with no planets must not count as complete
         if (planetManager.planets.Count == 0)

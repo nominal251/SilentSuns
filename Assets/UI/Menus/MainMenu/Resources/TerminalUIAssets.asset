@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: SilentSuns.Menu::SilentSuns.Menu.TerminalUIAssets
   font: {fileID: 11400000, guid: 83e81fbb3a0ca5a41ba628f3cf7520d5, type: 2}
   shuttle: {fileID: 21300000, guid: 6d6cfd5b90998934f8405042577cf454, type: 3}
+  shipModel: {fileID: 919132149155446097, guid: 8830645727c37fa439cc7aefe44f3f94, type: 3}
+  hullShader: {fileID: 4800000, guid: 967b8e7f13c37b1498251bb4bb057246, type: 3}
   disconnected: {fileID: 8300000, guid: e15afd905afd5564fb594f0c8539e1be, type: 3}
   credits: {fileID: 4900000, guid: d3a36a05a6a2f044da42ef1833bfe7bb, type: 3}
   crtMaterial: {fileID: 2100000, guid: fbfc680a4568da144b4d2e948cf68d3b, type: 2}

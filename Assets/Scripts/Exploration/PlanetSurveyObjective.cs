@@ -4,13 +4,12 @@ using UnityEngine;
 public class PlanetSurveyObjective : Objective
 {
     [SerializeField] private Planet planet;
-    [SerializeField] private int planetNumber = 1;
-    public override string Title => planet != null ? planet.name : "Planet survey";
+    public bool Located => planet && planet.gameObject.activeInHierarchy;
+    public override string Title => Located ? planet.name : "Planet survey";
 
-    public void SetPlanet(Planet target, int number)
+    public void SetPlanet(Planet target)
     {
         planet = target;
-        planetNumber = number;
     }
 
     // The ship tracker calls this after checking pause and startup, not during the menu.
@@ -22,8 +21,7 @@ public class PlanetSurveyObjective : Objective
 
     public override string GetProgressText()
     {
-        if (planet == null || !planet.gameObject.activeInHierarchy)
-            return "PLANET " + planetNumber + " NOT LOCATED";
+        if (!Located) return string.Empty;
         return planet.name + "- Signal Scan: [" + (planet.waveformComplete ? "X" : " ") +
             "] - Comp Scan: [" + (planet.compComplete ? "X" : " ") + "]";
     }
