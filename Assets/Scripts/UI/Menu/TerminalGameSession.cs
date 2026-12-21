@@ -133,6 +133,7 @@ namespace SilentSuns.Menu
             var session = EnsureSession();
             session.failurePending = false;
             session.events.Suspended = true;
+            SurveyReceipt.Clear();
             session.game.ReturnToBoot();
             // StartNewRun resets resources. Its RunStarted event clears event history.
             session.sceneAlreadyLoading = true;

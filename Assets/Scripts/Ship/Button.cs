@@ -3,6 +3,7 @@ using UnityEngine.Events;
 
 public class Button : MonoBehaviour, Interactable
 {
+    internal float ClickGain { get; set; } = 1f;
     [SerializeField] private AudioClip pressClip;
     private AudioSource pressAudio;
 
@@ -229,7 +230,7 @@ public class Button : MonoBehaviour, Interactable
     {
         if (!pressClip) return;
         if (!pressAudio) pressAudio = ShipPanelAudio.CreateEmitter(this);
-        pressAudio.PlayOneShot(pressClip, volume);
+        pressAudio.PlayOneShot(pressClip, volume * ClickGain);
     }
 
     public void StopInteract()

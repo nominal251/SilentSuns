@@ -7,6 +7,9 @@ namespace SilentSuns.Menu
     public class MasterComputerDisplay : MonoBehaviour
     {
         [SerializeField] private Renderer screen;
+        [SerializeField] private bool archiveTerminal;
+        [SerializeField] private Shader archiveSpillShader;
+        private TerminalShipScreenLight archiveSpill;
         [Range(0, 1)] [SerializeField] private float effectStrength = .6f;
         [SerializeField] private Texture startupFace;
         [Range(0, 1)] [SerializeField] private float intrusionChance = .001f;
@@ -24,6 +27,7 @@ namespace SilentSuns.Menu
         private static int nextScreen;
 
         public void Configure(Renderer surface) => screen = surface;
+        public void ConfigureArchive(Renderer surface) { screen = surface; archiveTerminal = true; }
         public void ConfigureStartup(Texture image) => startupFace = image;
 
         private void Awake()
@@ -55,22 +59,38 @@ namespace SilentSuns.Menu
             SourceCamera.allowHDR = false;
             SourceCamera.depth = -30;
             Texture = new RenderTexture(1920, 1080, 24, RenderTextureFormat.ARGB32) { name = "Master computer screen", antiAliasing = 2 };
+            if (archiveTerminal)
+            {
+                // The casing samples a diffuse version of the light actually on the glass.
+                Texture.antiAliasing = 1;
+                Texture.useMipMap = true;
+                Texture.autoGenerateMips = true;
+            }
             Texture.Create();
             SourceCamera.targetTexture = Texture;
             canvas.worldCamera = SourceCamera;
-            UI = content.AddComponent<MasterComputerUI>();
-            UI.ConfigureStartup(startupFace, intrusionChance);
+            if (archiveTerminal) content.AddComponent<SurveyReceipt>().Attach(this);
+            else
+            {
+                UI = content.AddComponent<MasterComputerUI>();
+                UI.ConfigureStartup(startupFace, intrusionChance);
+            }
             content.AddComponent<MasterComputerRaycaster>().Display = this;
             EffectMaterial = new Material(TerminalUIAssets.Current.crtMaterial);
             EffectMaterial.name = "Master computer CRT (instance)";
             EffectMaterial.mainTexture = Texture;
-            EffectMaterial.SetFloat("_ShipOverlay", 1);
             EffectMaterial.SetFloat("_GlassTile", ShipGlassWear.PatternFor(screen.transform));
+            EffectMaterial.SetFloat("_ShipOverlay", 1);
             EffectMaterial.SetFloat("_GameplayBlend", 0);
             EffectMaterial.SetFloat("_ContentFit", 1);
             EffectMaterial.SetFloat("_Persistence", 0);
             EffectMaterial.SetFloat("_Dormant", 0);
             EffectMaterial.SetFloat("_Power", 0);
+            if (archiveTerminal && archiveSpillShader)
+            {
+                archiveSpill = new TerminalShipScreenLight(screen, archiveSpillShader, Texture, Texture2D.blackTexture,
+                    screen.transform.TransformVector(Vector3.right), screen.transform.TransformVector(Vector3.up));
+            }
             previousMaterial = screen.sharedMaterial;
             screen.sharedMaterial = EffectMaterial;
             nextFault = Time.unscaledTime + 7;
@@ -78,10 +98,27 @@ namespace SilentSuns.Menu
 
         private void LateUpdate()
         {
-            if (UI == null) return;
+            if (!EffectMaterial) return;
             var profile = TerminalUIAssets.Current.crtSettings;
             float strength = effectStrength * GamePreferences.CRTIntensity;
             bool still = GamePreferences.ReducedMotion || TerminalPause.BlocksGameplayInput || TerminalSettings.EffectsSuspended;
+            if (archiveTerminal)
+            {
+                EffectMaterial.SetFloat("_Power", 1);
+                EffectMaterial.SetFloat("_SignalLevel", 1);
+                EffectMaterial.SetFloat("_ClearDisplay", TerminalSettings.EffectsSuspended ? 1 : 0);
+                // End-of-flight monitor. Keep the player's CRT preference and the original glass hit coordinates.
+                EffectMaterial.SetFloat("_ScanStrength", Mathf.Min(.62f, profile.scanlines * strength * 1.34f));
+                EffectMaterial.SetFloat("_Convergence", profile.convergence * strength * 2.4f);
+                EffectMaterial.SetFloat("_ScanLines", Mathf.Min(240f, profile.scanLineCount));
+                EffectMaterial.SetFloat("_Glow", profile.glow * strength * 1.45f);
+                EffectMaterial.SetFloat("_Curvature", 0);
+                EffectMaterial.SetFloat("_Vignette", profile.vignette * strength);
+                EffectMaterial.SetFloat("_Noise", still ? 0 : profile.noise * strength * .25f);
+                EffectMaterial.SetFloat("_DisplayTime", still ? 0 : Time.unscaledTime);
+                return;
+            }
+            if (!UI) return;
             float now = Time.unscaledTime;
             if (still || !UI.InUse || !UI.Ready || UI.Transitioning)
             {
@@ -140,9 +177,10 @@ namespace SilentSuns.Menu
         public bool TryGetContentPoint(Vector2 pointer, out Vector2 point)
         {
             point = default;
-            if (UI == null || !UI.InUse || !UI.Ready || TerminalPause.BlocksGameplayInput || Camera.main == null) return false;
+            if (!Camera.main || TerminalTransition.IsActive) return false;
+            if (!archiveTerminal && (UI == null || !UI.InUse || !UI.Ready || TerminalPause.BlocksGameplayInput)) return false;
             Ray ray = Camera.main.ScreenPointToRay(pointer);
-            if (!glass.TryGetUV(ray, 5f, out var uv)) return false;
+            if (!glass.TryGetUV(ray, archiveTerminal ? Mathf.Infinity : 5f, out var uv)) return false;
             Vector2 centered = uv * 2 - Vector2.one;
             float curvature = TerminalSettings.EffectsSuspended ? 0 : EffectMaterial.GetFloat("_Curvature");
             centered *= 1 + curvature * Mathf.Pow(centered.sqrMagnitude * .5f, 2);
@@ -151,8 +189,11 @@ namespace SilentSuns.Menu
             return true;
         }
 
+        public void SetArchiveSpill(float invitation) => archiveSpill?.SetInvitation(invitation);
+
         private void OnDestroy()
         {
+            archiveSpill?.Dispose();
             if (screen != null) screen.sharedMaterial = previousMaterial;
             if (SourceCamera != null) SourceCamera.targetTexture = null;
             if (Texture != null) { Texture.Release(); Destroy(Texture); }

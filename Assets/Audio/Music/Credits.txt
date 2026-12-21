@@ -26,3 +26,9 @@ Sanity Unravels is available for use in games with the credit above.
 White Bat Audio's terms prohibit separate soundtrack distribution and
 re-releasing its music as another music product.
 https://whitebataudio.com/pages/faq
+
+
+Victory screen music
+
+Starlight: Victory is a derivative remix of Airy and Victory by SRG774, Sparkling Cosmic Dust by Zane Little Music, Observing the Star by yd and Heavenly Loop by isaiah658 (OpenGameArt.org, CC0 1.0 Universal).
+The full recording URLs and license are in Assets/StreamingAssets/Starlight-Victory-Credits.txt, included in player builds. In game, open Operator Guide > Credits.

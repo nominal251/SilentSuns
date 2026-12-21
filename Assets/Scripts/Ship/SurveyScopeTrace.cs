@@ -77,6 +77,17 @@ public sealed class SurveyScopeTrace : MonoBehaviour
         plate.Apply(false);
     }
 
+    public Planet Carrier;
+    private void Update(){
+       if(finder || !plate || !Carrier)return;
+       System.Array.Copy(background,pixels,pixels.Length);
+       int prev=50;
+       for(int x=4;x<342;x++){
+           int y=50+Mathf.RoundToInt(Mathf.Min(33,16*Carrier.sineMag)*Mathf.Sin((x-4)*Carrier.sineFreq/34+Carrier.sineOffset-2*Time.time));
+           if(x>4) Line(x-1,prev,x,y,new Color32(245,205,122,255));prev=y;
+       }
+       plate.SetPixels32(pixels);plate.Apply(false);
+    }
     private void DrawEtching()
     {
         if (!finder)
@@ -87,7 +98,7 @@ public sealed class SurveyScopeTrace : MonoBehaviour
                 Line(x, 8, x, i % 4 == 0 ? 22 : 14, Etch);
             }
             Line(4, 8, 341, 8, Etch);
-            Line(4, 50, 341, 50, new Color32(218, 180, 116, 255));
+            Line(4,50,341,50,new Color32(51,79,126,255));
             return;
         }
 

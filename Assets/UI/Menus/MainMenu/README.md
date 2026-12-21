@@ -167,3 +167,9 @@ The event adds up to four temporary redacted logs. Selecting one returns a read 
 Each redacted file keeps its own failure pattern: 01 streams, 02 repeats blocks, 03 carries an unrecognized script using the Ataribesh font by Ender Smith, and 04 takes over the display with repeating, damaged Ataribesh packets over faint terminal interference. File 03 uses three larger message lines. File 04 switches immediately to red and near-black. Fixed rows of alien lettering repeat with missing fragments, faint signal echoes, and audio-reactive tearing. No element zooms or grows. At the event end, horizontal sync slips intensify, a smaller I SEE YOU appears among the corrupted lettering as the whole display fades toward black, then collapses with the raster into a thin line, holds black briefly, and the normal archive opens vertically back into view. Reduced Motion holds the lettering still and omits the distortion and pinch. Audio peaks also trigger independent, randomized alien-letter substitutions in filenames and headings; warning explanations remain readable. These effects never change stored log text. Font files and the license are in Assets/UI/Fonts/Ataribesh. Pause holds audio and movement. The dropout ignores new read attempts, pauses with the game, and returns to the last readable log.
 
 Sound sources and processing details: `Assets/Audio/SFX/MasterComputer/DataCorruption/Sources.json`. The supplied dial-up clip is labeled AI-generated on Pixabay.
+
+
+## Victory screen music
+
+Starlight: Victory is a derivative remix of Airy and Victory by SRG774, Sparkling Cosmic Dust by Zane Little Music, Observing the Star by yd and Heavenly Loop by isaiah658 (OpenGameArt.org, CC0 1.0 Universal).
+The full recording URLs and license are in Assets/StreamingAssets/Starlight-Victory-Credits.txt, included in player builds. In game, open Operator Guide > Credits.

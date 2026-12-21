@@ -20,6 +20,7 @@ Shader "Silent Suns/Terminal CRT"
         _ScanLines ("Scan line count", Float) = 360
         _PhosphorStrength ("Shadow mask", Float) = 0.14
         _Glow ("Phosphor glow", Float) = 0.16
+        _InkFocus ("Reverse video focus", Float) = 0
         _Persistence ("Persistence", Float) = 0.035
         _Vignette ("Corner falloff", Float) = 0.1
         _Convergence ("Edge convergence", Float) = 0.2
@@ -66,7 +67,7 @@ Shader "Silent Suns/Terminal CRT"
             half4 _ArchiveTint;
             float4 _MainTex_TexelSize, _DisturbanceRegion;
             float _Power, _RespectSourceAlpha, _ContentFit;
-            float _Curvature, _ScanStrength, _ScanLines, _PhosphorStrength, _Glow, _Persistence;
+            float _InkFocus, _Curvature, _ScanStrength, _ScanLines, _PhosphorStrength, _Glow, _Persistence;
             float _Vignette, _Convergence, _Noise, _Flicker, _DisplayTime;
             float _InterferenceStrength, _Disturbance, _DiagnosticGlitch, _Warmup;
             float _DisplayBrightness, _DisplayContrast, _ClearDisplay;
@@ -196,6 +197,9 @@ Shader "Silent Suns/Terminal CRT"
                 screen = lerp(screen, max(screen, neighbors * 0.75), 0.025);
                 half3 old = SAMPLE_TEXTURE2D(_PreviousTex, sampler_PreviousTex, uv).rgb;
                 screen += max(old - center, 0) * _Persistence;
+                // Keep small dark strokes legible on the light footer and selection band.
+                half lightGround = smoothstep(.13, .40, neighbors.g);
+                screen = max(0, screen - _InkFocus * lightGround * max(neighbors - center, 0));
 
                 // Resolve each beam across at least 2.5 pixels, avoiding shimmer on smaller windows.
                 float screenHeight = rcp(max(length(float2(ddx(input.uv.y),ddy(input.uv.y))),.00001));

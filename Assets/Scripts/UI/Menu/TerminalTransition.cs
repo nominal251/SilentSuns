@@ -10,6 +10,8 @@ namespace SilentSuns.Menu
     {
         private static TerminalTransition instance;
         private CanvasGroup cover;
+        private bool enteringVictory;
+        public static bool EnteringVictory => instance && instance.enteringVictory;
         public static bool IsActive => instance != null;
         public static string RestoreError { get; private set; }
 
@@ -19,6 +21,7 @@ namespace SilentSuns.Menu
                 return;
             if (scene == "MainMenu") TerminalMenu.PrepareReturn();
             CreateCover();
+            instance.enteringVictory = scene == "VictoryScene";
             instance.StartCoroutine(instance.Handoff(scene, beforeLoad));
         }
 

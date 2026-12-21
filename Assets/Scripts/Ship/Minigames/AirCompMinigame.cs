@@ -16,11 +16,14 @@ public class AirCompMinigame : Objective, IMinigame
 
     private bool hudWasActive;
 
-    private List<int> cuts = new List<int>();
+    private readonly string[] gases = { "O2", "Ar", "H2", "CO2", "He", "CH4", "N2", "SO2" };
+    private readonly float[] abundance = new float[8];
+    private bool measured;
 
     [SerializeField] private int numCorrect;
+    private Planet planet;
     private MinigameManager minigameManager;
-    private List<int> percentForBar = new List<int>();
+
     public List<int> correctOrder = new List<int>();
 
     public List<Color> normalColors = new List<Color>();
@@ -58,15 +61,15 @@ public class AirCompMinigame : Objective, IMinigame
         }
     }
 
-    public override string Title => "Analyze atmosphere";
-
     public override string GetProgressText() =>
         IsComplete ? "Air composition analysis complete" : "Analyze the air composition";
+
+    public override string TrackerLabel => "Air composition";
+    public override string Title => "Analyze atmosphere";
 
     public void StartMinigame()
     {
         HideHUD();
-        playerMovement.MinigameOnOff(); //turns camera rotation off
 
         Cursor.lockState = CursorLockMode.Confined;
         Cursor.visible = true;
@@ -75,16 +78,14 @@ public class AirCompMinigame : Objective, IMinigame
 
         bar.SetActive(true);
 
-        if (!status) BuildPanel();
+        planet = Planet.ForSurface(gameObject.scene.name);
         if (correctOrder.Count > 0) return;
+        ReadSample();
+        if (!status) BuildPanel();
         ResetColors();
         status.color = SurveyInstrumentPanel.Signal;
-        status.text = "0 / " + buttons.Count + " selected";
-
-        CreateBarValues();
-
+        status.text = "0 / " + correctOrder.Count + " selected";
         BarGenerator();
-        CreateSortedList();
     }
 
     protected override void OnObjectiveReset()
@@ -93,60 +94,46 @@ public class AirCompMinigame : Objective, IMinigame
         correctOrder.Clear();
     }
 
-    void CreateBarValues()
+    // Rank the same measurements that the ship and field record will file.
+    // Missing constituents are not invented to fill the rest of the spectrum.
+    private void ReadSample()
     {
-        // Keep trying until an attempt produces no duplicate cuts
-        while (!TryCreateBarValues()) { }
-    }
-
-    bool TryCreateBarValues()
-    {
-        cuts.Clear();
-        percentForBar.Clear();
-
-        int remaining = 100;
-        int currentValue = 0;
-
-        percentForBar.Add(currentValue);
-
-        for (int i = 0; i < 7; i++)
+        System.Array.Clear(abundance,0,abundance.Length);
+        if (planet)
         {
-            int cutsLeft = 8 - i;
-
-            int min = 5;
-            int max = Mathf.Min(22, remaining - (cutsLeft - 1) * 3);
-
-            int cut = Random.Range(min, max + 1);
-
-            if (cuts.Contains(cut))
+            foreach (string row in planet.Atmosphere.Split('\n'))
             {
-                return false; // duplicate, start over
+                int split=row.IndexOf('%');
+                if (split<=0 || !float.TryParse(row.Substring(0,split),
+                    System.Globalization.NumberStyles.Float,System.Globalization.CultureInfo.InvariantCulture,
+                    out float amount) || !(amount>0 && amount<=100)) continue;
+                string symbol=row.Substring(split+1).Trim();
+                if (symbol.Length==0) continue;
+                int slot=System.Array.IndexOf(gases,symbol);
+                if(slot<0)
+                {
+                    slot=System.Array.FindLastIndex(abundance,value=>value==0);
+                    if(slot<0) continue;
+                    gases[slot]=symbol;
+                }
+                abundance[slot]=amount;
             }
-
-            cuts.Add(cut);
-
-            currentValue += cut;
-            remaining -= cut;
-
-            percentForBar.Add(currentValue);
         }
-
-        // The last section is whatever is left, so it needs the same check
-        if (remaining < 3 || cuts.Contains(remaining))
+        measured=System.Array.Exists(abundance,v=>v>0);
+        // The standalone calibration bench has no planet. Use distinct reference
+        // bands there without writing synthetic values into a survey.
+        if(!measured)
         {
-            return false;
+            float[] reference={11,18,5,16,9,22,6,13};
+            reference.CopyTo(abundance,0);
         }
-
-        cuts.Add(remaining);
-        percentForBar.Add(100);
-
-        return true;
+        for(int i=0;i<abundance.Length;i++) if(abundance[i]>0) correctOrder.Add(i);
+        correctOrder.Sort((a,b)=>abundance[b].CompareTo(abundance[a]));
     }
 
     public void EndMinigame()
     {
         RestoreHUD();
-        playerMovement.MinigameOnOff(); //turns camera rotation back on
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -156,40 +143,16 @@ public class AirCompMinigame : Objective, IMinigame
         bar.SetActive(false);
     }
 
-    void CreateSortedList()
-    {
-        for (int i = 0; i < percentForBar.Count - 1; i++)
-        {
-            correctOrder.Add(i);
-        }
-
-        for (int i = 0; i < correctOrder.Count; i++)
-        {
-            for (int j = 0; j < correctOrder.Count - 1; j++)
-            {
-                int diffA = percentForBar[correctOrder[j] + 1] - percentForBar[correctOrder[j]];
-                int diffB = percentForBar[correctOrder[j + 1] + 1] - percentForBar[correctOrder[j + 1]];
-
-                if (diffA > diffB)
-                {
-                    int temp = correctOrder[j];
-                    correctOrder[j] = correctOrder[j + 1];
-                    correctOrder[j + 1] = temp;
-                }
-            }
-        }
-
-        correctOrder.Reverse();
-    }
-
-    private string Gas(int index) => ((char)('A' + index)).ToString();
+    private string Gas(int index) => measured ? gases[index] : ((char)('A'+index)).ToString();
+    private string KeyLabel(int index) => measured ? gases[index] : "BAND "+Gas(index);
 
     private void BuildPanel()
     {
         var original = sections[0].GetComponentInParent<Canvas>();
         var panel = SurveyInstrumentPanel.Mount(bar, camera.GetComponent<Camera>());
-        SurveyInstrumentPanel.Header(panel, "AIR COMPOSITION", new Color32(152, 190, 248, 255), () => minigameManager.EndIfActive(this));
-        SurveyInstrumentPanel.Label(panel, "Select bands from widest to narrowest.", 0, 112, 830, 40, 25, SurveyInstrumentPanel.Ink);
+        string title = planet && planet.IsAcidSprings ? "AIR   " + planet.Atmosphere.Replace("\n", " / ") : "AIR COMPOSITION";
+        SurveyInstrumentPanel.Header(panel, title, new Color32(152, 190, 248, 255), () => minigameManager.EndIfActive(this));
+        SurveyInstrumentPanel.Label(panel, measured ? "Select the gases from highest to lowest percentage." : "Select bands from widest to narrowest.", 0, 112, 830, 40, 25, SurveyInstrumentPanel.Ink);
         spectrum = SurveyInstrumentPanel.Plate(panel, "Spectrum", 0, 51, 820, 73, SurveyInstrumentPanel.Well).rectTransform;
         legends = new TMPro.TMP_Text[buttons.Count];
         gasMarkers = new TMPro.TMP_Text[sections.Count];
@@ -202,27 +165,37 @@ public class AirCompMinigame : Objective, IMinigame
             SurveyInstrumentGraphic.Fit(segment.transform, SurveyInstrumentGraphic.Motif.Band, 0, 0, 1, 1, normalColors[i]).Stretch();
             gasMarkers[i] = SurveyInstrumentPanel.Label(spectrum, Gas(i), 0, 0, 30, 36, 23, Color.black, TMPro.TextAlignmentOptions.Center);
             legends[i] = SurveyInstrumentPanel.StyleKey(buttons[i], panel, -309 + i % 4 * 206, -21 - i / 4 * 61,
-                189, 51, "GAS " + Gas(i), normalColors[i]);
+                189, 51, KeyLabel(i), normalColors[i]);
         }
         SurveyInstrumentPanel.Plate(panel, "Readout rule", 0, -126, 830, 2, SurveyInstrumentPanel.Face);
         status = SurveyInstrumentPanel.Label(panel, "", -95, -164, 640, 56, 24, SurveyInstrumentPanel.Signal);
         rankLights = new Image[buttons.Count];
-        for (int i = 0; i < rankLights.Length; i++)
+        for (int i = 0; i < correctOrder.Count; i++)
             rankLights[i] = SurveyInstrumentPanel.Plate(panel, "Rank lamp", 286 + i * 17, -164, 10, 18, SurveyInstrumentPanel.Face);
         original.gameObject.SetActive(false);
     }
 
     void BarGenerator()
     {
-        for (int i = 0; i < sections.Count; i++)
+        float start=-410;
+        for(int i=0;i<sections.Count;i++)
         {
-            float width = (percentForBar[i + 1] - percentForBar[i]) * 8.2f;
-            float center = -410 + percentForBar[i] * 8.2f + width * .5f;
-            var rect = (RectTransform)sections[i].transform;
-            rect.anchoredPosition = new Vector2(center, 0);
-            rect.sizeDelta = new Vector2(Mathf.Max(1, width - 2), 73);
-            gasMarkers[i].rectTransform.anchoredPosition = new Vector2(center, -24);
-            gasMarkers[i].color = SurveyInstrumentPanel.Ink;
+            var rect=(RectTransform)sections[i].transform;
+            bool present=abundance[i]>0;
+            sections[i].gameObject.SetActive(present);
+            gasMarkers[i].gameObject.SetActive(present);
+            if(!present) continue;
+            float width=abundance[i]*8.2f;
+            float center=start+width*.5f;
+            start+=width;
+            rect.anchoredPosition=new Vector2(center,0);
+            rect.sizeDelta=new Vector2(Mathf.Max(1,width-2),73);
+            // Keep trace concentrations to scale. Their names and exact values
+            // stay legible on the header even when a line is only a pixel wide.
+            gasMarkers[i].text=Gas(i);
+            gasMarkers[i].rectTransform.anchoredPosition=new Vector2(center,-22);
+            gasMarkers[i].gameObject.SetActive(width>=55);
+            gasMarkers[i].color=SurveyInstrumentPanel.Ink;
             gasMarkers[i].transform.SetAsLastSibling();
         }
     }
@@ -233,26 +206,36 @@ public class AirCompMinigame : Objective, IMinigame
         if (!selected || IsComplete || numCorrect >= correctOrder.Count) return;
         if (!int.TryParse(selected.name, out int choice)) return;
         int rank = correctOrder.IndexOf(choice);
-        if (rank < 0 || rank < numCorrect) return;
+        if (rank >= 0 && rank < numCorrect) return;
         int next = correctOrder[numCorrect];
-        if (selected.name != next.ToString())
+        if (choice<0 || choice>=abundance.Length) return;
+        if (abundance[choice]!=abundance[next])
         {
             numCorrect = 0;
             ResetColors();
             status.color = SurveyInstrumentPanel.Amber;
-            status.text = "Sequence reset. Start with the widest band.";
+            status.text = rank<0 ? Gas(choice)+" not detected. Try again." : Gas(choice)+" is too low. Start again.";
+            SurveyFeedback.Tone(this,"wrong");StartCoroutine(SurveyFeedback.Sweep(sections[choice].transform,false));StartCoroutine(SurveyFeedback.Sweep(selected.transform,false));
             return;
         }
+        if (choice!=next) // Equal measured concentrations may be selected in either order.
+        {
+            correctOrder[rank]=next;
+            correctOrder[numCorrect]=next=choice;
+        }
+        StartCoroutine(SurveyFeedback.Sweep(sections[next].transform,true));
+        SurveyFeedback.Tone(this,numCorrect+1==correctOrder.Count?"right":"band",1+numCorrect*.055f);
         legends[next].text = Gas(next) + "  [" + (numCorrect + 1) + "]";
         legends[next].color = SurveyInstrumentPanel.Signal;
         rankLights[numCorrect].color = normalColors[next];
         numCorrect++;
         status.color = SurveyInstrumentPanel.Signal;
-        status.text = numCorrect + " / " + buttons.Count + " selected";
-        if (numCorrect == buttons.Count)
+        status.text = numCorrect + " / " + correctOrder.Count + " selected";
+        if (numCorrect == correctOrder.Count)
         {
-            Complete();
-            minigameManager.EndIfActive(this);
+            if (planet && measured) planet.airAnalyzed = true;
+            status.text="AIR READING FILED";
+            Complete(); minigameManager.StartCoroutine(SurveyFeedback.Done(minigameManager,this,bar));
         }
     }
 
@@ -293,9 +276,9 @@ public class AirCompMinigame : Objective, IMinigame
     {
         for (int i = 0; i < buttons.Count; i++)
         {
-            legends[i].text = "GAS " + Gas(i);
+            legends[i].text = KeyLabel(i);
             legends[i].color = SurveyInstrumentPanel.Ink;
-            rankLights[i].color = SurveyInstrumentPanel.Face;
+            if (rankLights[i]) rankLights[i].color = SurveyInstrumentPanel.Face;
         }
     }
 

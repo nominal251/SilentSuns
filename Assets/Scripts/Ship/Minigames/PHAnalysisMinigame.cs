@@ -14,15 +14,27 @@ public class PHAnalysisMinigame : Objective, IMinigame
     private MinigameManager minigameManager;
     private bool hudWasActive;
 
+    private Planet planet;
     private int color = -1;
-    protected override void OnObjectiveReset() => color = -1;
+    private Slider scale;
+    private UnityEngine.UI.Button record;
+    private TMPro.TMP_Text positionLabel;
+    private Image preview;
+    private Texture2D spectrum;
+    private int target;
+    private int tolerance;
+    protected override void OnObjectiveReset()
+    {
+        color = -1;
+        if (scale) scale.SetValueWithoutNotify(50);
+    }
     private TMPro.TMP_Text reading;
     private static readonly int WavePhase = Shader.PropertyToID("_Phase");
     private Material liquidSurface;
-
     private void OnDestroy()
     {
         if (liquidSurface) Destroy(liquidSurface);
+        if (spectrum) Destroy(spectrum);
     }
 
     private void Update()
@@ -58,34 +70,44 @@ public class PHAnalysisMinigame : Objective, IMinigame
         }
     }
 
-    public override string Title => "Test sample acidity";
-
     public override string GetProgressText() =>
         IsComplete ? "pH analysis complete" : "Analyze the pH sample";
+
+    public override string TrackerLabel => "Water acidity";
+    public override string Title => "Test sample acidity";
 
     public void StartMinigame()
     {
         HideHUD();
-        playerMovement.MinigameOnOff(); //turns camera rotation off
         minigameManager.FrameBoard(camera, cameraToMinigame.transform, this);
         Cursor.lockState = CursorLockMode.Confined;
         Cursor.visible = true;
 
         phBar.SetActive(true);
-        if (color < 0) color = Random.Range(0, ScaleColors.Length);
+        planet = Planet.ForSurface(gameObject.scene.name);
+        // The dial has 100 positions. Only the calibrated 0–14 pH goes in the field notes.
+        color = planet ? Mathf.Clamp(planet.waterPH, 0, 14) : 2;
+        tolerance = planet ? Mathf.Clamp(planet.waterTestTolerance, 0, 10) : 2;
+        target = Division(color);
         if (reading == null) BuildPanel();
         reading.color = SurveyInstrumentPanel.Signal;
-        reading.text = "Match the color to the acidity level.";
+        reading.text = "Match the sample color, then record.";
         colorImage.color = ScaleColor(color);
+        scale.interactable = record.interactable = true;
+        ShowPosition(scale.value);
+        scale.Select();
+        SurveyFeedback.Tone(this,"cal");StartCoroutine(SurveyFeedback.Meter(reading.transform.parent));
     }
 
     public void EndMinigame()
     {
         RestoreHUD();
-        playerMovement.MinigameOnOff(); //turns camera rotation back on
         minigameManager.ReleaseView(this);
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
+        var events = EventSystem.current;
+        if (events && events.currentSelectedGameObject && events.currentSelectedGameObject.transform.IsChildOf(phBar.transform))
+            events.SetSelectedGameObject(null);
         phBar.SetActive(false);
     }
 
@@ -124,16 +146,34 @@ public class PHAnalysisMinigame : Objective, IMinigame
 
     public void CheckIfCorrect()
     {
-        var selected = EventSystem.current?.currentSelectedGameObject;
-        if (selected == null || !int.TryParse(selected.name, out int value) || IsComplete) return;
-        if (value == color)
+        if (!scale || !scale.isActiveAndEnabled || IsComplete) return;
+        int pick = (int)scale.value;
+        if (Mathf.Abs(pick - target) <= tolerance)
         {
+            if (planet) planet.measuredWaterPH = color;
+            reading.color = SurveyInstrumentPanel.Signal;
+            reading.text = "pH " + color + "   /   READING FILED";
+            scale.interactable = record.interactable = false;
+            SurveyFeedback.Tone(this, "right");
+            StartCoroutine(SurveyFeedback.Sweep(record.transform, true));
             Complete();
-            minigameManager.EndIfActive(this);
+            minigameManager.StartCoroutine(SurveyFeedback.Done(minigameManager, this, phBar));
             return;
         }
+
+        SurveyFeedback.Tone(this, "wrong");
+        StartCoroutine(SurveyFeedback.Sweep(record.transform, false));
         reading.color = SurveyInstrumentPanel.Amber;
-        reading.text = value < color ? "TRY A HIGHER pH" : "TRY A LOWER pH";
+        reading.text = pick < target ? "TRY A HIGHER pH" : "TRY A LOWER pH";
+        scale.Select();
+    }
+
+    private static int Division(int ph) => 1 + Mathf.RoundToInt(ph * 99f / 14);
+
+    private void ShowPosition(float value)
+    {
+        positionLabel.text = "INDEX   " + ((int)value).ToString("D3");
+        preview.color = spectrum.GetPixel((int)value - 1, 0);
     }
 
     private static readonly string[] ScaleColors =
@@ -151,11 +191,12 @@ public class PHAnalysisMinigame : Objective, IMinigame
     private void BuildPanel()
     {
         var original = colorImage.canvas;
-        var keys = phBar.GetComponentsInChildren<UnityEngine.UI.Button>(true);
         var panel = SurveyInstrumentPanel.Mount(phBar, camera.GetComponent<Camera>());
         SurveyInstrumentPanel.Header(panel, "SAMPLE ACIDITY", SurveyInstrumentPanel.Signal, () => minigameManager.EndIfActive(this));
         SurveyInstrumentPanel.Label(panel, "SAMPLE", -289, 100, 252, 38, 20, SurveyInstrumentPanel.Signal);
-        SurveyInstrumentPanel.Label(panel, "pH SCALE", 135, 100, 550, 38, 20, SurveyInstrumentPanel.Signal);
+        SurveyInstrumentPanel.Label(panel, "TEST STRIP", 135, 100, 550, 38, 20, SurveyInstrumentPanel.Signal, TMPro.TextAlignmentOptions.Center);
+        SurveyInstrumentPanel.Label(panel, "1", -125, 100, 44, 38, 20, SurveyInstrumentPanel.Ink, TMPro.TextAlignmentOptions.Center);
+        SurveyInstrumentPanel.Label(panel, "100", 395, 100, 44, 38, 20, SurveyInstrumentPanel.Ink, TMPro.TextAlignmentOptions.Center);
         var rim = SurveyInstrumentPanel.Plate(panel, "Sample frame", -289, -10, 252, 175, new Color32(67, 93, 104, 255));
         colorImage = SurveyInstrumentPanel.Plate(rim.transform, "Sample swatch", 0, 0, 246, 169, Color.white);
         var shader = Resources.Load<Shader>("AcidityWaterline");
@@ -168,16 +209,65 @@ public class PHAnalysisMinigame : Objective, IMinigame
             liquidSurface = new Material(shader);
             air.material = liquidSurface;
         }
-        foreach (var key in keys)
-        {
-            if (!int.TryParse(key.name, out var n) || n < 0 || n >= ScaleColors.Length) continue;
-            var tint = ScaleColor(n);
-            SurveyInstrumentPanel.StyleKey(key, panel, -90 + n % 5 * 113, 44 - n / 5 * 59, 100, 49, n.ToString(), Color.clear);
-            SurveyInstrumentPanel.Plate(key.transform, "Reference swatch", -29, 0, 21, 25, tint);
-        }
+        BuildScale(panel);
         SurveyInstrumentPanel.Plate(panel, "Readout rule", 0, -126, 830, 2, SurveyInstrumentPanel.Face);
         reading = SurveyInstrumentPanel.Label(panel, "", 0, -164, 830, 50, 27, SurveyInstrumentPanel.Signal);
         original.gameObject.SetActive(false);
+    }
+
+    private void BuildScale(RectTransform panel)
+    {
+        const float width = 520;
+        const float center = 135;
+        const float top = 30;
+        // Preserve all fifteen original liquid colors exactly at their calibration marks.
+        spectrum = new Texture2D(100, 1, TextureFormat.RGBA32, false)
+        {
+            name = "Water test strip", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+        };
+        for (int ph = 0; ph < ScaleColors.Length; ph++)
+        {
+            int mark = Division(ph);
+            if (ph > 0)
+            {
+                int left = Division(ph - 1);
+                Color a = ScaleColor(ph - 1), b = ScaleColor(ph);
+                for (int n = left; n <= mark; n++)
+                    spectrum.SetPixel(n - 1, 0, Color.Lerp(a, b, (n - left) / (float)(mark - left)));
+            }
+            float x = center + width * ((mark - 1f) / 99f - .5f);
+            SurveyInstrumentPanel.Plate(panel, "Calibration mark", x, -8, 2, 9, SurveyInstrumentPanel.Ink);
+
+        }
+        spectrum.Apply(false);
+
+        SurveyInstrumentPanel.Plate(panel, "Scale rim", center, top, width + 6, 66, SurveyInstrumentPanel.Face);
+        var strip = new GameObject("Color scale", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+        SurveyInstrumentPanel.Place(strip.rectTransform, panel, center, top, width, 60);
+        strip.texture = spectrum;
+        // At either end the cursor straddles the edge. Give the whole handle
+        // a hit area without changing the stops or stretching the colors.
+        strip.raycastPadding = new Vector4(-8, -5, -8, -5);
+        // Put the centers of texels 1 and 100 at the ends of the slider travel.
+        strip.uvRect = new Rect(.005f, 0, .99f, 1);
+        scale = strip.gameObject.AddComponent<Slider>();
+        scale.minValue = 1;
+        scale.maxValue = 100;
+        scale.wholeNumbers = true;
+        scale.value = 50;
+        var handle = SurveyInstrumentPanel.Plate(strip.transform, "Cursor", 0, 0, 9, 12, SurveyInstrumentPanel.Well);
+        var line = SurveyInstrumentPanel.Plate(handle.transform, "Indicator", 0, 0, 3, 68, Color.white);
+        scale.handleRect = handle.rectTransform;
+        scale.targetGraphic = line;
+
+        preview = SurveyInstrumentPanel.Plate(panel, "Selected color", -100, -75, 52, 40, Color.white);
+        positionLabel = SurveyInstrumentPanel.Label(panel, "", 60, -75, 230, 48, 27, SurveyInstrumentPanel.Ink);
+        var face = SurveyInstrumentPanel.Plate(panel, "Record reading", 302, -75, 190, 48, Color.white);
+        record = face.gameObject.AddComponent<UnityEngine.UI.Button>();
+        record.targetGraphic = face;
+        SurveyInstrumentPanel.StyleKey(record, panel, 302, -75, 190, 48, "RECORD", SurveyInstrumentPanel.Signal);
+        record.onClick.AddListener(CheckIfCorrect);
+        scale.onValueChanged.AddListener(ShowPosition);
     }
 
     void OnTriggerEnter(Collider collider)

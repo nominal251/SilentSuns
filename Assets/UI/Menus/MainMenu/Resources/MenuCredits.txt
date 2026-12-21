@@ -8,6 +8,16 @@ Dave Tassinari / Drew Prato / Hope Phillips
 Ian Ramage / Jack Hardy / Joseph Rossario
 Xavier Rosario
 
+Victory Screen Music
+Starlight: Victory
+Original audio by:
+- SRG774
+- Zane Little Music
+- yd
+- isaiah658
+Source: OpenGameArt.org
+License: CC0 1.0 Universal
+
 INTERFACE AUDIO
 Keyboard Soundpack #1: unicaegames / OpenGameArt / CC0
 Key_Press: Mediasaur / Freesound 788932 / CC0

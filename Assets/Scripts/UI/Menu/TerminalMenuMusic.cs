@@ -3,6 +3,7 @@ using UnityEngine;
 
 namespace SilentSuns.Menu
 {
+    [DisallowMultipleComponent]
     [RequireComponent(typeof(AudioSource))]
     public class TerminalMenuMusic : MonoBehaviour
     {
@@ -12,13 +13,15 @@ namespace SilentSuns.Menu
         [SerializeField, Min(0.1f)] private float fadeOutDuration = 0.9f;
         private AudioSource source;
         private Coroutine fadeRoutine;
-        private float envelope;
+        private static TerminalMenuMusic active;
 
         public float FadeOutDuration => fadeOutDuration;
 
-        private void Update()
+        public bool IsFading => fadeRoutine != null;
+
+        private void OnDisable()
         {
-            source.volume = envelope;
+            if (active == this) Stop();
         }
 
         private void Awake()
@@ -27,10 +30,11 @@ namespace SilentSuns.Menu
             source.volume = 0f;
         }
 
-        // Playback begins after electrical warm-up, with the saved mixer level already applied.
         public void Play()
         {
+            if (active && active != this) active.Stop();
             Stop();
+            active = this;
             GameAudio.ApplyVolumes();
             source.Play();
             fadeRoutine = StartCoroutine(Fade(musicLevel, fadeInDuration));
@@ -40,7 +44,7 @@ namespace SilentSuns.Menu
         {
             if (fadeRoutine != null) StopCoroutine(fadeRoutine);
             fadeRoutine = null;
-            envelope = 0f;
+            if (active == this) active = null;
             source.volume = 0f;
             source.Stop();
         }
@@ -55,14 +59,16 @@ namespace SilentSuns.Menu
         // Fade the source; the Music mixer slider remains independent of this envelope.
         private IEnumerator Fade(float target, float duration)
         {
-            float initial = envelope;
-            for (float elapsed = 0f; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+            float initial = source.volume;
+            float elapsed = 0f;
+            while (elapsed < duration)
             {
-                envelope = Mathf.SmoothStep(initial, target, elapsed / duration);
+                source.volume = Mathf.SmoothStep(initial, target, elapsed / duration);
                 yield return null;
+                // A synchronous scene load can put the whole loading stall in the first frame.
+                elapsed += Mathf.Min(Time.unscaledDeltaTime, .1f);
             }
-            envelope = target;
-            source.volume = envelope;
+            source.volume = target;
             if (target == 0f)
                 source.Stop();
             fadeRoutine = null;

@@ -11,8 +11,17 @@ public class SineUI : MonoBehaviour
     public TMP_Text UITextValues;
     public TMP_Text UITextMatch;
 
-    [HideInInspector]
-    public bool isMatched = false;
+    // Limit frequency error at both ends of the trace. A small dial error
+    // accumulates as phase across the scope, unlike a height adjustment.
+    private bool HeightAligned => Mathf.Abs(playerSine.magnitude - targetSine.magnitude) <= .035f;
+    private bool SpacingAligned => Mathf.Abs(playerSine.frequency - targetSine.frequency)
+        * playerSine.xLength * .5f <= .051f;
+    private bool PhaseAligned => Mathf.Abs(Mathf.DeltaAngle(playerSine.offset * Mathf.Rad2Deg,
+        targetSine.offset * Mathf.Rad2Deg)) <= .025f * Mathf.Rad2Deg;
+
+    // Confirm and the recording routine must see the current dials even between UI updates.
+    public bool isMatched => planetManager && planetManager.CurrentPlanet &&
+        HeightAligned && SpacingAligned && PhaseAligned;
 
     public string RejectedConfirm { get; set; }
 
@@ -20,6 +29,7 @@ public class SineUI : MonoBehaviour
     {
         // Leave room for all three rows within the instrument camera's overscan.
         UITextValues.rectTransform.anchoredPosition += new Vector2(0, .35f);
+        targetSine.SetReferencePen();
         UpdateTargetSineState();
         UpdateText();
     }
@@ -30,7 +40,7 @@ public class SineUI : MonoBehaviour
         float span = Mathf.Max(2.8f, Mathf.Abs(playerSine.magnitude));
         if (targetSine.gameObject.activeSelf) span = Mathf.Max(span, Mathf.Abs(targetSine.magnitude));
         playerSine.DisplayGain = targetSine.DisplayGain = 1.85f / span;
-        CheckMatch();
+
         UpdateText();
         if (RejectedConfirm != null) UITextMatch.text = RejectedConfirm;
     }
@@ -43,6 +53,7 @@ public class SineUI : MonoBehaviour
             targetSine.gameObject.SetActive(false);
     }
 
+    string Dial(float x,bool valid)=>valid?"<color=#89ffcb>"+x.ToString("F2")+"</color>":x.ToString("F2");
     void UpdateText()
     {
         if (!planetManager.CurrentPlanet)
@@ -53,50 +64,15 @@ public class SineUI : MonoBehaviour
         }
 
         UITextValues.text = $"        MAG   FREQ  OFFSET\n" +
-            $"INPUT   {playerSine.magnitude:F2}  {playerSine.frequency:F2}  {playerSine.offset:F2}\n" +
+            $"INPUT   {Dial(playerSine.magnitude,HeightAligned)}  {Dial(playerSine.frequency,SpacingAligned)}  {Dial(playerSine.offset,PhaseAligned)}\n" +
             $"TARGET  {targetSine.magnitude:F2}  {targetSine.frequency:F2}  {targetSine.offset:F2}";
 
         if (isMatched)
             UITextMatch.text = "! SIGNAL ISOLATED !";
         else
-            UITextMatch.text = Mathf.Abs(playerSine.magnitude-targetSine.magnitude) > .15f
+            UITextMatch.text = !HeightAligned
                 ? "MAG  /  MATCH PEAK HEIGHT"
-                : Mathf.Abs(playerSine.frequency-targetSine.frequency) > .15f
+                : !SpacingAligned
                     ? "FREQ  /  MATCH PEAK SPACING" : "OFFSET  /  LINE UP PEAKS";
-    }
-
-    void CheckMatch()
-    {
-        bool magnitudeMatch = Mathf.Abs(
-            playerSine.magnitude - targetSine.magnitude
-        ) <= 0.15f;
-
-        bool frequencyMatch = Mathf.Abs(
-            playerSine.frequency - targetSine.frequency
-        ) <= 0.15f;
-
-        bool offsetMatch = OffsetMatches();
-
-        if (planetManager.CurrentPlanet != null)
-            isMatched = magnitudeMatch && frequencyMatch && offsetMatch;
-        else
-            isMatched = false;
-    }
-
-    bool OffsetMatches()
-    {
-        float period = 2f * Mathf.PI;
-
-        float offsetDifference = Mathf.Repeat(
-            playerSine.offset - targetSine.offset,
-            period
-        );
-
-        offsetDifference = Mathf.Min(
-            offsetDifference,
-            period - offsetDifference
-        );
-
-        return offsetDifference <= 0.2f;
     }
 }

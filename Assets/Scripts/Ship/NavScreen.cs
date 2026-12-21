@@ -12,12 +12,16 @@ public class NavScreen : MonoBehaviour
     private SpriteRenderer courseLine;
     private bool plotted, stopped;
     private bool isMoving = false;
+    public bool PlottingCourse => !isMoving && upButton && upButton.FocusStation &&
+        TerminalToolInput.CurrentTool == upButton.FocusStation && !TerminalPause.BlocksGameplayInput &&
+        !DerelictShipEvent.PowerInterrupted && Time.timeScale > 0;
     private bool startWasPressed;
 
     [SerializeField] private AudioClip steeringClip;
     private AudioSource steeringAudio;
     private float steeringHoldTime;
-    private const float SteeringVolume = .43f;
+    private const float SteeringVolume = .048f;
+    public bool Steering { get; private set; }
 
     public Button leftButton;
     public Button rightButton;
@@ -38,6 +42,8 @@ public class NavScreen : MonoBehaviour
 
     void Awake()
     {
+        foreach (var key in new[] {leftButton,rightButton,upButton,downButton})
+            if (key) key.ClickGain = .31f;
         horizontalRenderer = horizontalLine.GetComponent<Renderer>();
         verticalRenderer = verticalLine.GetComponent<Renderer>();
         if (steeringClip != null)
@@ -49,6 +55,7 @@ public class NavScreen : MonoBehaviour
         }
     }
 
+    SpriteRenderer[] tips=new SpriteRenderer[4];
     private void Start()
     {
         foreach (var arrow in new[] { leftButton, rightButton, upButton, downButton })
@@ -57,11 +64,25 @@ public class NavScreen : MonoBehaviour
         courseLine = PlotStroke("Course track", template, new Color(.46f,.72f,.8f), transform);
         courseLine.enabled = false;
         var ring = reticleCenter;
+        var gen=new System.Random(321);
+        var center=shipPos.position;
+        for(int i=0;i<195;i++){
+          var mark=PlotStroke("Reference",template,new Color(.35f,.48f,.71f,.46f),transform);
+          mark.sortingOrder=template.sortingOrder-1;
+          var pt=center+new Vector3((float)gen.NextDouble()*42-21,(float)gen.NextDouble()*34-17);
+          Stroke(mark,pt,pt+Vector3.right*.041f,.042f);
+        }
+        for(int i=0;i<180;i++){
+          float radius0=4.8f+(i/90)*4.1f;
+          var mark=PlotStroke("Range",template,new Color(.29f,.49f,.72f,.38f),transform);
+          mark.sortingOrder=template.sortingOrder-1;
+          Stroke(mark,center+Quaternion.Euler(0,0,i*4)*Vector3.right*radius0,center+Quaternion.Euler(0,0,i*4+2.9f)*Vector3.right*radius0,.022f);
+        }
         const float radius = .24f;
         Vector2[] corners = {Vector2.up, Vector2.right, Vector2.down, Vector2.left};
         for (int i = 0; i < corners.Length; i++)
         {
-            var edge = PlotStroke("Destination edge", template, new Color(.93f,.81f,.55f), ring);
+            var edge = tips[i] = PlotStroke("Destination edge", template, new Color(.93f,.81f,.55f), ring);
             Stroke(edge, ring.position + (Vector3)(radius * corners[i]),
                 ring.position + (Vector3)(radius * corners[(i + 1) % 4]), .055f);
         }
@@ -107,7 +128,10 @@ public class NavScreen : MonoBehaviour
             plotted = true;
             stopped = false;
             isMoving = true;
-            if (SilentSuns.Menu.DerelictShipEvent.TryStartNavigation(transform)) return;
+            if (DerelictShipEvent.TryStartNavigation(transform))
+            {
+                return;
+            }
         }
 
         // horizontal line up/down
@@ -126,6 +150,8 @@ public class NavScreen : MonoBehaviour
         if (rightButton.activated && !isMoving)
             verticalLine.position += Vector3.right * reticleMoveSpeed * Time.deltaTime;
 
+        float pulse = .5f+.5f*Mathf.Cos(Time.time*5);
+        foreach(var tip in tips) if(tip)tip.color=Color.Lerp(new Color(.6f,.49f,.27f),new Color(1,.94f,.63f),pulse);
         // central dot position
         reticleCenter.position = new Vector3(
             verticalLine.position.x,
@@ -192,6 +218,7 @@ public class NavScreen : MonoBehaviour
     }
     private void UpdateSteeringAudio(bool steering)
     {
+        Steering = steering;
         if (steeringAudio == null) return;
         steeringHoldTime = steering ? steeringHoldTime + Time.deltaTime : 0f;
         bool sustained = steeringHoldTime >= .185f;
@@ -204,6 +231,7 @@ public class NavScreen : MonoBehaviour
 
     private void OnDisable()
     {
+        Steering = false;
         steeringHoldTime = 0f;
         if (steeringAudio == null) return;
         steeringAudio.Stop();

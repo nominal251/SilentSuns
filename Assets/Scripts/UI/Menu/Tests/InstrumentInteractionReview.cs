@@ -20,25 +20,29 @@ public partial class TerminalMenuTests {
  Call(station,"SetPaused",false);Call(station,"TriggerObjectiveStart");Call(manager,"StartMinigame",station);yield return null;yield return null;
  var root=(GameObject)ReadMember(station,data.Item2);
  var title = data.Item3=="PH"?"SAMPLE ACIDITY":data.Item3=="Air"?"AIR COMPOSITION":"CARGO STOWAGE";
+ if (data.Item3=="Air") title = "AIR   77.8% N2 / 21% O2 / 0.2% CO2";
  Assert.That(root.GetComponentsInChildren<TMPro.TMP_Text>().Any(t=>t.text==title && t.isActiveAndEnabled),title);
  Debug.Log("VIEWROOT "+data.Item3+" "+root.name+" "+root.transform.position+" "+root.GetComponentInParent<Canvas>()?.name);
  Object.Destroy(CaptureGameplay(data.Item3));
- if(data.Item3=="PH"||data.Item3=="Air"){
- int index=data.Item3=="PH"?((int)ReadMember(station,"color")+1)%15:((System.Collections.Generic.List<int>)ReadMember(station,"correctOrder"))[0];
- var b=station.gameObject.scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Key>()).First(k=>k.name==index.ToString() && k.onClick.GetPersistentEventCount()>0 && k.onClick.GetPersistentTarget(0)==station);
- ClickInstrumentKey(b,cam);yield return null;Object.Destroy(CaptureGameplay(data.Item3+"-action"));
  if(data.Item3=="PH"){
+ var record=root.GetComponentsInChildren<Key>().Single(k=>k.name=="Record reading");
+ var scale=root.GetComponentInChildren<UnityEngine.UI.Slider>();
+ MoveTestStrip(scale, 80, cam);
+ ClickInstrumentKey(record,cam);yield return null;Object.Destroy(CaptureGameplay(data.Item3+"-action"));
  Assert.That(root.GetComponentsInChildren<TMPro.TMP_Text>().Any(t=>t.text.StartsWith("TRY A ")));
- var correct=root.GetComponentsInChildren<Key>().First(k=>k.name==ReadMember(station,"color").ToString());
- ClickInstrumentKey(correct,cam);Assert.AreEqual(true,ReadMember(station,"IsComplete"));
+ MoveTestStrip(scale, (int)ReadMember(station,"target"), cam);
+ ClickInstrumentKey(record,cam);Assert.AreEqual(true,ReadMember(station,"IsComplete"));
  }
  if(data.Item3=="Air"){
+ int index=((System.Collections.Generic.List<int>)ReadMember(station,"correctOrder"))[0];
+ var b=station.gameObject.scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<Key>()).First(k=>k.name==index.ToString() && k.onClick.GetPersistentEventCount()>0 && k.onClick.GetPersistentTarget(0)==station);
+ ClickInstrumentKey(b,cam);yield return null;Object.Destroy(CaptureGameplay(data.Item3+"-action"));
  var keys=root.GetComponentsInChildren<Key>();var order=(System.Collections.Generic.List<int>)ReadMember(station,"correctOrder");
  ClickInstrumentKey(keys.First(k=>k.name==order[2].ToString()),cam);Assert.AreEqual(0,ReadMember(station,"numCorrect"));
  foreach(var each in order.ToArray())ClickInstrumentKey(keys.First(k=>k.name==each.ToString()),cam);
  Assert.AreEqual(true,ReadMember(station,"IsComplete"));
  }
- }
+ yield return new WaitForSecondsRealtime(.9f);
  if(data.Item3=="Storage"){
  var grid=root.GetComponentInChildren(GameplayType("GridManager"));var piece=root.GetComponentsInChildren(GameplayType("StoragePiece")).First(x=>x.name=="Box-Piece");
  var target=(Vector3)grid.GetType().GetMethod("GetCellWorldPosition",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic).Invoke(grid,new object[]{new Vector2Int(1,1)});
@@ -72,6 +76,20 @@ public partial class TerminalMenuTests {
  }
 }
  private static PointerEventData InstrumentPointer(Camera cam,Vector3 pos) => new PointerEventData(EventSystem.current){position=cam.WorldToScreenPoint(pos),button=PointerEventData.InputButton.Left};
+ private static void MoveTestStrip(UnityEngine.UI.Slider scale,int position,Camera cam){
+   Canvas.ForceUpdateCanvases();
+   var rect=(RectTransform)scale.transform;
+   var pointer=InstrumentPointer(cam,scale.handleRect.position);
+   var hits=new System.Collections.Generic.List<RaycastResult>();
+   EventSystem.current.RaycastAll(pointer,hits);
+   Assert.AreEqual(scale.gameObject,hits.FirstOrDefault().gameObject,"Test strip must accept a drag on its cursor");
+   pointer.pointerPressRaycast=hits[0];
+   ExecuteEvents.Execute(scale.gameObject,pointer,ExecuteEvents.pointerDownHandler);
+   pointer.position=cam.WorldToScreenPoint(rect.TransformPoint(Vector3.right*rect.rect.width*((position-1f)/99f-.5f)));
+   ExecuteEvents.Execute(scale.gameObject,pointer,ExecuteEvents.dragHandler);
+   ExecuteEvents.Execute(scale.gameObject,pointer,ExecuteEvents.pointerUpHandler);
+   Assert.AreEqual(position,scale.value);
+ }
  private static void ClickInstrumentKey(Key key,Camera cam){
  var p=InstrumentPointer(cam,key.transform.position);var hits=new System.Collections.Generic.List<RaycastResult>();EventSystem.current.RaycastAll(p,hits);
  Assert.AreEqual(key.gameObject,hits.FirstOrDefault().gameObject,"Topmost pointer target at "+key.name);

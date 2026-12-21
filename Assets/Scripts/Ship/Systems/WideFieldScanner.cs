@@ -73,9 +73,10 @@ public class WideFieldScanner : MonoBehaviour
         }
 
         foreach (var nav in FindObjectsByType<NavScreen>(FindObjectsSortMode.None))
-            if (nav.shipPos && nav.shipPos.gameObject == shipMarker) { scanCursor = nav.reticleCenter; break; }
+            if (nav.shipPos && nav.shipPos.gameObject == shipMarker) { steeringPanel=nav; scanCursor = nav.reticleCenter; break; }
         confirmButton.SetConsoleAvailability(() => this && NeedsLocating(lockedPlanet), "NO LOCK");
         panelAudio = ShipPanelAudio.CreateEmitter(confirmButton);
+        bearing = ShipPanelAudio.Cue(this,"Bearing");
         wfsText.OnPreRenderText += DrawTransitTrace;
         planetManager.SystemChanged += RebuildPlanetList;
         RebuildPlanetList();
@@ -148,6 +149,33 @@ public class WideFieldScanner : MonoBehaviour
                planet.system == planetManager.currentSystem;
     }
 
+    private float toneProgress;
+
+    private void SilenceBearing()
+    {
+        toneProgress = 0;
+        if (bearing && bearing.isPlaying) bearing.Stop();
+    }
+
+    private void OnDisable() => SilenceBearing();
+
+    private void UpdateBearing()
+    {
+        if (!steeringPanel || !steeringPanel.PlottingCourse || !bearing || !bearing.clip || confidence >= 1f)
+        {
+            SilenceBearing();
+            return;
+        }
+
+        // Accumulate phase so a fast approach immediately shortens the current interval.
+        float period = Mathf.Lerp(1.65f, .33f, Mathf.Pow(confidence, 1.25f));
+        toneProgress += Time.deltaTime / period;
+        if (toneProgress < 1) return;
+        toneProgress %= 1;
+        bearing.Play();
+    }
+    private NavScreen steeringPanel;
+    private AudioSource bearing;
     void Calculate()
     {
         float closestDistance = Mathf.Infinity;
@@ -179,6 +207,7 @@ public class WideFieldScanner : MonoBehaviour
         {
             confidence = 0f;
             scanComplete = true;
+            SilenceBearing();
             lockedPlanet = null;
 
             wfsText.text = "SWEEP CLEAR\nSet course at navigation.";
@@ -202,9 +231,12 @@ public class WideFieldScanner : MonoBehaviour
             confidence = Mathf.Clamp01(confidence);
         }
 
+        UpdateBearing();
         var contact = closestDistance <= fullConfidenceMargin ? currentPlanet : null;
         if (contact != null && contact != lockedPlanet && lockClip != null)
+        {
             panelAudio.PlayOneShot(lockClip);
+        }
         lockedPlanet = contact;
         readyText = contact ? "LOCKED - PRESS CONFIRM" : confidence > 0f
             ? "ALIGN THE NAV CURSOR" : "SWEEP WITH NAV ARROWS";

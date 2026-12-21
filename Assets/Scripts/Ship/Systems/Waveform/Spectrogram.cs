@@ -1,4 +1,5 @@
 using UnityEngine;
+using SilentSuns.Menu;
 using UnityEngine.UI;
 using TMPro;
 
@@ -17,9 +18,17 @@ public class Spectrogram : MonoBehaviour
     private Planet contact;
     private bool recording;
     private bool interrupted;
+    private float speakerGain;
+    private bool monitoring;
+    [SerializeField, Range(0,1)] private float monitorGain = .38f;
 
     private void Start()
     {
+        if (spectrogramScreen)
+        {
+            ShipPanelAudio.RouteToEffects(spectrogramScreen);
+            speakerGain = spectrogramScreen.volume;
+        }
         spectrogramImage.fillAmount=0;
         captionBand=SilentSuns.Menu.TerminalUI.Panel("Recording strip",spectrogramImage.transform,0,.84f,1,.16f,new Color32(12,23,38,255));
         captionBand.raycastTarget=false;
@@ -30,10 +39,42 @@ public class Spectrogram : MonoBehaviour
         confirmButton.onInteracted.AddListener(StartRecording);
     }
 
+    // One speaker switches from the quiet tuning monitor to the recorded signal.
+    private void Monitor(Planet planet)
+    {
+        if (!spectrogramScreen || recording) return;
+        bool tuning = planet && !planet.waveformComplete && planet.spectrogramAudio &&
+            confirmButton.FocusStation && TerminalToolInput.CurrentTool == confirmButton.FocusStation &&
+            !TerminalPause.BlocksGameplayInput && !DerelictShipEvent.PowerInterrupted;
+        if (!tuning) { StopMonitor(); return; }
+        if (!monitoring)
+        {
+            spectrogramScreen.Stop();
+            spectrogramScreen.clip = planet.spectrogramAudio;
+            spectrogramScreen.loop = true;
+            spectrogramScreen.volume = 0;
+            spectrogramScreen.Play();
+            monitoring = true;
+        }
+        spectrogramScreen.volume = Mathf.MoveTowards(spectrogramScreen.volume,
+            speakerGain * volume * monitorGain, Time.deltaTime);
+    }
+
+    private void StopMonitor()
+    {
+        if (!monitoring || !spectrogramScreen) return;
+        spectrogramScreen.Stop();
+        spectrogramScreen.clip = null;
+        spectrogramScreen.loop = false;
+        spectrogramScreen.volume = speakerGain;
+        monitoring = false;
+    }
+
     private void StartRecording()
     {
         var planet = planetManager.CurrentPlanet;
         if (!planet || planet.waveformComplete || !sineUI.isMatched || recording) return;
+        StopMonitor();
         contact = planet;
         recording = true;
         interrupted = false;
@@ -44,7 +85,8 @@ public class Spectrogram : MonoBehaviour
 
     private void CancelRecording()
     {
-        if (recording && spectrogramScreen) spectrogramScreen.Stop();
+        StopMonitor();
+        if (spectrogramScreen) spectrogramScreen.Stop();
         recording = false;
         spectrogramImage.fillAmount = 0;
     }
@@ -58,6 +100,7 @@ public class Spectrogram : MonoBehaviour
             interrupted = false;
             contact = planet;
         }
+        Monitor(planet);
         sineUI.RejectedConfirm = confirmButton.ShowingRejection ?
             (!planet ? "ENTER ORBIT FIRST" : planet.waveformComplete ? "WAVEFORM ALREADY FILED" :
             recording ? $"RECORDING  {Mathf.FloorToInt(spectrogramImage.fillAmount * 100)}%" : "NO LOCK - MATCH BOTH TRACES") : null;

@@ -3572,12 +3572,15 @@ MonoBehaviour:
   sineOffset: 2.1
   spectrogramImage: {fileID: 21300000, guid: 4ce686cdc40718f46b64e7da4443c821, type: 3}
   spectrogramAudio: {fileID: 8300000, guid: 6529c87219b1d354c94f7f4143d96d58, type: 3}
-  atmoText1: 89% H
-  atmoText2: 9% He
-  compText1: 21% Fe
-  compText2: 15% Si
+  atmoText1: 77.8% N2
+  atmoText2: 21% O2
+  atmoText3: 0.2% CO2
+  compText1: 24% S
+  compText2: 12% Fe
+  compText3: 3% Pb
   isLandable: 1
   surfaceScene: AcidSprings
+  surveyName: Acheron
   waveformComplete: 0
   compComplete: 0
   landingReady: 0

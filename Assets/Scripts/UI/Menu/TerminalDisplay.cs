@@ -37,6 +37,12 @@ namespace SilentSuns.Menu
         private float signalLevel = 1;
         private float wakePulse;
         private float standbyWarmup;
+        private bool menuInFocus;
+        public void SetMenuFocus(bool focused)
+        {
+            menuInFocus = focused;
+            if (screenTexture) screenTexture.mipMapBias = focused ? -.55f : 0f;
+        }
         public bool IsShipScreen => shipScreen != null;
         public Vector3 ScreenRight => glass.Right;
         public Vector3 ScreenUp => glass.Up;
@@ -144,13 +150,16 @@ namespace SilentSuns.Menu
             reducedMotion = GamePreferences.ReducedMotion;
             material.SetFloat("_ClearDisplay", TerminalSettings.EffectsSuspended ? 1 : 0);
             material.SetFloat("_Curvature", settings.curvature);
-            material.SetFloat("_ScanStrength", settings.scanlines * GamePreferences.CRTIntensity);
+            // Keep the raster visible without cutting through the menu's narrow strokes.
+            float intensity = GamePreferences.CRTIntensity;
+            material.SetFloat("_InkFocus", menuInFocus ? .72f : 0f);
+            material.SetFloat("_ScanStrength", settings.scanlines * intensity * (menuInFocus ? .46f : 1f));
             material.SetFloat("_ScanLines", settings.scanLineCount);
             material.SetFloat("_DisplayTime", reducedMotion ? 0f : Time.unscaledTime);
             material.SetFloat("_PhosphorStrength", settings.shadowMask);
-            material.SetFloat("_Glow", settings.glow * GamePreferences.CRTIntensity);
+            material.SetFloat("_Glow", settings.glow * intensity * (menuInFocus ? .20f : 1f));
             material.SetFloat("_Vignette", settings.vignette);
-            material.SetFloat("_Convergence", settings.convergence);
+            material.SetFloat("_Convergence", settings.convergence * (menuInFocus ? .18f : 1f));
             material.SetFloat("_Noise", settings.noise * GamePreferences.CRTIntensity);
             material.SetFloat("_Flicker", reducedMotion ? 0f : settings.flicker * GamePreferences.CRTIntensity);
             material.SetFloat("_InterferenceStrength", reducedMotion ? 0f : GamePreferences.CRTIntensity);
@@ -233,7 +242,7 @@ namespace SilentSuns.Menu
             // TerminalShipIntro supplies the screen and camera after the ship loads.
             if (displayCamera == null || shipScreen == null) return;
             float pixels = Vector2.Distance(displayCamera.WorldToScreenPoint(shipScreen.bounds.center - ScreenRight * .5f), displayCamera.WorldToScreenPoint(shipScreen.bounds.center + ScreenRight * .5f));
-            int width = Mathf.Clamp(Mathf.CeilToInt(pixels / 64f) * 64, 640, 3840);
+            int width = Mathf.Clamp(Mathf.CeilToInt(pixels / 64f) * 64, menuInFocus ? 1600 : 640, 3840);
             int height = Mathf.RoundToInt(width / contentAspect);
             if (screenTexture != null && screenTexture.width == width && screenTexture.height == height)
                 return;
@@ -242,6 +251,8 @@ namespace SilentSuns.Menu
             screenTexture = new RenderTexture(width, height, 24);
             screenTexture.name = "Terminal Screen";
             screenTexture.filterMode = FilterMode.Bilinear;
+            // Resolve the native 1600-wide page before shrinking it onto the curved CRT.
+            screenTexture.mipMapBias = menuInFocus ? -.55f : 0f;
             screenTexture.useMipMap = true;
             screenTexture.autoGenerateMips = true;
             screenTexture.Create();

@@ -37,8 +37,33 @@ public class SineWave : MonoBehaviour
         GenerateWave();
     }
 
+    private LineRenderer tail;
+    private bool reference;
+
+    public void SetReferencePen()
+    {
+        reference = true;
+        if (!lineRenderer) lineRenderer = GetComponent<LineRenderer>();
+        lineRenderer.startColor = lineRenderer.endColor = new Color32(88,214,224,215);
+        lineRenderer.sortingOrder = -1;
+        if (tail) tail.enabled = false;
+    }
+
     void LateUpdate()
     {
+        if (!reference && !tail)
+        {
+            var root = new GameObject("Afterglow");
+            root.layer = gameObject.layer;
+            root.transform.SetParent(transform,false);
+            tail = root.AddComponent<LineRenderer>();
+            tail.sharedMaterial = lineRenderer.sharedMaterial;
+            // Copy the actual pen profile. A new LineRenderer defaults to a one-unit stroke.
+            tail.widthCurve = lineRenderer.widthCurve;
+            tail.widthMultiplier = lineRenderer.widthMultiplier * .82f;
+            tail.startColor = tail.endColor = new Color(.36f,.64f,.86f,.24f);
+            tail.sortingOrder = -2;
+        }
         GenerateWave();
     }
 
@@ -48,6 +73,7 @@ public class SineWave : MonoBehaviour
         float sweep = (float)((Time.timeAsDouble * scrollSpeed) % (2.0 * System.Math.PI));
 
         lineRenderer.positionCount = resolution;
+        if (tail) tail.positionCount = resolution;
 
         for (int i = 0; i < resolution; i++)
         {
@@ -55,9 +81,12 @@ public class SineWave : MonoBehaviour
 
             float x = t * xLength;
 
-            float y = Mathf.Sin(x * frequency + offset - sweep) * magnitude * DisplayGain;
-
-            lineRenderer.SetPosition(i, new Vector3(x, y, 0f) + transform.position);
+            // Tune spacing around the middle crosshair, leaving phase to OFFSET.
+            float phase = (x - .5f * xLength) * frequency + offset - sweep;
+            float amplitude = magnitude * DisplayGain;
+            Vector3 origin = transform.position + Vector3.right * x;
+            if (tail) tail.SetPosition(i, origin + Vector3.up * (Mathf.Sin(phase + .075f) * amplitude));
+            lineRenderer.SetPosition(i, origin + Vector3.up * (Mathf.Sin(phase) * amplitude));
         }
     }
 }

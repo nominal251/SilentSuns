@@ -1,5 +1,5 @@
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using SilentSuns.Menu;
 
 public class CryoStation : MonoBehaviour
 {
@@ -16,6 +16,8 @@ public class CryoStation : MonoBehaviour
 
     void Update()
     {
+        // A held key must file the last system only once while the ship fades out.
+        if (TerminalTransition.IsActive) return;
         bool complete = SystemComplete();
 
         // Only touch the light when the state changes
@@ -27,38 +29,16 @@ public class CryoStation : MonoBehaviour
 
         if (complete && cryoButton.activated)
         {
+            // AdvanceToNextSystem clears every scan and deactivates the old contacts.
+            SurveyReceiptData.File(planetManager.currentSystem, planetManager.planets);
             if (planetManager.HasNextSystem)
                 planetManager.AdvanceToNextSystem();
             else
             {
-                SceneManager.LoadScene(victoryScene);
+                TerminalTransition.LoadScene(victoryScene);
             }
         }
     }
 
-    public bool SystemComplete()
-    {
-        // A system with no planets must not count as complete
-        if (planetManager.planets.Count == 0)
-            return false;
-
-        bool hasLandable = false;
-
-        foreach (Planet planet in planetManager.planets)
-        {
-            if (planet.isLandable)
-                hasLandable = true;
-
-            if (!planet.gameObject.activeInHierarchy ||
-                !planet.waveformComplete ||
-                !planet.compComplete)
-                return false;
-        }
-
-        // If the system has a landable planet, the player must have landed and launched
-        if (hasLandable && !planetManager.currentSystemLanderComplete)
-            return false;
-
-        return true;
-    }
+    public bool SystemComplete() => SurveyGuidance.SystemComplete(planetManager);
 }

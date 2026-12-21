@@ -105,6 +105,8 @@ namespace SilentSuns.Menu
             sourceCanvas.enabled = true;
             bootLog.Stop();
             FitCamera();
+            TerminalUI.Button(guideScreen.transform, "Credits", .64f, .789f, .29f, .06f, ShowCredits)
+                .GetComponentInChildren<TMP_Text>().text = "CREDITS";
             TerminalTextScale.Install(transform);
             GamePreferences.Changed += RefreshPreferences;
             screensaver = gameObject.AddComponent<TerminalScreensaver>();
@@ -443,6 +445,29 @@ namespace SilentSuns.Menu
             ShowScreen(settingsScreen, settings.FirstControl);
         }
 
+        private static void ShowCredits()
+        {
+            var modal = TerminalModal.Open("SILENT SUNS  /  CREDITS", "");
+            modal.Message.gameObject.SetActive(false);
+            var scroll = TerminalUI.Scroll(modal.Body, 0, 0, 1, 1, out var content);
+            var text = TerminalUI.Text("Credits", content, TerminalUIAssets.Current.credits.text, .015f, 0, .97f, 1, 26);
+            text.alignment = TextAlignmentOptions.TopLeft;
+            text.richText = false;
+            text.enableAutoSizing = false;
+            Canvas.ForceUpdateCanvases();
+            content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, text.preferredHeight + 12);
+            scroll.verticalNormalizedPosition = 1;
+            modal.tick = () =>
+            {
+                float direction = Gamepad.current?.dpad.y.ReadValue() ?? 0;
+                if (Keyboard.current?.upArrowKey.isPressed == true) direction = 1;
+                if (Keyboard.current?.downArrowKey.isPressed == true) direction = -1;
+                if (direction != 0)
+                    scroll.verticalNormalizedPosition = Mathf.Clamp01(scroll.verticalNormalizedPosition
+                        + direction * 320 * Time.unscaledDeltaTime / Mathf.Max(1, content.rect.height - scroll.viewport.rect.height));
+            };
+        }
+
         public void OpenGuide()
         {
             if (State != PowerState.MainMenu || waitingForRelease) return;
@@ -545,6 +570,7 @@ namespace SilentSuns.Menu
             if (currentScreen != null)
                 SetVisible(currentScreen, false);
             currentScreen = screen;
+            display.SetMenuFocus(screen == menuScreen);
             SetVisible(screen, true);
             EventSystem.current.SetSelectedGameObject(null);
             EventSystem.current.SetSelectedGameObject(selection);

@@ -8,9 +8,11 @@ public class CompScanner : MonoBehaviour
     public Button startButton;
     [SerializeField] private AudioClip completeClip;
 
-    private AudioSource panelAudio;
+    private AudioSource panelAudio, sweep;
+    private bool pausedSweep;
     private Planet scanTarget;
     private float progress;
+    public float ActiveProgress => scanTarget ? progress : 0;
     private int shownPercent = -1;
     private Planet shownPlanet;
     private bool shownFiled;
@@ -23,8 +25,10 @@ public class CompScanner : MonoBehaviour
         ShipSurveyReadout.MountComposition(GetComponentInChildren<Camera>(), this);
         startButton.SetConsoleAvailability(() => planetManager.CurrentPlanet &&
             !planetManager.CurrentPlanet.compComplete && !scanTarget, "SCAN UNAVAILABLE");
+        startButton.ClickGain = .36f;
         startButton.onInteracted.AddListener(StartScan);
         panelAudio = ShipPanelAudio.CreateEmitter(startButton);
+        sweep = ShipPanelAudio.Cue(this,"SpectrumSweep");
     }
 
     private void StartScan()
@@ -33,6 +37,8 @@ public class CompScanner : MonoBehaviour
         if (!target || target.compComplete || scanTarget) return;
         if (interruptedTarget == target) interruptedTarget = null;
         scanTarget = target;
+        pausedSweep = false;
+        if (sweep && sweep.clip) sweep.Play();
         progress = 0;
     }
 
@@ -56,6 +62,15 @@ public class CompScanner : MonoBehaviour
                 if (completeClip) panelAudio.PlayOneShot(completeClip);
             }
         }
+        if (sweep)
+        {
+            if (!scanTarget && (sweep.isPlaying || pausedSweep)) { sweep.Stop(); pausedSweep=false; }
+            else if (scanTarget && pausedSweep != SilentSuns.Menu.TerminalPause.BlocksGameplayInput)
+            {
+                pausedSweep = !pausedSweep;
+                if (pausedSweep) sweep.Pause(); else sweep.UnPause();
+            }
+        }
         bool filed = target && target.compComplete;
         int percent = scanTarget ? Mathf.FloorToInt(progress * 100) : -1;
         bool rejected = startButton.ShowingRejection;
@@ -72,7 +87,7 @@ public class CompScanner : MonoBehaviour
         else if (!target && rejected) compText.text = "SCAN LOCKED\nEnter orbit first.";
         else if (!target) compText.text = "NO CONTACT IN RANGE\nEnter orbit to scan.";
         else if (filed)
-            compText.text = $"SCAN FILED\nATMOSPHERE  {target.atmoText1}  {target.atmoText2}\nSURFACE  {target.compText1}  {target.compText2}";
+            compText.text = $"SCAN FILED\nATMOSPHERE  {target.Atmosphere.Replace("\n", "  ")}\nSURFACE  {target.Surface.Replace("\n", "  ")}";
         else if (scanTarget)
             compText.text = rejected ? $"SCAN IN PROGRESS   {percent}%\nStay in orbit." : $"SCANNING   {percent}%\nStay in orbit.";
         else if (target == interruptedTarget) compText.text = "SCAN INTERRUPTED\nPress SCAN to restart.";
@@ -81,6 +96,8 @@ public class CompScanner : MonoBehaviour
 
     private void OnDisable()
     {
+        if (sweep) sweep.Stop();
+        pausedSweep=false;
         scanTarget = null;
         interruptedTarget = null;
         initialized = false;

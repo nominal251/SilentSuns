@@ -21,12 +21,14 @@ public class SineUpdater : MonoBehaviour
     private Dial dial;
     private int direction;
     private float nextRepeat;
+    private AudioSource detent;
 
     private void Start()
     {
         foreach (var panel in FindObjectsByType<SineUI>(FindObjectsSortMode.None))
             if (panel.playerSine == sineWave) { readout = panel; break; }
 
+        detent = ShipPanelAudio.Cue(this,"DialStep");
         Bind(magUpButton, Dial.Magnitude, 1);
         Bind(magDownButton, Dial.Magnitude, -1);
         Bind(freqUpButton, Dial.Frequency, 1);
@@ -38,6 +40,7 @@ public class SineUpdater : MonoBehaviour
     private void Bind(Button key, Dial channel, int sign)
     {
         if (!key) return;
+        if (detent && detent.clip) key.ClickGain = .13f;
         UnityAction press = () =>
         {
             if (!isActiveAndEnabled || SilentSuns.Menu.TerminalPause.BlocksGameplayInput) return;
@@ -87,6 +90,12 @@ public class SineUpdater : MonoBehaviour
                 next = dial == Dial.Offset ? Mathf.Repeat(wanted, 2 * Mathf.PI) : wanted;
                 held = null;
             }
+        }
+        if (detent && detent.clip && !Mathf.Approximately(current,next))
+        {
+            float basePitch = dial == Dial.Magnitude ? .72f : dial == Dial.Frequency ? 1.03f : 1.33f;
+            detent.pitch = basePitch + .045f * Mathf.Min(next,7f);
+            detent.Play();
         }
         switch (dial)
         {
