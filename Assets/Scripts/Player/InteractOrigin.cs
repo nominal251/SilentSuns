@@ -110,8 +110,9 @@ public class InteractOrigin : MonoBehaviour
         if (inputHandler == null) inputHandler = InputHandler.instance;
         if (inputHandler == null) return;
         bool collect = inputHandler.collectPressed && !(carrier && carrier.UsedCollectThisFrame) &&
-            currentInteractable is Button pickup &&
-            (pickup.GetComponentInParent<SampleItem>() || pickup.GetComponentInParent<ExcavationDrillObjective>());
+            (currentInteractable is Button pickup &&
+                (pickup.GetComponentInParent<SampleItem>() || pickup.GetComponentInParent<ExcavationDrillObjective>()) ||
+             currentInteractable is FlipSwitch2 lever && lever.AcceptsCollect);
         if (inputHandler.interactPressed || collect)
         {
             if (currentInteractable != null)

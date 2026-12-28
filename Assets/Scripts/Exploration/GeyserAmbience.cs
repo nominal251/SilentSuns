@@ -21,7 +21,7 @@ public sealed class GeyserAmbience : MonoBehaviour
         source.rolloffMode = AudioRolloffMode.Linear;
         source.minDistance = 2.5f;
         source.maxDistance = HearingDistance;
-        source.volume = .48f;
+        source.volume = .31f;
     }
 
     private void OnEnable()

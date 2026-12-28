@@ -28,6 +28,7 @@ public class FlipSwitch2 : MonoBehaviour, Interactable
     [Header("Starting State")]
     public bool isOn = false;
 
+    public bool AcceptsCollect { get; set; }
     private Coroutine rotationCoroutine;
 
     private void Start()

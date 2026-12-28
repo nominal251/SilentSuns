@@ -14,6 +14,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
 
     private Rigidbody rBody;
     private Transform hand;
+    private ExcavationDrillObjective drill;
     private bool gravityBefore;
     private CollisionDetectionMode modeBefore;
     private RigidbodyInterpolation interpBefore;
@@ -24,6 +25,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
     private void Awake()
     {
         rBody = GetComponent<Rigidbody>();
+        drill = GetComponent<ExcavationDrillObjective>();
     }
 
     public void Interact(GameObject interactionSource)
@@ -31,6 +33,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         if (!pickupAllowed) { Released?.Invoke(this); return; }
         if (hand != null) return;
         hand = interactionSource.transform;
+        if (drill) drill.OnPickedUp();
 
         gravityBefore = rBody.useGravity;
         modeBefore = rBody.collisionDetectionMode;
@@ -83,7 +86,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         if (hand == null) return;
         hand = null;
 
-        rBody.useGravity = gravityBefore;
+        rBody.useGravity = drill || gravityBefore;
         rBody.collisionDetectionMode = modeBefore;
         rBody.interpolation = interpBefore;
         rBody.angularVelocity = Vector3.zero;
@@ -100,14 +103,28 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
             return;
         }
 
-        Vector3 toTarget = hand.position - rBody.position;
-        if (toTarget.magnitude > breakDistance)
+        Vector3 target = hand.position;
+        if (drill)
+        {
+            // Support the shaft below the hand. Pitching the camera must not tip the legs.
+            var ahead = Vector3.ProjectOnPlane(hand.forward, Vector3.up);
+            if (ahead.sqrMagnitude < .001f) ahead = Vector3.Cross(hand.right, Vector3.up);
+            ahead.Normalize();
+            var grip = hand.parent;
+            target = grip.position + ahead * Mathf.Max(.95f, hand.localPosition.z)
+                + Vector3.Cross(Vector3.up, ahead) * .42f - Vector3.up * 1.12f;
+            rBody.MoveRotation(Quaternion.LookRotation(ahead) * Quaternion.AngleAxis(21, Vector3.up));
+        }
+        Vector3 toTarget = target - rBody.position;
+        if (toTarget.magnitude > (drill ? Mathf.Max(breakDistance, 2.4f) : breakDistance))
         {
             StopInteract(); //stuck behind a wall, let go
             return;
         }
 
-        rBody.linearVelocity = Vector3.ClampMagnitude(toTarget * followStrength, maxSpeed);
+        float follow = drill ? Mathf.Max(14f, followStrength) : followStrength;
+        rBody.linearVelocity = Vector3.ClampMagnitude(toTarget * follow, maxSpeed);
+        if (drill) return;
 
         Quaternion delta = hand.rotation * Quaternion.Inverse(rBody.rotation);
         delta.ToAngleAxis(out float angle, out Vector3 axis);

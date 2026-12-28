@@ -45,7 +45,8 @@ public class PhysicsInteractor : MonoBehaviour
         observedObject = null;
         if (SilentSuns.Menu.TerminalToolInput.TryGetPhysicalHit(camera.GetComponent<Camera>(), ray, interactDistance, out RaycastHit hit))
         {
-            if (hit.rigidbody != null)
+            if (hit.collider.TryGetComponent(out PhysicsInteractable direct)) observedObject = direct;
+            else if (hit.rigidbody != null)
                 observedObject = hit.rigidbody.GetComponent<PhysicsInteractable>();
         }
 
@@ -71,7 +72,7 @@ public class PhysicsInteractor : MonoBehaviour
         }
         else if (!tapCarry && !inputHandler.physicsInteractInput)
         {
-            DropObject();
+            DropObject(true);
         }
 
         //manipulation logic
@@ -83,7 +84,8 @@ public class PhysicsInteractor : MonoBehaviour
         handPosition = Mathf.Clamp(handPosition, handMin, handMax);
         hand.transform.localPosition = new Vector3(hand.transform.localPosition.x, hand.transform.localPosition.y, handPosition);
 
-        if (inputHandler.physicsRotateInput)
+        if (heldObject.TryGetComponent<ExcavationDrillObjective>(out _)) return;
+        if (IsRotatingObject)
         {
             // Use the same sensitivity and invert setting as player look.
             Vector2 look = inputHandler.lookInput * inputHandler.lookSensitivity;
@@ -100,7 +102,7 @@ public class PhysicsInteractor : MonoBehaviour
         if (hand != null) hand.transform.localRotation = Quaternion.identity;
     }
 
-    private void DropObject()
+    private void DropObject(bool deliberate = false)
     {
         if (heldObject != null)
         {
@@ -108,6 +110,8 @@ public class PhysicsInteractor : MonoBehaviour
             obj.Released -= HandleReleased;
             heldObject = null;
             obj.StopInteract();
+            if (deliberate && obj.TryGetComponent<ExcavationDrillObjective>(out var drill))
+                drill.PlaceIfAtSite();
         }
         if (hand != null) hand.transform.localRotation = Quaternion.identity;
     }

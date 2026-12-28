@@ -24,10 +24,10 @@ namespace SilentSuns.Menu.Tests
         }
         private IEnumerator LoadSurface(string scene = "ObjectiveCheck")
         {
-            if (scene == "PlanetSurfaceTest")
+            if (scene == "AcidSprings")
             {
                 // This scene now lands alongside the ship and uses its player.
-                yield return SceneManager.LoadSceneAsync("SampleScene");
+                yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
                 yield return null;
                 GameplayType("SceneSwap").GetMethod("GoToSurface").Invoke(null, new object[] { scene });
                 float deadline = Time.realtimeSinceStartup + 10;

@@ -1,21 +1,21 @@
-using System.Threading;
 using UnityEngine;
-using UnityEngine.AI;
-using UnityEngine.Rendering;
 
 public class WeepingEnemy : EnemyBase
 {
-    [SerializeField] private float damageDistance = 2.5f;
-    [SerializeField] private int damageNum = 50;
-    [SerializeField] private float timeToDamage = 1f;
+    [Header("Peripheral vision")]
+    [SerializeField, Range(0, .15f)] private float screenMargin = .045f;
+    [SerializeField, Min(0)] private float lookAwayDelay = .55f;
+    private float unseenFor;
+    private Camera view;
+    private Collider body;
     private PlayerVision playerVision;
-    private AuditorDamageZone damageZone;
     bool enemySight;
     bool playerSight;
-    private bool isDamage = false;
-    private float damageTimer = 0f;
 
     private EnemyState enemyState;
+    private AudioSource sand, fittings, scatter;
+    private float lastSpeed, nextRustle;
+    private AuditorSand wake;
 
     private enum EnemyState
     {
@@ -25,57 +25,97 @@ public class WeepingEnemy : EnemyBase
 
     void Update()
     {
-        if (PlayerInCabin())
-        {
-            damageTimer = 0;
-            return;
-        }
         Logic();
-        MoveEnemy();
-        //Debug.Log($"{enemySight} {playerSight}");
-        DamageLogic();
+        if (agent && agent.isActiveAndEnabled && agent.isOnNavMesh) MoveEnemy();
     }
     protected override void Awake()
     {
         base.Awake();
+        body = GetComponent<Collider>();
+        fittings = SurfaceSound.Add(gameObject, "LooseFittings", 12);
+        if (gameObject.scene.name == PlayerSurfaceAudio.SpringsScene)
+        {
+            sand = SurfaceSound.Add(gameObject, "SandShift", 17);
+            scatter = SurfaceSound.Add(gameObject, "SandSettle", 14);
+            wake = new AuditorSand(transform);
+        }
+        layerMask |= LayerMask.GetMask("Vision Blocker");
 
         if (player != null)
         {
             playerVision = player.GetComponent<PlayerVision>();
         }
+    }
 
-        if (damageZone == null)
+    private void LateUpdate()
+    {
+        if (Time.timeScale == 0 || AudioListener.pause || !agent || !agent.isActiveAndEnabled || !agent.isOnNavMesh)
         {
-            damageZone = GetComponentInChildren<AuditorDamageZone>();
+            SilenceMotion();
+            return;
         }
+
+        // A pending or blocked route can still be in Hunt. Listen to actual travel.
+        float speed = agent.isStopped ? 0f : Vector3.ProjectOnPlane(agent.velocity, Vector3.up).magnitude;
+        float motion = Mathf.InverseLerp(.09f, Mathf.Max(moveSpeedHolder, .5f), speed);
+        if (sand)
+        {
+            SurfaceSound.Loop(sand, .36f * motion, .72f + .25f * motion);
+            bool braking = lastSpeed > .85f && speed < .1f;
+            wake.Move(body ? body.bounds.center : transform.position, agent.velocity, motion, braking);
+            if (braking)
+            {
+                scatter.pitch = 1;
+                scatter.volume = .26f * Mathf.Clamp01(lastSpeed / 2f);
+                scatter.Play();
+            }
+        }
+        SurfaceSound.Loop(fittings, .085f * motion, .77f + .18f * motion);
+        lastSpeed = speed;
+    }
+
+    private void OnDisable()
+    {
+        SilenceMotion();
+        wake?.Clear();
+    }
+
+    private void OnDestroy() => wake?.Dispose();
+
+    private void SilenceMotion()
+    {
+        lastSpeed = 0;
+        if (sand) sand.Stop();
+        if (scatter) scatter.Stop();
+        if (fittings) fittings.Stop();
     }
 
     bool PlayerCanSeeEnemy()
     {
         if (playerVision == null && player != null)
             playerVision = player.GetComponent<PlayerVision>();
-        // If the player can't be found yet, treat it as "being watched" so the enemy stays still.
-        return playerVision == null || playerVision.CanSeeTarget(transform);
+        if (!view || !view.isActiveAndEnabled) view = Camera.main;
+        return !playerVision || playerVision.InCameraView(view, body, screenMargin);
     }
 
     void Logic()
     {
-        //setting bools
-        enemySight = EnemyCanSeePlayer(); //eventSystem boolean auditorEncountered can go after this line
-        //this is always running in update, so you can do an if(enemySight == true) check and when that line runs
-        //you can set run the auditorEncountered method to change the boolean
-
-        //if(enemySight) { AuditorEncountered();}
-
+        FindPlayer();
+        // Count the usual look-away delay during the grace period, not after it.
+        enemySight = EnemyCanSeePlayer();
         playerSight = PlayerCanSeeEnemy();
-
-        //if enemy sees you and you dont see enemy
-        if (enemySight && !playerSight)
+        // A little weight shifts in the sand before it begins a close pursuit.
+        if (scatter && enemySight && !playerSight && unseenFor == 0 &&
+            Time.time >= nextRustle && (transform.position-playerTransform.position).sqrMagnitude < 12*12)
         {
-            enemyState = EnemyState.Hunt;
+            scatter.pitch = .81f;
+            scatter.volume = .14f;
+            scatter.Play();
+            nextRustle = Time.time + 3f;
         }
-        //any other combination of sight will not allow it to move
-        else { enemyState = EnemyState.Stalk; }
+        unseenFor = playerSight || !enemySight ? 0f : unseenFor + Time.deltaTime;
+        enemyState = enemySight && !playerSight && unseenFor >= lookAwayDelay
+            ? EnemyState.Hunt : EnemyState.Stalk;
     }
 
     void MoveEnemy()
@@ -85,65 +125,14 @@ public class WeepingEnemy : EnemyBase
             case EnemyState.Hunt:
                 agent.isStopped = false;
                 agent.speed = moveSpeedHolder;
-                //Debug.Log(agent.speed);
                 agent.SetDestination(playerTransform.position);
                 break;
 
             case EnemyState.Stalk:
+                if (agent.hasPath || agent.pathPending) agent.ResetPath();
+                if (!agent.isStopped) agent.velocity = Vector3.zero;
                 agent.isStopped = true;
                 break;
         }
     }
-
-    private void DamageLogic()
-    {
-        //Debug.Log(damageTimer);
-
-        isDamage = damageZone.isDamage;
-        if (isDamage)
-        {
-            damageTimer += Time.deltaTime;
-        }
-        else
-        {
-            damageTimer = 0f;
-        }
-
-        if (damageTimer >= timeToDamage)
-        {
-            playerHealth.TakeDamage(damageNum);
-            damageTimer = 0f;
-        }
-    }
-
-    public void OnTriggerEnter(Collider other)
-    {
-        Debug.Log("Collider: " + other.name);
-        Debug.Log("Rigidbody: " + other.attachedRigidbody);
-        Debug.Log("Parent: " + other.transform.parent.name);
-        if (other.tag == "PlayerBody")
-        {
-            isDamage = true;
-        }
-    }
-    public void OnTriggerExit(Collider other)
-    {
-        if (other.tag == "PlayerBody")
-        {
-            isDamage = false;
-        }
-    }
-
-    private float DistanceToPlayer()
-    {
-        return Vector3.Distance(player.transform.position, transform.position);
-    }
-
-    //void AuditorEncountered()
-    //{
-    //    if(auditorEncountered) { return; }
-
-    //    eventMangaer.AuditorEncountered();
-    //    auditorEncountered = true;         this can be a boolean in this script that will stop us from continuously calling the eventManager method
-    //}
 }

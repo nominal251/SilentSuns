@@ -126,10 +126,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b5206d9522790764c9540fd4e4a440d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GeyserDamageZone
+  waterPrefab: {fileID: 6549456719951999922, guid: 49273b281acba074bb9aacf6065f97ba, type: 3}
+  warningSeconds: 2.5
+  radius: 2.4
   numDamageOverTime: 5
-  timer: 0
-  blowTimer: 0
-  dotTimer: 0
-  tmp: 0
-  isBlowing: 0
-  inPool: 0

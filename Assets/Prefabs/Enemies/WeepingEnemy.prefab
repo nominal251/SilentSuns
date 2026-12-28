@@ -14,6 +14,8 @@ GameObject:
   - component: {fileID: 7760352193954329394}
   - component: {fileID: 924750424137400845}
   - component: {fileID: 83362522899317105}
+  - component: {fileID: 3796715272362948454}
+  - component: {fileID: 7183272840877098352}
   m_Layer: 0
   m_Name: WeepingEnemy
   m_TagString: Untagged
@@ -156,9 +158,7 @@ MonoBehaviour:
     m_Bits: 64
   moveSpeed: 3
   enemySightDistance: Infinity
-  damageDistance: 2.5
-  damageNum: 50
-  timeToDamage: 1
+  bellExitGraceSeconds: 3
 --- !u!1001 &2823512890804205098
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -230,31 +230,20 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 42dc300e347686246a7cbba6e872e2e6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 3796715272362948454}
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 42dc300e347686246a7cbba6e872e2e6, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7183272840877098352}
+    m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 42dc300e347686246a7cbba6e872e2e6, type: 3}
 --- !u!4 &2352457349154968001 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 42dc300e347686246a7cbba6e872e2e6, type: 3}
   m_PrefabInstance: {fileID: 2823512890804205098}
   m_PrefabAsset: {fileID: 0}
---- !u!1 &3165550954998385531 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 42dc300e347686246a7cbba6e872e2e6, type: 3}
-  m_PrefabInstance: {fileID: 2823512890804205098}
-  m_PrefabAsset: {fileID: 0}
---- !u!65 &3796715272362948454
-BoxCollider:
+--- !u!136 &3796715272362948454
+CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3165550954998385531}
+  m_GameObject: {fileID: 3184370401008916531}
   m_Material: {fileID: 0}
   m_IncludeLayers:
     serializedVersion: 2
@@ -266,8 +255,10 @@ BoxCollider:
   m_IsTrigger: 1
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.1, y: 0.1, z: 0.1}
+  serializedVersion: 2
+  m_Radius: 0.525
+  m_Height: 2.05
+  m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &7183272840877098352
 MonoBehaviour:
@@ -275,9 +266,12 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3165550954998385531}
+  m_GameObject: {fileID: 3184370401008916531}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 0b448f28b8c00a5478d3fbbcbbc930d3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AuditorDamageZone
+  initialDamagePerSecond: 4
+  peakDamagePerSecond: 20
+  rampSeconds: 5

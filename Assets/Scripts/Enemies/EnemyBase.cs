@@ -66,13 +66,7 @@ public class EnemyBase : MonoBehaviour
 
     void Init()
     {
-        player = GameObject.FindWithTag("Player");  //finds the player gameobject for tranfrom
-
-        if (player != null)
-        {
-            playerTransform = player.transform;
-            playerHealth = player.GetComponent<PlayerHealth>();
-        }
+        FindPlayer();
 
         agent = GetComponent<NavMeshAgent>(); //finds the navmeshagent
     }
@@ -81,10 +75,15 @@ public class EnemyBase : MonoBehaviour
     {
         if (playerTransform != null) return true;
 
-        var movement = FindFirstObjectByType<PlayerMovement>();
-        player = movement != null ? movement.gameObject : GameObject.FindWithTag("Player");
+        // Both the suit collider and its parent can be tagged Player.
+        // Only the parent owns movement, vision and health.
+        var tagged = GameObject.FindWithTag("Player");
+        var movement = tagged ? tagged.GetComponentInParent<PlayerMovement>() : null;
+        if (!movement) movement = FindFirstObjectByType<PlayerMovement>();
+        player = movement ? movement.gameObject : tagged;
         if (player == null) return false;
 
+        playerHealth = player.GetComponentInParent<PlayerHealth>();
         playerTransform = player.transform;
         return true;
     }

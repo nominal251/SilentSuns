@@ -2,47 +2,19 @@ using UnityEngine;
 
 public class WaterPoolDamageZone : MonoBehaviour
 {
-    [SerializeField] private PlayerHealth playerHealth;
-    [SerializeField] private float numDamageOverTime;
-    [SerializeField] private bool inPool;
-    [SerializeField] private float timer;
+    [SerializeField, Min(0)] private float numDamageOverTime = 2f;
 
-    void Awake()
-    {
-        playerHealth = GameObject.FindWithTag("Player").GetComponent<PlayerHealth>(); //find player health
-    }
+    private Collider pool;
 
-    void Update()
-    {
-        if (inPool)
-        {
-            timer += Time.deltaTime;
-            if (timer >= 1f) //if you are in the pool, every second you take damage and the timer resets
-            {
-                playerHealth.TakeDamage(numDamageOverTime);
-                timer = 0f;
-            }
-        }
+    private void Awake() => pool = GetComponent<Collider>();
 
-        else //if you leave the pool timer set back to zero
-        {
-            if (timer == 0f) { return; }
-            timer = 0f;
-        }
-    }
-    void OnTriggerEnter(Collider other) //when you enter, it sets inPool to tru
+    private void OnTriggerStay(Collider other)
     {
-        if (other.name == "Player Body")
-        {
-            inPool = true;
-        }
-    }
-
-    void OnTriggerExit(Collider other) //exit sets false
-    {
-        if (other.name == "Player Body")
-        {
-            inPool = false;
-        }
+        if (numDamageOverTime <= 0 || other.isTrigger || other is not CapsuleCollider) return;
+        var suit = other.GetComponentInParent<PlayerHealth>();
+        if (!suit || suit.health <= 0 || Lander.Shelters(suit.transform.position)) return;
+        if (!suit.TryGetComponent<AcidExposure>(out var exposure))
+            exposure = suit.gameObject.AddComponent<AcidExposure>();
+        exposure.Contact(numDamageOverTime, pool.bounds.max.y);
     }
 }

@@ -13,6 +13,29 @@ public class PlayerVision : MonoBehaviour
     {
         player = transform;
     }
+    // The Auditor freezes when any substantial part of it is in the player's view.
+    // Keep the Observer's separate attention cone unchanged.
+    public bool InCameraView(Camera view, Collider subject, float margin)
+    {
+        if (!view || !subject) return true;
+        var bounds = subject.bounds;
+        var centre = bounds.center;
+        var side = view.transform.right * (Mathf.Min(bounds.extents.x, bounds.extents.z) * .75f);
+        var height = Vector3.up * (bounds.extents.y * .74f);
+        var origin = view.transform.position;
+        int blockers = visionBlockerMask & ~(1 << gameObject.layer);
+        if (Visible(centre) || Visible(centre + height) || Visible(centre - height)) return true;
+        return Visible(centre + side) || Visible(centre - side);
+
+        bool Visible(Vector3 point)
+        {
+            Vector3 p = view.WorldToViewportPoint(point);
+            return p.z > view.nearClipPlane && p.z < view.farClipPlane &&
+                   p.x >= -margin && p.x <= 1 + margin && p.y >= -margin && p.y <= 1 + margin &&
+                   !Physics.Linecast(origin, point, blockers, QueryTriggerInteraction.Ignore);
+        }
+    }
+
     public bool CanSeeTarget(Transform target)
     {
         //reference points for raycast
