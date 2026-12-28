@@ -48,11 +48,26 @@ public static class SceneSwap
         IsBusy = true;
         shipScene = SceneManager.GetActiveScene();
 
+        var shipCamera = Camera.main;
         AsyncOperation load = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
         load.completed += _ =>
         {
             //The newly loaded additive scene is always the last one.
             surfaceScene = SceneManager.GetSceneAt(SceneManager.sceneCount - 1);
+            // Keep standalone surface cameras available when opening a planet by itself.
+            if (shipCamera && shipCamera.isActiveAndEnabled &&
+                shipCamera.gameObject.scene == shipScene &&
+                shipCamera.TryGetComponent<AudioListener>(out var shipListener) && shipListener.isActiveAndEnabled)
+            {
+                foreach (var root in surfaceScene.GetRootGameObjects())
+                {
+                    if (!root.activeInHierarchy || !root.CompareTag("MainCamera") ||
+                        !root.TryGetComponent<Camera>(out var camera) || camera.targetTexture ||
+                        !root.TryGetComponent<AudioListener>(out var listener)) continue;
+                    listener.enabled = false;
+                    camera.enabled = false;
+                }
+            }
             ApplySurfaceOffset();
             SceneManager.SetActiveScene(surfaceScene);
 

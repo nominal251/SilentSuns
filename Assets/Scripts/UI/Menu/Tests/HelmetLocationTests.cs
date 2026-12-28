@@ -9,6 +9,41 @@ namespace SilentSuns.Menu.Tests
 {
     public partial class TerminalMenuTests
     {
+        [UnityTest]
+        public IEnumerator SurfaceAudioFollowsPlayerThroughLandings()
+        {
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return null;
+            var camera = Camera.main;
+            var listener = camera.GetComponent<AudioListener>();
+            var swap = GameplayType("SceneSwap");
+            void CheckView()
+            {
+                Assert.AreSame(camera, Camera.main);
+                var active = System.Array.FindAll(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None),
+                    item => item.isActiveAndEnabled);
+                Assert.AreEqual(1, active.Length);
+                Assert.AreSame(listener, active[0]);
+            }
+            CheckView();
+            foreach (var scene in new[] { "AcidSprings", "IceScene", "Brian_Level_Design_Blockout" })
+            {
+                swap.GetMethod("GoToSurface").Invoke(null, new object[] { scene });
+                float deadline = Time.realtimeSinceStartup + 30;
+                while ((bool)swap.GetProperty("IsBusy").GetValue(null) && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.AreEqual(scene, SceneManager.GetActiveScene().name);
+                yield return null;
+                CheckView();
+                swap.GetMethod("ReturnToShip").Invoke(null, null);
+                deadline = Time.realtimeSinceStartup + 30;
+                while ((bool)swap.GetProperty("IsBusy").GetValue(null) && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.IsFalse(SceneManager.GetSceneByName(scene).isLoaded);
+                CheckView();
+            }
+        }
+
         private IEnumerator LoadSuitSurface(string scene)
         {
             if (scene == "AcidSprings")
