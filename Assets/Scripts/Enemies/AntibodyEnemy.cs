@@ -75,7 +75,7 @@ public class AntibodyEnemy : EnemyBase
 
     protected override bool EnemyCanSeePlayer()
     {
-        if (!FindPlayer() || PlayerInCabin()) return false;
+        if (!FindPlayer() || PlayerInCabin() || SuitAirGauge.Shelters(playerTransform.position)) return false;
         if (!playerHealth) playerHealth = player.GetComponent<PlayerHealth>();
         if (!playerHealth || playerHealth.health <= 0) return false;
         var offset = playerTransform.position - transform.position;

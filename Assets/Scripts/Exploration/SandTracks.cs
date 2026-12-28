@@ -41,7 +41,8 @@ public sealed class SandTracks : MonoBehaviour
     internal static void Stamp(RaycastHit ground, Vector3 heading, int foot)
     {
         if (ground.collider is not TerrainCollider terrain || terrain.gameObject.scene.name != PlayerSurfaceAudio.SpringsScene ||
-            ground.normal.y < .65f || Lander.Shelters(ground.point + Vector3.up)) return;
+            ground.normal.y < .65f || Lander.Shelters(ground.point + Vector3.up) ||
+            SuitAirGauge.Shelters(ground.point + Vector3.up)) return;
         if (!terrain.TryGetComponent<SandTracks>(out var tracks))
             tracks = terrain.gameObject.AddComponent<SandTracks>();
         tracks.Impress(terrain, ground.point, heading, foot);

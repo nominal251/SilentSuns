@@ -5,6 +5,10 @@ public class WeepingEnemy : EnemyBase
     [Header("Peripheral vision")]
     [SerializeField, Range(0, .15f)] private float screenMargin = .045f;
     [SerializeField, Min(0)] private float lookAwayDelay = .55f;
+    [Tooltip("Seconds after crossing the oxygen bell sill before pursuit and contact damage can resume.")]
+    [SerializeField, Min(0)] private float bellExitGraceSeconds = 3f;
+    private bool insideBell;
+    private double bellGraceUntil;
     private float unseenFor;
     private Camera view;
     private Collider body;
@@ -90,6 +94,16 @@ public class WeepingEnemy : EnemyBase
         if (fittings) fittings.Stop();
     }
 
+    // A physics contact can be the first observation of an exit, before Update runs.
+    internal bool BellProtects(Vector3 position)
+    {
+        bool sheltered = SuitAirGauge.Shelters(position);
+        if (insideBell && !sheltered)
+            bellGraceUntil = Time.timeAsDouble + bellExitGraceSeconds;
+        insideBell = sheltered;
+        return sheltered || Time.timeAsDouble < bellGraceUntil;
+    }
+
     bool PlayerCanSeeEnemy()
     {
         if (playerVision == null && player != null)
@@ -100,12 +114,12 @@ public class WeepingEnemy : EnemyBase
 
     void Logic()
     {
-        FindPlayer();
+        bool protectedByBell = FindPlayer() && BellProtects(playerTransform.position);
         // Count the usual look-away delay during the grace period, not after it.
-        enemySight = EnemyCanSeePlayer();
+        enemySight = !insideBell && EnemyCanSeePlayer();
         playerSight = PlayerCanSeeEnemy();
         // A little weight shifts in the sand before it begins a close pursuit.
-        if (scatter && enemySight && !playerSight && unseenFor == 0 &&
+        if (scatter && !protectedByBell && enemySight && !playerSight && unseenFor == 0 &&
             Time.time >= nextRustle && (transform.position-playerTransform.position).sqrMagnitude < 12*12)
         {
             scatter.pitch = .81f;
@@ -114,7 +128,7 @@ public class WeepingEnemy : EnemyBase
             nextRustle = Time.time + 3f;
         }
         unseenFor = playerSight || !enemySight ? 0f : unseenFor + Time.deltaTime;
-        enemyState = enemySight && !playerSight && unseenFor >= lookAwayDelay
+        enemyState = !protectedByBell && enemySight && !playerSight && unseenFor >= lookAwayDelay
             ? EnemyState.Hunt : EnemyState.Stalk;
     }
 

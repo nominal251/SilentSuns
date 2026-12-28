@@ -53,7 +53,9 @@ public class PlayerMovement : MonoBehaviour
 
     private bool debugDeteced = false;
     [Header("Oxygen Parameters")]
-    [SerializeField, Min(0)] private float oxygenRegenRate = 10f;
+    public const float CriticalOxygenFraction = .15f;
+    [SerializeField, Min(.01f)] private float secondsPerOxygenPercent = 1f;
+    private double lastRefill = double.NegativeInfinity;
     [SerializeField, Min(1)] private float maxTotalDistance = 900f;
     private Transform currentOxygenStation;
     private Vector3 previousPosition;
@@ -81,6 +83,15 @@ public class PlayerMovement : MonoBehaviour
     public float OxygenRangeAtFull => Mathf.Max(1, maxTotalDistance);
     // Read by the navigation gauge, including scenes without the shared resource manager.
     public float OxygenFraction => Mathf.Clamp01(OxygenRemaining / OxygenRangeAtFull);
+    public float RefillSeconds
+    {
+        get
+        {
+            float fraction = OxygenFraction;
+            float slowFraction = Mathf.Max(0, CriticalOxygenFraction - fraction);
+            return (1f - fraction + slowFraction) * 100f * secondsPerOxygenPercent;
+        }
+    }
     public bool CanUseSuitOxygen => isGravityOn && !SilentSuns.Menu.TerminalPause.BlocksGameplayInput &&
         (game == null || game.Phase == GameManager.GamePhase.PlanetaryExploration ||
          game.Phase == GameManager.GamePhase.SystemExploration || game.Phase == GameManager.GamePhase.SystemComplete);
@@ -343,9 +354,14 @@ public class PlayerMovement : MonoBehaviour
     public void ResetDistance()
     {
         if (!CanUseSuitOxygen) return;
-        float amount = oxygenRegenRate * Time.fixedDeltaTime;
+        if (lastRefill == Time.fixedTimeAsDouble) return;
+        lastRefill = Time.fixedTimeAsDouble;
+        // Spend the slow part of this step below the red line, then use full flow.
+        float budget = Time.fixedDeltaTime / (100f * secondsPerOxygenPercent);
+        float slow = Mathf.Min(budget * .5f, Mathf.Max(0, CriticalOxygenFraction - OxygenFraction));
+        float amount = (budget - slow) * maxTotalDistance;
         if (resources != null)
-            resources.AddOxygen(Mathf.Min(amount * SecondsPerUnit, Mathf.Max(0, resources.OxygenCapacity - resources.OxygenSeconds)));
+            resources.AddOxygen(amount * SecondsPerUnit);
         else
             totalDistanceTraveled = Mathf.Max(0, totalDistanceTraveled - amount);
         if (OxygenRemaining > 0) ResetSuffocation();

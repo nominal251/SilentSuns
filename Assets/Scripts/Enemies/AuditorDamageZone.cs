@@ -34,7 +34,7 @@ public sealed class AuditorDamageZone : MonoBehaviour
         }
 
         if (!health || health.health <= 0 || Lander.Shelters(health.transform.position) ||
-            SilentSuns.Menu.TerminalPause.BlocksGameplayInput)
+            auditor.BellProtects(health.transform.position) || SilentSuns.Menu.TerminalPause.BlocksGameplayInput)
         {
             ClearContact();
             return;
