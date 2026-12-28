@@ -41,6 +41,8 @@ namespace SilentSuns.Menu
         public int PendingLogCount => logs.Count - corruptedLogs.Count;
         public IReadOnlyList<MasterComputerRecord> Tools => tools;
         public bool CatalogReady => game != null && game.Phase == GameManager.GamePhase.SystemComplete && !game.CatalogSubmitted;
+        public bool NeedsRepair => RadiatorFault || (game && game.Resources && game.Resources.Breaker.Fault);
+        public bool RadiatorFault => game && game.Resources && game.Resources.SectionDamaged(ResourceManager.HullSection.Radiators);
         public bool NeedsAttention(MasterComputerUI.ScreenPage page)
         {
             switch (page)
@@ -48,7 +50,7 @@ namespace SilentSuns.Menu
                 case MasterComputerUI.ScreenPage.Status: return CatalogReady;
                 case MasterComputerUI.ScreenPage.Logs: return PendingLogCount > 0;
                 case MasterComputerUI.ScreenPage.Tools: return tools.Count > viewedReports.Count;
-                case MasterComputerUI.ScreenPage.Alerts: return UnreadCount > 0;
+                case MasterComputerUI.ScreenPage.Alerts: return NeedsRepair || UnreadCount > 0;
                 default: return false;
             }
         }

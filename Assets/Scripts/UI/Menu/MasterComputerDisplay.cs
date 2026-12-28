@@ -149,8 +149,8 @@ namespace SilentSuns.Menu
             EffectMaterial.SetFloat("_SyncPhase", phase);
             EffectMaterial.SetFloat("_SignalLevel", 1 - ripple * strength * (UI.Transitioning ? .18f : .035f));
             EffectMaterial.SetFloat("_ClearDisplay", TerminalSettings.EffectsSuspended ? 1 : 0);
-            EffectMaterial.SetFloat("_Power", UI.Power * ShipPower * (1 - (UI.Data == null ? 0 : UI.Data.CorruptionBlackout)));
-            EffectMaterial.SetFloat("_Warmup", GamePreferences.ReducedMotion ? 0 : UI.Warmup);
+            EffectMaterial.SetFloat("_Power", (UI.StandbyWarning ? .86f : UI.Power) * ShipPower * (1 - (UI.Data == null ? 0 : UI.Data.CorruptionBlackout)));
+            EffectMaterial.SetFloat("_Warmup", UI.StandbyWarning || GamePreferences.ReducedMotion ? 0 : UI.Warmup);
             EffectMaterial.SetFloat("_DisplayTime", still ? 0 : Time.unscaledTime);
             EffectMaterial.SetFloat("_ScanStrength", profile.scanlines * strength);
             EffectMaterial.SetFloat("_ScanLines", profile.scanLineCount);

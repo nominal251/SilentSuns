@@ -16,6 +16,8 @@ public class NavScreen : MonoBehaviour
         TerminalToolInput.CurrentTool == upButton.FocusStation && !TerminalPause.BlocksGameplayInput &&
         !DerelictShipEvent.PowerInterrupted && Time.timeScale > 0;
     private bool startWasPressed;
+    private float courseDistance;
+    private bool canRollLeak;
 
     [SerializeField] private AudioClip steeringClip;
     private AudioSource steeringAudio;
@@ -128,10 +130,13 @@ public class NavScreen : MonoBehaviour
             plotted = true;
             stopped = false;
             isMoving = true;
+            if (!canRollLeak) courseDistance = 0;
             if (DerelictShipEvent.TryStartNavigation(transform))
             {
+                canRollLeak = false;
                 return;
             }
+            canRollLeak = true;
         }
 
         // horizontal line up/down
@@ -167,6 +172,7 @@ public class NavScreen : MonoBehaviour
         if (stopButton.activated)
         {
             if (isMoving) stopped = true;
+            canRollLeak = false;
             isMoving = false;
         }
 
@@ -187,16 +193,28 @@ public class NavScreen : MonoBehaviour
                 shipPos.position.z
             );
 
+            var previousPosition = shipPos.position;
             shipPos.position = Vector3.MoveTowards(
                 shipPos.position,
                 targetPosition,
                 shipMoveSpeed * Time.deltaTime
             );
 
+            if (canRollLeak) courseDistance += Vector3.Distance(shipPos.position,previousPosition);
             if (Mathf.Approximately(shipPos.position.x, targetPosition.x) &&
                 Mathf.Approximately(shipPos.position.y, targetPosition.y))
             {
                 isMoving = false;
+                var run = TerminalGameSession.Manager;
+                if (canRollLeak && courseDistance >= 1 && run && run.Resources &&
+                    !TerminalPause.BlocksGameplayInput &&
+                    (run.Phase == GameManager.GamePhase.SystemExploration || run.Phase == GameManager.GamePhase.SystemComplete))
+                {
+                    if (!(gameObject.scene.name == TerminalShipIntro.ShipScene && run.Resources.TryTransitLeak(courseDistance, Random.value)) &&
+                        !run.Resources.Breaker.Fault && Object.FindAnyObjectByType<BreakerStation>())
+                        run.Resources.TryTransitTrip(courseDistance, Random.value, Random.Range(0,3));
+                }
+                canRollLeak = false;
             }
         }
         Vector2 ship = shipPos.position;

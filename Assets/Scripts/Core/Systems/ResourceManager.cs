@@ -31,6 +31,20 @@ public class ResourceManager : MonoBehaviour
     public event Action<int, int> HullChanged;
     public event Action OxygenDepleted;
 
+    [Tooltip("Chance of a seal failure on a completed flight, at most once per run.")]
+    [SerializeField, Range(0,1)] private float transitLeakChance = .1f;
+    private bool transitLeakOccurred;
+    [Tooltip("Chance of one cabin fuse blowing on a completed trip without a leak.")]
+    [SerializeField, Range(0,1)] private float breakerChance = .12f;
+    public CabinBreaker Breaker { get; private set; } = new CabinBreaker();
+
+    public bool TryTransitTrip(float distance, float roll, int circuit)
+    {
+        if (distance < 1 || roll >= breakerChance || SectionDamaged(HullSection.Radiators) ||
+            !Breaker.Trip(circuit)) return false;
+        NotifyResourcesChanged();
+        return true;
+    }
     private bool oxygenDepletedRaised;
 
     private void Awake()
@@ -45,6 +59,8 @@ public class ResourceManager : MonoBehaviour
         ShipParts = startingShipParts;
         ParanormalEnergy = Mathf.Max(0f, startingParanormalEnergy);
         hullImpacts.Clear();
+        transitLeakOccurred = false;
+        Breaker = new CabinBreaker();
         HullPips = maxHullPips;
         oxygenDepletedRaised = OxygenSeconds <= 0f;
         ResourcesChanged?.Invoke();
@@ -84,8 +100,8 @@ public class ResourceManager : MonoBehaviour
 
     public void AddOxygen(float seconds)
     {
-        if (seconds <= 0f) return;
-        OxygenSeconds += seconds;
+        if (seconds <= 0f || OxygenSeconds >= OxygenCapacity) return;
+        OxygenSeconds = Mathf.Min(OxygenCapacity, OxygenSeconds + seconds);
         if (OxygenSeconds > 0f) oxygenDepletedRaised = false;
         NotifyResourcesChanged();
     }
@@ -124,6 +140,22 @@ public class ResourceManager : MonoBehaviour
         NotifyResourcesChanged();
     }
 
+    // A leak is one repairable fault. Never strand a run or kill the player on a random roll.
+    public bool TryRadiatorLeak()
+    {
+        if (HullPips <= 1 || !HasRepairParts || SectionDamaged(HullSection.Radiators)) return false;
+        ApplyHullDamageAtSection(HullSection.Radiators);
+        return true;
+    }
+
+    public bool TryTransitLeak(float distance, float roll)
+    {
+        if (distance < 1f || transitLeakOccurred || roll >= transitLeakChance) return false;
+        if (!TryRadiatorLeak()) return false;
+        transitLeakOccurred = true;
+        return true;
+    }
+
     public void ApplyHullDamage(int pips = 1) => ApplyHullDamageAtSection(HullSection.Unlocated, pips);
 
     public void ApplyHullDamageAtSection(HullSection section, int pips = 1)
@@ -137,13 +169,19 @@ public class ResourceManager : MonoBehaviour
     }
 
     //Call only after the repair minigame is a win
-    public bool TryRepairHullPip()
+    public bool TryRepairHullPip() => RepairAt(0);
+
+    public bool HasRepairParts => ShipParts >= shipPartsPerHullPip;
+
+    public bool TryRepairSection(HullSection section) => RepairAt(hullImpacts.IndexOf(section));
+
+    private bool RepairAt(int index)
     {
-        if (HullPips >= maxHullPips || ShipParts < shipPartsPerHullPip)
+        if (index < 0 || index >= hullImpacts.Count || HullPips >= maxHullPips || !HasRepairParts)
             return false;
 
         ShipParts -= shipPartsPerHullPip;
-        if (hullImpacts.Count > 0) hullImpacts.RemoveAt(0);
+        hullImpacts.RemoveAt(index);
         HullPips = Mathf.Min(maxHullPips, HullPips + 1);
         NotifyResourcesChanged();
         HullChanged?.Invoke(HullPips, maxHullPips);

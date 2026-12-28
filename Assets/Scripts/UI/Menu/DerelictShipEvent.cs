@@ -33,7 +33,7 @@ namespace SilentSuns.Menu
         private float roarGain = .32f, bassGain = .4f;
         private float pressureLoad, counterThrust, braceOffset, braceVelocity;
         private DerelictResonance resonance;
-        private bool roarStarted;
+        private bool roarStarted, firstImpact;
         private int restartAttempt;
         private DerelictWindowEffects windowEffects;
         private MaterialPropertyBlock hullProperties;
@@ -278,6 +278,11 @@ namespace SilentSuns.Menu
             engineFilter.cutoffFrequency = Mathf.Lerp(700, 4200, spool) * Mathf.Lerp(1, .25f, 1 - engineTail);
             roarFilter.cutoffFrequency = Mathf.Lerp(5000,350,roarDistance);
             resonance.Tick(Time.deltaTime,audible,!departing);
+            if (roarStarted && !firstImpact && !departing && elapsed >= 4.05f)
+            {
+                firstImpact = true;
+                if (game && game.Resources) game.Resources.TryRadiatorLeak();
+            }
             power.SetInterference(resonance,audible);
             windowEffects.SetResonance(resonance.RedPulse, elapsed, pass);
             hullProperties.SetFloat("_Presence", Mathf.SmoothStep(0, 1, (elapsed - arrival) / .65f));

@@ -17,6 +17,8 @@ namespace SilentSuns.Menu
         public bool Initialized { get; private set; }
         public bool InUse { get; private set; }
         public bool AlertBlocking => Data != null && Data.UnreadCount > 0 && Page != ScreenPage.Alerts;
+        private GameObject idleCaution;
+        public bool StandbyWarning => !InUse && Data && Data.NeedsRepair && !DerelictShipEvent.PowerInterrupted;
         public float Power { get; private set; }
         public float Warmup { get; private set; } = 1;
         public bool Intrusion { get; private set; }
@@ -37,6 +39,9 @@ namespace SilentSuns.Menu
         private readonly Color cyan = new Color32(132, 207, 236, 255);
         private readonly Color panel = new Color32(10, 18, 38, 255);
         private TMP_Text completion, currentSystem, recordCount;
+        private Transform resourceStrip, repairStrip;
+        private TMP_Text repairRoute, repairFault, standbyLabel;
+        private readonly TMP_Text[] compactValues = new TMP_Text[3];
         private TMP_Text hullCaption, catalogState, recordStamp, recordSection;
         private readonly TMP_Text[] resourceValues = new TMP_Text[3];
         private Image recordAccent;
@@ -179,6 +184,23 @@ namespace SilentSuns.Menu
         private void Build()
         {
             TerminalUI.Panel("Idle glass", transform, 0, 0, 1, 1, Color.black);
+            var idle = TerminalUI.Rect("Standby warning", transform, 0, 0, 1, 1);
+            idleCaution = idle.gameObject;
+            Drawing(idle, "Leak beacon", MasterComputerGraphic.Drawing.LeakWarning,
+                .364f, .185f, .272f, .425f, new Color32(255, 184, 82, 255));
+            var red = new Color32(255, 63, 35, 255);
+            TerminalUI.Panel("Fault strip", idle, .361f, .66f, .278f, .093f, red);
+            var fault = standbyLabel = Label(idle, "Fault name", "COOLANT LEAK", .361f, .66f, .278f, .093f, 51);
+            fault.alignment = TextAlignmentOptions.Center;
+            fault.color = Color.black;
+            for (int i = 0; i < 4; i++)
+            {
+                var ink = Color.Lerp(red, Color.black, i * .21f);
+                float offset = .150f + i * .016f;
+                TerminalUI.Panel("Left block", idle, .49f-offset, .66f, .010f, .093f, ink);
+                TerminalUI.Panel("Right block", idle, .5f+offset, .66f, .010f, .093f, ink);
+            }
+            idleCaution.SetActive(false);
             var screen = TerminalUI.Rect("Screen contents", transform, 0, 0, 1, 1);
             screenContents = screen.gameObject.AddComponent<CanvasGroup>();
             TerminalUI.Panel("Background", screen, 0, 0, 1, 1, TerminalUI.Dark);
@@ -477,7 +499,7 @@ namespace SilentSuns.Menu
             var hullTrack = TerminalUI.Panel("Hull track", left, .045f, .878f, .91f, .03f, panel);
             hullFill = TerminalUI.Panel("Hull fill", hullTrack.transform, 0, 0, 1, 1, good);
             // These are divisions of total hull health, not separate damage readings for each module.
-            for (int i = 1; i < 24; i++) TerminalUI.Panel("Hull division", hullTrack.transform, i / 24f, 0, .004f, 1, TerminalUI.Dark);
+            TerminalBarDivisions.Add(hullTrack.transform, 24, TerminalUI.Dark);
             hullCaption = Label(left, "Hull condition", "", .045f, .91f, .91f, .065f, 20);
             hullCaption.color = muted;
 
@@ -494,7 +516,19 @@ namespace SilentSuns.Menu
             submit = Button(middle, "SUBMIT CATALOG  >", .055f, .82f, .89f, .13f, SubmitCatalog);
 
             var resources = Frame("Resources", pageRoot, 0, .74f, 1, .26f);
-            string[] names = { "CRYO CHARGES", "SHIP PARTS", "PARANORMAL ENERGY" };
+            resourceStrip = resources.parent;
+            var repair = Frame("Radiator repair", pageRoot, 0, .74f, 1, .26f);
+            repairStrip = repair.parent;
+            repairStrip.gameObject.SetActive(false);
+            repairStrip.GetComponent<Image>().color = warning;
+            Drawing(repair, "Caution", MasterComputerGraphic.Drawing.Caution, .021f, .18f, .084f, .61f, warning);
+            Label(repair, "Repair heading", "SHIP REPAIRS NEEDED", .126f, .05f, .515f, .35f, 37).color = warning;
+            Drawing(repair, "Warning stripes", MasterComputerGraphic.Drawing.Tape, .493f, .12f, .122f, .21f, warning);
+            repairFault = Label(repair, "Fault", "Radiator leaking coolant", .126f, .415f, .52f, .25f, 29);
+            repairRoute = Label(repair, "Repair location", "", .126f, .69f, .52f, .235f, 24);
+            repairRoute.color = cyan;
+            TerminalUI.Panel("Supplies divider", repair, .655f, .09f, .002f, .82f, warning);
+            string[] names = { "CRYO CHARGES", "SHIP PARTS", "OXYGEN" };
             Color[] colors = { cyan, good, warning };
             float width = 1f / names.Length;
             for (int i = 0; i < names.Length; i++)
@@ -504,6 +538,11 @@ namespace SilentSuns.Menu
                 Label(resources, "Resource label " + i, names[i], x + .025f, .13f, width - .05f, .23f, 23).color = muted;
                 resourceValues[i] = Label(resources, "Resource value " + i, "--", x + .025f, .39f, width - .05f, .46f, 43);
                 resourceValues[i].color = colors[i];
+                float row = .065f + .298f * i;
+                Label(repair, "Supply " + i, names[i], .68f, row, .24f, .267f, 22).color = muted;
+                compactValues[i] = Label(repair, "Stock " + i, "", .918f, row, .059f, .267f, 26);
+                compactValues[i].alignment = TextAlignmentOptions.Right;
+                compactValues[i].color = colors[i];
             }
         }
 
@@ -601,8 +640,16 @@ namespace SilentSuns.Menu
                 details.text = count > 0 ? "CHOOSE AN ENTRY ON THE LEFT." : Page == ScreenPage.Logs ? (showingArchive ? "LOGS YOU MARK AS READ ARE FILED HERE." : "OPEN ARCHIVED TO READ FILED LOGS.") : Page == ScreenPage.Tools ? "COLLECTED TOOL REPORTS WILL APPEAR HERE." : "NEW SHIP MESSAGES WILL APPEAR HERE.";
                 if (Page == ScreenPage.Alerts && count == 0)
                 {
-                    recordSymbol.drawing = MasterComputerGraphic.Drawing.Clear;
-                    recordSymbol.color = good;
+                    bool repair = Data && Data.NeedsRepair;
+                    if (repair)
+                    {
+                        detailTitle.text = Data.RadiatorFault ? "RADIATOR LEAK" : "CABIN POWER";
+                        detailMeta.text = "SHIP REPAIRS NEEDED";
+                        details.text = Data.RadiatorFault ? "Replace the coolant seal. Check Status for the location." :
+                            "Replace the blown fuse. Check Status for the location.";
+                    }
+                    recordSymbol.drawing = repair ? MasterComputerGraphic.Drawing.Caution : MasterComputerGraphic.Drawing.Clear;
+                    recordSymbol.color = repair ? warning : good;
                     recordSymbol.SetVerticesDirty();
                 }
                 FitDetails();
@@ -804,6 +851,9 @@ namespace SilentSuns.Menu
 
         private void Update()
         {
+            if (idleCaution && idleCaution.activeSelf != StandbyWarning) idleCaution.SetActive(StandbyWarning);
+            if (idleCaution && idleCaution.activeSelf)
+                standbyLabel.text = Data.RadiatorFault ? "COOLANT LEAK" : "CABIN POWER";
             if (controls == null || !Ready || Transitioning) return;
             if (Data != null && Data.CorruptionEnding && Page == ScreenPage.Logs && !showingArchive && selected >= Count)
             {
@@ -1011,14 +1061,46 @@ namespace SilentSuns.Menu
             int damageMask = 0;
             for (int i = 0; i < SectionLabels.Length; i++)
             {
-                bool damaged = r.SectionDamaged((ResourceManager.HullSection)(i + 1));
+                bool electrical = i == 1 && r.Breaker.Fault;
+                bool damaged = electrical || r.SectionDamaged((ResourceManager.HullSection)(i + 1));
                 if (damaged) damageMask |= 1 << i;
-                sectionLabels[i].text = SectionLabels[i] + (damaged ? " / HIT" : "");
+                sectionLabels[i].text = SectionLabels[i] + (electrical ? " / FUSE" : damaged ? " / HIT" : "");
                 sectionLabels[i].color = damaged ? TerminalUI.Conflict : muted;
             }
             hullSchematic.SetDamage(damageMask);
             hullFill.rectTransform.anchorMax = new Vector2(hull / 100f, 1);
             hullCaption.text = r.SectionDamaged(ResourceManager.HullSection.Unlocated) ? "DAMAGE / LOCATION UNKNOWN" : critical ? "REPAIR REQUIRED" : hull < 100 ? "DAMAGE REGISTERED" : "INTEGRITY WITHIN OPERATING LIMITS";
+            bool leak = r.SectionDamaged(ResourceManager.HullSection.Radiators);
+            bool repair = leak || r.Breaker.Fault;
+            if (repairStrip.gameObject.activeSelf != repair)
+            {
+                resourceStrip.gameObject.SetActive(!repair);
+                repairStrip.gameObject.SetActive(repair);
+            }
+            if (repair)
+            {
+                repairFault.text = leak ? "Radiator leaking coolant" : "Cabin power / " + r.Breaker.Name + " fuse";
+                if (leak)
+                {
+                    var station = UnityEngine.Object.FindAnyObjectByType<RadiatorReadout>();
+                    repairRoute.text = station && !string.IsNullOrWhiteSpace(station.LocationHint)
+                        ? station.LocationHint : "CHECK THE RADIATOR SEAL";
+                }
+                else
+                {
+                    var panel = UnityEngine.Object.FindAnyObjectByType<BreakerReadout>();
+                    repairRoute.text = panel ? panel.Directions : "CHECK THE CABIN BREAKER";
+                }
+                if (r.Breaker.Fault)
+                {
+                    shipStatus.text = $"{hull}% / CHECK POWER";
+                    shipStatus.color = warning;
+                    hullCaption.text = leak ? "CABIN POWER / COOLANT LEAK" : "CHECK THE CABIN BREAKER";
+                }
+            }
+            if (leak && !r.Breaker.Fault && !r.SectionDamaged(ResourceManager.HullSection.Unlocated))
+                hullCaption.text = r.HasRepairParts ? "REPLACE THE RADIATOR SEAL" : "RESTOCK SHIP PARTS FIRST";
+            hullCaption.color = repair ? warning : muted;
             resourceValues[0].text = $"{r.NitrogenCanisters:00}";
             resourceValues[1].text = $"{r.ShipParts:00}";
             resourceValues[2].text = $"{r.ParanormalEnergy:0}";

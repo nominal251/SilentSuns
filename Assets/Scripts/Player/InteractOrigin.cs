@@ -97,6 +97,8 @@ public class InteractOrigin : MonoBehaviour
         }
 
         if (currentInteractable is Behaviour target && !target.isActiveAndEnabled ||
+            currentInteractable is BreakerStation breaker && !breaker.NeedsService ||
+            currentInteractable is RadiatorStation radiator && !radiator.NeedsService ||
             currentInteractable is ShipInstrumentStation && DerelictShipEvent.PowerInterrupted ||
             currentInteractable is Button standalone && !standalone.CanPressOnScreen)
             currentInteractable = null;
