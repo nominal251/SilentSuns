@@ -14,20 +14,6 @@ namespace SilentSuns.Menu.Tests
 {
     public partial class TerminalMenuTests
     {
-        private static void TapInstrumentKey(UnityEngine.UI.Button key)
-        {
-            Canvas.ForceUpdateCanvases();
-            var pointer = new PointerEventData(EventSystem.current) { position = Camera.main.WorldToScreenPoint(key.transform.position) };
-            var hits = new List<RaycastResult>();
-            EventSystem.current.RaycastAll(pointer, hits);
-            Assert.That(hits.Count, Is.Positive, key.name);
-            var hit = hits[0].gameObject;
-            Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(hit), Is.SameAs(key.gameObject), key.name);
-            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerDownHandler);
-            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerUpHandler);
-            ExecuteEvents.ExecuteHierarchy(hit, pointer, ExecuteEvents.pointerClickHandler);
-        }
-
         [UnityTest]
         public IEnumerator ActiveShipMissingScanLocksCryo()
         {
@@ -68,6 +54,7 @@ namespace SilentSuns.Menu.Tests
             for(int i=0;i<contacts.Length;i++)
             {
                 contacts[i].gameObject.SetActive(true);
+                type.GetField("imageComplete").SetValue(contacts[i],i==0);
                 type.GetField("waveformComplete").SetValue(contacts[i],true);
                 type.GetField("compComplete").SetValue(contacts[i],i==0);
                 planets.SetValue(contacts[i],i);
@@ -110,6 +97,7 @@ namespace SilentSuns.Menu.Tests
             Object.Destroy(CaptureGameplay("01-Survey-complete"));
             PressGlass("Open survey log"); yield return null;
             Assert.That(Has(firstName), Is.True);
+            Assert.That(Has("ORBITAL MODEL"), Is.True);
             var trace = receipt.GetComponentsInChildren<UnityEngine.UI.Image>().FirstOrDefault(image => image.name == "Recorded spectrogram");
             if (trace) Assert.That(trace.preserveAspect, Is.False, "Recording fills the playhead's time axis.");
             Object.Destroy(CaptureGameplay("02-Contact-record"));
@@ -124,6 +112,8 @@ namespace SilentSuns.Menu.Tests
             Object.Destroy(CaptureGameplay("03-Composition"));
             PressGlass("Next contact >"); yield return null;
             Assert.That(Has("No reading filed"));
+            Assert.That(Has("NO PHOTOGRAPH FILED"));
+            Assert.IsFalse(receipt.GetComponentsInChildren<UnityEngine.UI.RawImage>().Any(a=>a.name=="ArcadiaFirstLight"));
             PressGlass("< Prev contact"); yield return null;
             PressGlass("Close log"); yield return null;
             Assert.That(Has("you can sleep now."));
@@ -135,6 +125,9 @@ namespace SilentSuns.Menu.Tests
             while ((TerminalTransition.IsActive || !TerminalMenu.Active || TerminalMenu.Active.State!=TerminalMenu.PowerState.MainMenu) && Time.realtimeSinceStartup<deadline) yield return null;
             Assert.That(TerminalMenu.Active.State,Is.EqualTo(TerminalMenu.PowerState.MainMenu));
             Assert.That(TerminalTransition.IsActive,Is.False);
+            while (!TerminalMenu.Active.IdleAllowed && Time.realtimeSinceStartup<deadline) yield return null;
+            Assert.That(TerminalMenu.Active.IdleAllowed, Is.True, "Logoff must return to an interactive menu.");
+            yield return new WaitForSecondsRealtime(.2f);
             Object.Destroy(CaptureGameplay("05-Main-menu"));
         }
 
@@ -152,11 +145,17 @@ namespace SilentSuns.Menu.Tests
                 Call(manager,"DebugCompleteSystem");
                 total += ((IList)ReadMember(manager,"planets")).Count;
                 int before = (int)ReadMember(manager,"currentSystem");
+                int charges = TerminalGameSession.Manager.Resources.NitrogenCanisters;
                 var advance = ReadMember(cryo,"cryoButton");
                 advance.GetType().GetField("activated").SetValue(advance,true);
                 yield return null;
                 advance.GetType().GetField("activated").SetValue(advance,false);
-                Assert.That((int)ReadMember(manager,"currentSystem"), Is.GreaterThan(before));
+                var limit = Time.realtimeSinceStartup + 12;
+                while ((bool)ReadMember(cryo,"transferring") && Time.realtimeSinceStartup < limit)
+                    yield return null;
+                Assert.That((int)ReadMember(manager,"currentSystem"), Is.EqualTo(before+1));
+                Assert.That(TerminalGameSession.Manager.CurrentSystemNumber, Is.EqualTo(before+1));
+                Assert.That(TerminalGameSession.Manager.Resources.NitrogenCanisters, Is.EqualTo(charges-1));
             }
             total += ((IList)ReadMember(manager,"planets")).Count;
             Call(manager,"DebugCompleteSystem");
@@ -185,7 +184,7 @@ namespace SilentSuns.Menu.Tests
         [UnityTest]
         public IEnumerator AcheronSurveyMatchesLanding()
         {
-            yield return LoadSuitSurface("AcidSprings");
+            yield return LoadSurface("AcidSprings");
             var player = SurfacePlayer();
             HoldPlayer(player);
             ((Behaviour)player).enabled = false;
@@ -200,6 +199,7 @@ namespace SilentSuns.Menu.Tests
                 planet.gameObject.SetActive(true);
                 planet.GetType().GetField("waveformComplete").SetValue(planet,true);
                 planet.GetType().GetField("compComplete").SetValue(planet,true);
+                planet.GetType().GetField("imageComplete").SetValue(planet,true);
             }
             ((Behaviour)ScreenPart("ShipPlanetDetector")).enabled = false;
             Call(manager,"SetCurrentPlanet",acid);
@@ -231,7 +231,7 @@ namespace SilentSuns.Menu.Tests
                         TapInstrumentKey(keys.Single(k=>k.name==n.ToString()));
                     Assert.That(ReadMember(acid,"airAnalyzed"),Is.True);
                 }
-                yield return new WaitForSecondsRealtime(.9f);
+                yield return null;
             }
             var sampler = ScreenPart("Sampler");
             Assert.That(ReadMember(sampler,"sampledPlanet"), Is.SameAs(acid));

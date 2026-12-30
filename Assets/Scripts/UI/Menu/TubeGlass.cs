@@ -14,15 +14,15 @@ namespace SilentSuns.Menu
         public Vector3 Right => transform.TransformVector(right);
         public Vector3 Up => transform.TransformVector(up);
 
-        public static TubeGlass Fit(Renderer screen)
+        public static TubeGlass Fit(Renderer screen,bool interactive=true)
         {
             if (screen.TryGetComponent<TubeGlass>(out var glass)) return glass;
             glass = screen.gameObject.AddComponent<TubeGlass>();
-            glass.Build(screen.GetComponent<MeshFilter>());
+            glass.Build(screen.GetComponent<MeshFilter>(),interactive);
             return glass;
         }
 
-        private void Build(MeshFilter filter)
+        private void Build(MeshFilter filter,bool interactive)
         {
             var source = filter.sharedMesh;
             var uv = source.uv;
@@ -65,6 +65,7 @@ namespace SilentSuns.Menu
             face.RecalculateNormals();
             face.RecalculateBounds();
             filter.sharedMesh = face;
+            if(!interactive)return;
             if (!TryGetComponent(out contact)) contact = gameObject.AddComponent<MeshCollider>();
             contact.sharedMesh = face;
         }
@@ -80,6 +81,7 @@ namespace SilentSuns.Menu
 
         public bool TryGetUV(Ray ray, float range, out Vector2 uv)
         {
+            if(!contact){uv=default;return false;}
             // Screen input can run while paused or before the next physics step.
             var pose = transform.localToWorldMatrix;
             if (pose != lastPickTransform)

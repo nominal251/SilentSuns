@@ -44,6 +44,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 348f9e954078b9f448823146218a17cf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LightsOutEvent
+  empMaterial: {fileID: 2100000, guid: 16ead86cbe756a94bbbde5deba33fabf, type: 2}
   lightsToRemove:
   - {fileID: 0}
   - {fileID: 0}

@@ -17,7 +17,7 @@ public class AntibodyEnemy : EnemyBase
     private static readonly int Heat = Shader.PropertyToID("_Heat");
     private Material charge;
     private float reach;
-    private bool fired;
+    private bool fired, charging;
     private int cover;
 
     protected override void Awake()
@@ -97,6 +97,9 @@ public class AntibodyEnemy : EnemyBase
         if (lowerBone) lowerBone.localRotation = Quaternion.RotateTowards(lowerBone.localRotation,
             opening ? Quaternion.Euler(0,90,0) : lowerClosedRotation, step);
 
+        if (exposed && !charging)
+            SilentSuns.Menu.EquipmentCaption.Warn("Rising electrical whine");
+        charging = exposed;
         SurfaceSound.Loop(roar, exposed ? .09f + .73f * level * level : 0, .84f + .64f * level);
         emitter.enabled = beam.enabled = exposed;
         if (!exposed)
@@ -144,7 +147,7 @@ public class AntibodyEnemy : EnemyBase
         AimDischarge();
         if (!fired) return;
         roar.Stop();
-        playerHealth.TakeDamage(playerHealth.health);
+        playerHealth.Kill("Antibody beam");
     }
 
     private void LateUpdate()

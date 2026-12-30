@@ -17,9 +17,10 @@ namespace SilentSuns.Menu.Tests
 {
     public partial class TerminalMenuTests
     {
-        private readonly string[] optionNames = { "Interface", "Brightness", "Contrast", "TextScale", "CRTIntensity", "SafeArea", "ControllerSensitivity", "DeadZone", "CursorSize", "DarkCursor", "CursorOutline", "InvertLook", "MuteUnfocused", "VSync", "FrameCap", "Refresh" };
+        private readonly string[] optionNames = { "Interface", "Brightness", "Contrast", "TextScale", "CRTIntensity", "SafeArea", "ControllerSensitivity", "DeadZone", "CursorSize", "DarkCursor", "CursorOutline", "InvertLook", "InvertHorizontal", "DisableBlur", "SoundCaptions", "CaptionScale", "SteadyLights", "PatternCues", "MuteUnfocused", "VSync", "FrameCap", "Refresh" };
         private readonly Dictionary<string, float> savedOptions = new Dictionary<string, float>();
         private string savedBindings;
+        private int savedModes;
         private void SavePolishPreferences()
         {
             savedOptions.Clear();
@@ -30,6 +31,7 @@ namespace SilentSuns.Menu.Tests
                     savedOptions[key] = PlayerPrefs.GetFloat(key);
                 PlayerPrefs.DeleteKey(key);
             }
+            savedModes = PlayerPrefs.GetInt("SilentSuns.Input.PressModes", -1);
             savedBindings = PlayerPrefs.HasKey("SilentSuns.Input.Bindings") ? PlayerPrefs.GetString("SilentSuns.Input.Bindings") : null;
             TerminalBindings.Reset();
         }
@@ -44,6 +46,8 @@ namespace SilentSuns.Menu.Tests
                     PlayerPrefs.DeleteKey(key);
             }
             TerminalBindings.Reset();
+            if (savedModes < 0) PlayerPrefs.DeleteKey("SilentSuns.Input.PressModes");
+            else PlayerPrefs.SetInt("SilentSuns.Input.PressModes", savedModes);
             if (savedBindings != null)
             {
                 PlayerPrefs.SetString("SilentSuns.Input.Bindings", savedBindings);
@@ -222,7 +226,7 @@ namespace SilentSuns.Menu.Tests
                 Assert.That(owner.gameObject.activeInHierarchy, Is.False);
                 if (pass == 0)
                 {
-                    yield return SceneManager.LoadSceneAsync("SampleScene");
+                    yield return LoadSurface("AcidSprings");
                     yield return null; yield return null;
                     var pause = Object.FindFirstObjectByType<TerminalPause>();
                     pause.Pause();
@@ -298,7 +302,7 @@ namespace SilentSuns.Menu.Tests
                 if (pass == 0)
                 {
                     // Test the same popups after loading gameplay and opening pause settings.
-                    yield return SceneManager.LoadSceneAsync("SampleScene");
+                    yield return LoadSurface("AcidSprings");
                     yield return null; yield return null;
                     var pause = Object.FindFirstObjectByType<TerminalPause>();
                     pause.Pause();
@@ -337,7 +341,7 @@ namespace SilentSuns.Menu.Tests
             Color firstColor = warning.color;
             yield return new WaitForSecondsRealtime(.51f);
             Assert.That(warning.color, Is.EqualTo(firstColor).And.EqualTo(TerminalUI.Conflict), "Conflicts must stay solid red.");
-            Assert.That(warning.text, Is.EqualTo("You have conflicting keybinds:\n\nMOVE FORWARD (ON FOOT + IN SHIP) + MOVE BACKWARD (ON FOOT + IN SHIP)"));
+            Assert.That(warning.text, Is.EqualTo("Key conflict   MOVE FORWARD (ON FOOT + IN SHIP) + MOVE BACKWARD (ON FOOT + IN SHIP)"));
             Capture("settings-binding-conflict", 1920, 1080);
             terminal.GetComponent<TerminalMenu>().BackToMenu();
             yield return null; yield return null;
@@ -385,8 +389,13 @@ namespace SilentSuns.Menu.Tests
         {
             yield return ReadyMain();
             Click("Main Menu/Operator Guide");
-            Assert.That(terminal.Find("Operator Guide/Control descriptions").GetComponent<TMP_Text>().text,
-                Does.Contain("SPRINT (ON FOOT)").And.Contain("ASCEND / DESCEND (IN SHIP)").And.Contain("MOVE (ON FOOT + IN SHIP)"));
+            var guideRows = terminal.Find("Operator Guide/Guide face/Bindings");
+            Assert.IsNotNull(guideRows.Find("Sprint on foot"));
+            Assert.IsNotNull(guideRows.Find("Move"));
+            yield return null;
+            Click("Operator Guide/Guide face/ZERO GRAVITY");
+            Assert.IsNotNull(guideRows.Find("Ascend"));
+            Assert.IsNotNull(guideRows.Find("Descend"));
             Capture("movement-context-guide", 1920, 1080);
             yield return Press(Key.Escape);
             Click("Main Menu/Terminal Settings");
@@ -401,21 +410,18 @@ namespace SilentSuns.Menu.Tests
                 yield return new WaitForSecondsRealtime(.2f);
                 var content = owner.GetComponentInChildren<TerminalScroll>().content;
                 var warning = owner.transform.Find("Tabbed settings/Changes status").GetComponent<TMP_Text>();
-                Assert.That(warning.text, Is.EqualTo("You have conflicting keybinds:\n\nMOVE UP (IN SHIP) + MOVE DOWN (IN SHIP)"));
+                Assert.That(warning.text, Does.Contain("MOVE UP (IN SHIP) + MOVE DOWN (IN SHIP)"));
                 Assert.That(warning.color, Is.EqualTo(TerminalUI.Conflict));
                 Assert.That(owner.transform.Find("Tabbed settings/Setting description").gameObject.activeSelf, Is.False);
                 Assert.That(owner.CanApply, Is.False);
                 var buttons = content.GetComponentsInChildren<TerminalButton>();
                 foreach (var button in buttons.Where(b => b.name.StartsWith("KEY / MOVE UP") || b.name.StartsWith("KEY / MOVE DOWN")))
                 {
-                    var label = button.transform.Find("Label").GetComponent<TMP_Text>();
-                    Assert.That(label.text, Does.Contain("<color=#" + ColorUtility.ToHtmlStringRGB(TerminalUI.Conflict) + ">"));
+                    var icon = button.GetComponentInChildren<SettingsGlyph>();
+                    Assert.AreEqual(TerminalUI.Conflict,icon.color);
                     ExecuteEvents.Execute(button.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
-                    label.ForceMeshUpdate();
-                    int keyStart = label.textInfo.characterCount - (button.name.StartsWith("KEY / MOVE UP") ? 4 : 7);
-                    Color32 color = label.textInfo.characterInfo[keyStart].color;
-                    Assert.That(color.r, Is.EqualTo(((Color32)TerminalUI.Conflict).r), "Hover must keep the actual key red.");
-                    Assert.That(color.g, Is.EqualTo(((Color32)TerminalUI.Conflict).g));
+                    Assert.AreEqual(TerminalUI.Conflict,icon.color);
+                    Assert.AreEqual(TerminalUI.Conflict,icon.transform.Find("Key").GetComponent<TMP_Text>().color);
                     ExecuteEvents.Execute(button.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerExitHandler);
                 }
                 yield return new WaitForSecondsRealtime(.6f);
@@ -461,10 +467,10 @@ namespace SilentSuns.Menu.Tests
                 Assert.That(owner.CanApply, Is.True);
                 Assert.That(owner.transform.Find("Tabbed settings/Setting description").gameObject.activeSelf, Is.True);
                 Assert.That(warning.text, Does.Not.Contain("conflicting"));
-                Assert.That(content.GetComponentsInChildren<TerminalButton>().All(b => !b.transform.Find("Label").GetComponent<TMP_Text>().text.Contains("<color=")), Is.True);
+                Assert.That(content.GetComponentsInChildren<SettingsGlyph>().All(icon => icon.color != TerminalUI.Conflict), Is.True);
                 if (pass == 0)
                 {
-                    yield return SceneManager.LoadSceneAsync("SampleScene");
+                    yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
                     yield return null; yield return null;
                     var pause = Object.FindFirstObjectByType<TerminalPause>();
                     pause.Pause();
@@ -619,7 +625,7 @@ namespace SilentSuns.Menu.Tests
             var restart = Object.FindObjectsByType<TerminalButton>(FindObjectsSortMode.None).First(b => b.name.Contains("RESTART SURVEY"));
             restart.onClick.Invoke();
             yield return new WaitForSecondsRealtime(2);
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("SampleScene"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(TerminalShipIntro.ShipScene));
             Assert.That(TerminalShipIntro.IsActive, Is.False);
             Assert.That(TerminalFailure.Active, Is.False);
         }
@@ -664,7 +670,7 @@ namespace SilentSuns.Menu.Tests
             search.text = "window mode";
             yield return null;
             var mode = MainSettings.GetComponentsInChildren<TerminalButton>().First(b => b.name.StartsWith("WINDOW MODE:"));
-            string originalModeLabel = mode.transform.Find("Label").GetComponent<TMP_Text>().text;
+            string originalModeLabel = mode.transform.Find("Setting value").GetComponent<TMP_Text>().text;
             Click(mode.gameObject);
             yield return null;
             Assert.That(TerminalDropdown.Current, Is.Not.Null);
@@ -682,7 +688,7 @@ namespace SilentSuns.Menu.Tests
             Assert.That(TerminalModal.Current.Message.text, Does.Contain("WINDOWED"));
             TerminalModal.Current.Close();
             yield return null;
-            Assert.That(mode.transform.Find("Label").GetComponent<TMP_Text>().text, Is.EqualTo(originalModeLabel));
+            Assert.That(mode.transform.Find("Setting value").GetComponent<TMP_Text>().text, Is.EqualTo(originalModeLabel));
             search.text = "resolution";
             yield return null;
             var resolution = MainSettings.GetComponentsInChildren<TerminalButton>().First(b => b.name.StartsWith("RESOLUTION:"));
@@ -751,7 +757,7 @@ namespace SilentSuns.Menu.Tests
             TerminalModal.Current.Close();
             Assert.That(TerminalSettings.EffectsSuspended, Is.False);
 
-            yield return SceneManager.LoadSceneAsync("SampleScene");
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
             yield return null;
             var pause = Object.FindFirstObjectByType<TerminalPause>();
             pause.Pause();
@@ -831,9 +837,45 @@ namespace SilentSuns.Menu.Tests
         }
 
         [UnityTest, Category("Menu")]
+        public IEnumerator LookAndBlurOptionsFollowDraftAndDiscard()
+        {
+            yield return ReadyMain();
+            Click("Main Menu/Terminal Settings");
+            var profile = Object.FindAnyObjectByType<TerminalExtras>().GetComponent<Volume>().profile;
+            Assert.IsTrue(profile.TryGet<MotionBlur>(out var blur));
+            MainSettings.ShowTab("GENERAL");
+            MainSettings.GetComponentsInChildren<TerminalButton>().Single(b => b.name == "INVERT LOOK X toggle").onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(GamePreferences.InvertHorizontal);
+            Assert.IsFalse(GamePreferences.InvertLook);
+            yield return CaptureOverlay("general-look");
+            MainSettings.ShowTab("VIDEO");
+            MainSettings.GetComponentsInChildren<TerminalButton>().Single(b => b.name == "DISABLE MOTION BLUR toggle").onClick.Invoke();
+            yield return null;
+            yield return null;
+            Assert.IsTrue(blur.active);
+            Assert.AreEqual(0f,blur.intensity.value);
+            yield return CaptureOverlay("video-blur");
+            terminal.GetComponent<TerminalMenu>().BackToMenu();
+            yield return null; yield return null;
+            yield return ClickModalButton("DISCARD CHANGES");
+            yield return null;
+            yield return null;
+            Assert.IsFalse(GamePreferences.InvertHorizontal);
+            Assert.IsFalse(GamePreferences.DisableBlur);
+            Assert.IsFalse(blur.active);
+            GamePreferences.SetOption("DisableBlur", 1);
+            yield return null; yield return null;
+            Assert.IsTrue(blur.active);
+            GamePreferences.SetOption("DisableBlur", 0);
+            yield return null; yield return null;
+            Assert.IsFalse(blur.active);
+        }
+
+        [UnityTest]
         public IEnumerator ControllerDisconnectPausesAndSettingsAffectLook()
         {
-            yield return SceneManager.LoadSceneAsync("SampleScene");
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
             yield return null;
             // Gameplay is in Assembly-CSharp; this test assembly cannot reference it directly.
             var input = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(b => b.GetType().Name == "InputHandler");
@@ -842,6 +884,13 @@ namespace SilentSuns.Menu.Tests
             InputSystem.QueueStateEvent(gamepad, new GamepadState { rightStick = new Vector2(0, .2f) });
             yield return null;
             Assert.That(((Vector2)inputType.GetProperty("lookInput").GetValue(input)).magnitude, Is.LessThan(.001f));
+            GamePreferences.SetOption("InvertHorizontal", 1);
+            InputSystem.QueueStateEvent(gamepad, new GamepadState { rightStick = new Vector2(.6f, .6f) });
+            yield return null;
+            var horizontal = (Vector2)inputType.GetProperty("lookInput").GetValue(input);
+            Assert.Less(horizontal.x, 0);
+            Assert.Greater(horizontal.y, 0);
+            GamePreferences.SetOption("InvertHorizontal", 0);
             GamePreferences.SetOption("InvertLook", 1);
             GamePreferences.SetOption("ControllerSensitivity", 1.8f);
             InputSystem.QueueStateEvent(gamepad, new GamepadState { rightStick = new Vector2(0, .8f) });

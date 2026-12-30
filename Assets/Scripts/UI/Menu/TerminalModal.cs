@@ -31,11 +31,16 @@ namespace SilentSuns.Menu
         public bool AllowClose { get; set; } = true;
         public bool ClearDisplay { get; set; }
         private GameObject selection;
+        private Canvas logbook;
+        internal static bool ReadingBook => Current && Current.logbook;
         private CursorLockMode oldLock;
         private bool oldVisible;
         private readonly List<GraphicRaycaster> blockedRaycasters = new List<GraphicRaycaster>();
 
-        public static TerminalModal Open(string title, string message)
+        public static TerminalModal Open(string title, string message) => Create(title,message,false);
+        internal static TerminalModal OpenBook() => Create(null,null,true);
+
+        private static TerminalModal Create(string title,string message,bool book)
         {
             if (Current != null)
                 Current.Close();
@@ -61,6 +66,16 @@ namespace SilentSuns.Menu
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             TerminalUI.Panel("Input blocker", root.transform, 0, 0, 1, 1, Color.clear);
+            if (book)
+            {
+                modal.Body=TerminalUI.Rect("Book",root.transform,0,0,1,1);
+                modal.logbook = root.GetComponent<Canvas>();
+                scaler.enabled = false;
+                modal.logbook.renderMode = RenderMode.WorldSpace;
+                modal.MountBook();
+                EventSystem.current?.SetSelectedGameObject(null);
+                return modal;
+            }
             var border = TerminalUI.Panel("Window border", root.transform, .12f, .12f, .76f, .76f, TerminalUI.Ink);
             var panel = TerminalUI.Panel("Window", border.transform, .003f, .005f, .994f, .99f, TerminalUI.Blue);
             TerminalUI.Text("Title", panel.transform, title, .04f, .02f, .84f, .09f, 30);
@@ -90,6 +105,27 @@ namespace SilentSuns.Menu
             if (selection != null && selection.activeInHierarchy)
                 EventSystem.current?.SetSelectedGameObject(selection);
             Destroy(gameObject);
+        }
+
+        // Keep the leaves, handwriting and clickable tabs on the same plane in
+        // front of the player. No separate overlay or invisible input proxy.
+        private void MountBook()
+        {
+            var lens=logbook.worldCamera;
+            if (!lens || !lens.isActiveAndEnabled) lens=Camera.main;
+            if (!lens) return;
+            logbook.worldCamera=lens;
+            var frame=(RectTransform)transform;
+            float distance=Mathf.Max(.17f,lens.nearClipPlane+.055f);
+            float height=2f*distance*Mathf.Tan(lens.fieldOfView*Mathf.Deg2Rad*.5f);
+            frame.sizeDelta=new Vector2(900f*lens.aspect,900);
+            frame.localScale=Vector3.one*(height/900f);
+            frame.SetPositionAndRotation(lens.ViewportToWorldPoint(new Vector3(.5f,.5f,distance)),lens.transform.rotation);
+        }
+
+        private void LateUpdate()
+        {
+            if(logbook) MountBook();
         }
 
         private void Update()

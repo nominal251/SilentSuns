@@ -35,6 +35,14 @@ public sealed class FlightVisor : MonoBehaviour
             Finish(shader, new Color32(48,54,58,255)), Finish(shader, new Color32(94,99,99,255)),
             Finish(shader, new Color32(20,24,29,255)), Finish(shader, new Color32(28,34,46,255))
         };
+        // The two seal sections use the same contour in visor-local X/Y.
+        // The exported pane has a radius of .950 and overlaps the .938 inner edge.
+        var pane = rim.Find("Visor lens").GetComponent<MeshFilter>();
+        Bounds lens = Measure(pane, rim);
+        const float cut = .9455f / .950f;
+        var normalizeAperture = Matrix4x4.Scale(new Vector3(
+            1f / (lens.extents.x * cut), 1f / (lens.extents.y * cut), 1f)) *
+            Matrix4x4.Translate(-lens.center);
         bool first = true;
         foreach (var mesh in rim.GetComponentsInChildren<MeshFilter>())
         {
@@ -53,6 +61,12 @@ public sealed class FlightVisor : MonoBehaviour
             }
             var renderer = mesh.GetComponent<MeshRenderer>();
             int finish = FinishIndex(mesh.name);
+            if (finish == 1 || finish == 2)
+            {
+                finishes[finish].EnableKeyword("VISOR_RIM");
+                finishes[finish].SetMatrix("_MeshToAperture", normalizeAperture *
+                    rim.worldToLocalMatrix * mesh.transform.localToWorldMatrix);
+            }
             renderer.sharedMaterial = finishes[finish];
             renderer.sortingOrder = mesh.name == "Helmet return" ? -15 :
                 finish == 0 ? -16 : finish == 3 ? -10 : finish == 2 ? -11 : -12;
@@ -99,6 +113,30 @@ public sealed class FlightVisor : MonoBehaviour
             size.y * 1.055f / rimBounds.size.y, size.y * .10f / rimBounds.size.y);
         rim.localScale = scale;
         rim.localPosition = new Vector3(size.x*.5f,size.y*.5f,4f) - Vector3.Scale(rimBounds.center,scale);
+    }
+
+    private float runoffTime, lastSplash, splashSeed;
+
+    public void SetExposure(float wetness, float residue, float impact, bool spraying, float mist, float cracks)
+    {
+        if (finishes == null) return;
+        if (residue <= 0 || (spraying && runoffTime - lastSplash > 1.8f))
+            runoffTime = lastSplash = 0;
+        if (residue > 0)
+        {
+            if (runoffTime == 0) splashSeed = Mathf.Repeat(Time.time * 1.71f, 37f);
+            runoffTime += Time.deltaTime;
+            if (spraying) lastSplash = runoffTime;
+        }
+        finishes[0].SetVector("_Runoff", new Vector4(runoffTime, lastSplash,
+            GamePreferences.ReducedMotion ? 0 : 1, splashSeed));
+        finishes[0].SetVector("_ExposureFX", new Vector4(wetness, residue, impact, mist));
+        finishes[0].SetFloat("_Fracture", cracks);
+    }
+
+    public void SetBoot(float progress)
+    {
+        if (finishes != null) finishes[0].SetFloat("_Boot",progress);
     }
 
     public void LightLens(Camera camera)

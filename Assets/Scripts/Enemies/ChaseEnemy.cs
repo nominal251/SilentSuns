@@ -37,9 +37,9 @@ public class ChaseEnemy : EnemyBase
             damageTimer = 0f;
         }
 
-        if (damageTimer >= timeToDamage)
+        if (damageTimer >= timeToDamage && playerHealth && !PlayerInCabin())
         {
-            playerHealth.TakeDamage(damageNum);
+            ((IDamageable)playerHealth).TakeDamage(damageNum, "Creature attack");
             damageTimer = 0f;
         }
     }

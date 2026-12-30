@@ -308,10 +308,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHealth
   health: 100
   globalVolume: {fileID: 0}
-  damageVignetteMaterial: {fileID: 0}
+  damageVignetteMaterial: {fileID: 2100000, guid: 72dc9d009ca949dbb4df1093ac030264, type: 2}
   cautionBreakpoint: 60
   dangerBreakpoint: 35
-  goodIntensity: 0.1
+  goodIntensity: 0
   cautionIntensity: 0.4
   dangerIntensity: 0.7
 --- !u!1 &2241611855243316944

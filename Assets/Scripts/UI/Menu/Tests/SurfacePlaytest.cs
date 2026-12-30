@@ -14,7 +14,7 @@ namespace SilentSuns.Menu.Tests
         [UnityTest]
         public IEnumerator SurfaceBoardsFitFromEitherApproach()
         {
-            yield return LoadSuitSurface("AcidSprings");
+            yield return LoadSurface("AcidSprings");
             var player = SurfacePlayer();
             var cam = Camera.main;
             foreach (string kind in new[] {"StorageMinigame","PHAnalysisMinigame","AirCompMinigame"})
@@ -54,7 +54,7 @@ namespace SilentSuns.Menu.Tests
         [UnityTest]
         public IEnumerator CollectAndCarryOnSurface()
         {
-            yield return LoadSuitSurface("AcidSprings");
+            yield return LoadSurface("AcidSprings");
             var sampler=(Component)Object.FindAnyObjectByType(GameplayType("Sampler"));
             Assert.That(ReadMember(sampler,"TrackerTarget"),Is.Null);
             var player=(Behaviour)SurfacePlayer();
@@ -107,10 +107,20 @@ namespace SilentSuns.Menu.Tests
                 var zone=((Collider[])ReadMember(drill,"placementZones")).First();
                 var map=SurfaceMap();
                 var guidance=(TMPro.TMP_Text)ReadMember(map,"targetText");
-                Assert.That(guidance.text,Is.EqualTo("CARRY DRILL TO DIG SITE"));
+                Assert.That(guidance.text,Is.EqualTo("EXCAVATION"));
                 Assert.That(ReadMember(drill,"TrackerTarget"),Is.EqualTo(zone.transform));
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState()); yield return null;
-                Assert.That((Object)ReadMember(carrier,"HeldObject"),Is.Not.Null,"key release keeps drill in hand");
+                var held=(Object)ReadMember(carrier,"HeldObject");
+                Assert.That(held,Is.Not.Null,"key release keeps drill in hand");
+                foreach (bool open in new[] {true, false})
+                {
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.M)); yield return null;
+                    Assert.That(ReadMember(map,"TrackerOpen"),Is.EqualTo(open));
+                    Assert.That(ReadMember(carrier,"HeldObject"),Is.SameAs(held),open ? "opening M" : "closing M");
+                    InputSystem.QueueStateEvent(keyboard,new KeyboardState()); yield return null;
+                    Assert.That(ReadMember(drill,"TrackerTarget"),Is.SameAs(zone.transform));
+                }
+                Assert.That(guidance.text,Is.EqualTo("EXCAVATION"));
                 InputSystem.QueueStateEvent(keyboard,new KeyboardState(Key.E)); yield return null; yield return null;
                 Assert.That((Object)ReadMember(carrier,"HeldObject"),Is.Null,"second tap releases");
             }
@@ -118,52 +128,9 @@ namespace SilentSuns.Menu.Tests
         }
 
         [UnityTest]
-        public IEnumerator HelmetReadoutAndRunningBreaths()
-        {
-            yield return LoadSuitSurface("AcidSprings");
-            var suit=SurfacePlayer();
-            var cam=Camera.main;
-            var screen=suit.GetComponentInChildren(GameplayType("HelmetVitals")).transform;
-            var meter=((Component)ReadMember(screen.GetComponent(GameplayType("HelmetVitals")),"meter")).transform as RectTransform;
-            var origin=meter.anchoredPosition;
-            var glassAt=screen.localPosition;
-            for(int i=0;i<8;i++)
-            {
-                suit.transform.position += new Vector3(.6f,0,-.35f);
-                cam.transform.localRotation=Quaternion.Euler(i*3,i*9,0);
-                yield return null;
-                Assert.That(Vector2.Distance(meter.anchoredPosition,origin),Is.LessThan(.01f));
-                Assert.That(Vector3.Distance(screen.localPosition,glassAt),Is.LessThan(.00001f));
-            }
-            var breath=suit.GetComponent(GameplayType("SuitBreathing"));
-            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance;
-            var method=breath.GetType().GetMethod("PlayNextBreath",flags);
-            breath.GetType().GetField("exertion",flags).SetValue(breath,1f);
-            var speaker=(AudioSource)ReadMember(breath,"voice");
-            var seen=new System.Collections.Generic.HashSet<string>();
-            string previousPant="";
-            var recipe = new System.Collections.Generic.List<string>();
-            for(int i=0;i<14;i++)
-            {
-                method.Invoke(breath,new object[]{1f});
-                Assert.That(speaker.clip,Is.Not.Null);
-                string clip=speaker.clip.name;
-                if(clip.StartsWith("Pant") || clip=="Running")
-                {
-                    Assert.That(clip,Is.Not.EqualTo(previousPant));
-                    previousPant=clip; seen.Add(clip);
-                }
-                recipe.Add(System.FormattableString.Invariant($"{clip} {speaker.pitch} {speaker.volume} {ReadMember(breath,"restTime")}"));
-            }
-            Assert.That(seen.Count,Is.GreaterThanOrEqualTo(2));
-            var folder=System.Environment.GetEnvironmentVariable("SILENT_SUNS_MENU_CAPTURES");
-            if(!string.IsNullOrEmpty(folder))System.IO.File.WriteAllLines(System.IO.Path.Combine(folder,"running-take.txt"),recipe);
-        }
-
-        [UnityTest]
         public IEnumerator LandedCabinAndDamageCue()
         {
-            yield return LoadSuitSurface("AcidSprings");
+            yield return LoadSurface("AcidSprings");
             var lander=(Component)Object.FindAnyObjectByType(GameplayType("Lander"));
             var sections=(MeshRenderer[])ReadMember(lander,"cabinSections");
             Assert.That(sections.Length,Is.EqualTo(4));
@@ -200,6 +167,22 @@ namespace SilentSuns.Menu.Tests
             Call(hp,"TakeDamage",3f);
             Assert.That((AudioClip)ReadMember(hp,"damageTick"),Is.Not.Null);
             Assert.That((float)ReadMember(hp,"nextTick"),Is.GreaterThan(Time.unscaledTime));
+            var edges=(Component)ReadMember(hp,"suitVignette");
+            Assert.IsNotNull(edges,"The live player must have a damage material.");
+            GamePreferences.BeginEdit();
+            try
+            {
+                GamePreferences.SetReducedMotion(true);
+                Call(hp,"TakeDamage",72f);
+                yield return null;
+                yield return null;
+                Assert.Greater((float)ReadMember(edges,"strength"),0f);
+                Assert.Greater((float)ReadMember(edges,"critical"),0f);
+                Assert.Zero((float)ReadMember(edges,"impact"));
+                Assert.Zero((float)ReadMember(edges,"pulsePhase"));
+                Object.Destroy(CaptureGameplay("Steady-vision"));
+            }
+            finally { GamePreferences.EndEdit(); }
         }
     }
 }

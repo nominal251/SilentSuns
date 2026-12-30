@@ -35,32 +35,63 @@ namespace SilentSuns.Menu.Tests
         [UnityTest, Category("Menu"), Category("Objectives")]
         public IEnumerator ObjectivesWaitForTheTelescopeHandoff()
         {
-            var tracker = SurveyTracker();
-            var system = SurveySystem(tracker);
-            var objectives = SurveyObjectives(system);
-            Assert.That(objectives.Length, Is.EqualTo(4));
-            Assert.That(ReadMember(system, "Suspended"), Is.True);
-            Assert.That(objectives.All(o => !(bool)ReadMember(o, "IsActive")), Is.True);
-            SetScans(tracker, 1, true, true);
-            yield return null;
-            Assert.That(ReadMember(objectives[0], "IsComplete"), Is.False);
+            // PreDANMerge uses PlanetManager, not the legacy SampleScene tracker.
+            var tracker=ScreenPart("PlanetManager");
+            var planets=((IEnumerable)ReadMember(tracker,"planets")).Cast<Component>().ToArray();
+            Assert.AreEqual(4,planets.Length);
+            Assert.IsTrue(TerminalShipIntro.IsActive);
+            Assert.IsTrue(TerminalGameSession.Events.Suspended);
+            Assert.IsTrue(planets.All(p=>!(bool)ReadMember(p,"imageComplete") &&
+                !(bool)ReadMember(p,"waveformComplete") && !(bool)ReadMember(p,"compComplete")));
             yield return ReadyMain();
             Click("Main Menu/Begin Survey");
             yield return null;
-            Assert.That(ReadMember(system, "Suspended"), Is.True);
-            Assert.That(ReadMember(ReadMember(tracker, "planet1"), "waveformComplete"), Is.False);
+            Assert.IsTrue(TerminalShipIntro.IsActive);
+            Assert.IsTrue(TerminalPause.BlocksGameplayInput);
+            Assert.IsTrue(TerminalGameSession.Events.Suspended);
             yield return WaitForTransition();
-            Assert.That(ReadMember(system, "Suspended"), Is.False);
-            Assert.That(objectives.All(o => (bool)ReadMember(o, "IsRunning")), Is.True);
-            Assert.That(TerminalGameSession.Manager.Phase, Is.EqualTo(GameManager.GamePhase.SystemExploration));
+            Assert.IsFalse(TerminalShipIntro.IsActive);
+            Assert.IsFalse(TerminalGameSession.Events.Suspended);
+            Assert.IsTrue(planets.All(p=>!(bool)ReadMember(p,"imageComplete") &&
+                !(bool)ReadMember(p,"waveformComplete") && !(bool)ReadMember(p,"compComplete")));
+            Assert.AreEqual(GameManager.GamePhase.SystemExploration,TerminalGameSession.Manager.Phase);
+        }
+
+        private static IEnumerator LoadSurveyFixture()
+        {
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return null;
+            TerminalGameSession.StartNewRun();
+            TerminalGameSession.ShipReady();
+
+            // The current ship uses CryoStation. Exercise the old tracker against
+            // the same four real contacts without depending on the retired SampleScene fixture.
+            var holder = new GameObject("Legacy survey fixture");
+            holder.SetActive(false);
+            var tracker = holder.AddComponent(GameplayType("ObjectiveTracker"));
+            var system = holder.AddComponent(GameplayType("ObjectiveSystem"));
+            system.GetType().GetField("collectOnAwake", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(system, false);
+            tracker.GetType().GetField("objectiveSystem", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(tracker, system);
+            var manager = (Component)Object.FindFirstObjectByType(GameplayType("PlanetManager"));
+            var contacts = ((IEnumerable)ReadMember(manager, "planets")).Cast<Component>().ToArray();
+            for (int i = 0; i < 4; i++)
+                tracker.GetType().GetField("planet" + (i + 1)).SetValue(tracker, contacts[i]);
+            contacts[0].gameObject.SetActive(true);
+            var readout = new GameObject("Legacy text", typeof(TextMeshPro)).GetComponent<TextMeshPro>();
+            readout.transform.SetParent(holder.transform, false);
+            tracker.GetType().GetField("objText").SetValue(tracker, readout);
+            tracker.GetType().GetField("blinkyLight").SetValue(tracker, holder.AddComponent(GameplayType("BlinkyLight")));
+            holder.SetActive(true);
+            yield return null;
+            yield return null;
         }
 
         [UnityTest, Category("Menu"), Category("Objectives")]
         public IEnumerator RealSurveysWaitForPauseAndKeepTheShipScreen()
         {
-            yield return SceneManager.LoadSceneAsync("SampleScene");
-            yield return null;
+            yield return LoadSurveyFixture();
             var tracker = SurveyTracker();
+            var holder = tracker.gameObject;
             var system = SurveySystem(tracker);
             var objectives = SurveyObjectives(system);
             int completed = 0;
@@ -90,15 +121,13 @@ namespace SilentSuns.Menu.Tests
                 Assert.That(ReadMember(system, "AllComplete"), Is.True);
                 Assert.That(completed, Is.EqualTo(1));
                 Assert.That(TerminalGameSession.Manager.Phase, Is.EqualTo(GameManager.GamePhase.SystemComplete));
-                string[] expected = new string[4];
+                var expected = new System.Collections.Generic.List<string>();
                 for (int i = 1; i <= 4; i++)
                 {
                     var planet = (Component)ReadMember(tracker, "planet" + i);
-                    expected[i - 1] = planet.gameObject.activeInHierarchy
-                        ? ReadMember(planet, "name") + "- Signal Scan: [X] - Comp Scan: [X]"
-                        : "PLANET " + i + " NOT LOCATED";
+                    if (planet.gameObject.activeInHierarchy) expected.Add(ReadMember(planet, "name") + "- Signal Scan: [X] - Comp Scan: [X]");
                 }
-                Assert.That(((TMP_Text)ReadMember(tracker, "objText")).text, Is.EqualTo("Bodies Surveyed:\n" + string.Join("\n", expected)));
+                Assert.That(((TMP_Text)ReadMember(tracker, "objText")).text, Is.EqualTo("SURVEY LOG\n" + (expected.Count == 0 ? "No contacts entered." : string.Join("\n", expected))));
                 Assert.That(GameProgress.HasCompletedGame, Is.False, "The player still needs to use cryosleep.");
                 yield return null;
                 Assert.That(completed, Is.EqualTo(1));
@@ -108,14 +137,14 @@ namespace SilentSuns.Menu.Tests
             {
                 system.GetType().GetEvent("AllObjectivesCompleted").RemoveEventHandler(system, listener);
                 Object.Destroy(optional);
+                Object.Destroy(holder);
             }
         }
 
         [UnityTest, Category("Menu"), Category("Objectives")]
         public IEnumerator NewRunClearsSurveyProgressAndOldSubscriptions()
         {
-            yield return SceneManager.LoadSceneAsync("SampleScene");
-            yield return null;
+            yield return LoadSurveyFixture();
             var tracker = SurveyTracker();
             var system = SurveySystem(tracker);
             for (int i = 1; i <= 4; i++) SetScans(tracker, i, true, true);
@@ -131,10 +160,9 @@ namespace SilentSuns.Menu.Tests
             yield return null;
             Assert.That(SurveyObjectives(system).Length, Is.EqualTo(4));
             Assert.That(SurveyObjectives(system).All(o => (bool)ReadMember(o, "IsRunning")), Is.True);
-            yield return SceneManager.LoadSceneAsync("SampleScene");
-            yield return null;
+            yield return LoadSurveyFixture();
             Assert.That(tracker == null, Is.True);
-            Assert.That(Object.FindObjectsByType(GameplayType("ObjectiveSystem"), FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(Object.FindObjectsByType(GameplayType("ObjectiveSystem")).Length, Is.EqualTo(1));
             var replacement = SurveySystem(SurveyTracker());
             Assert.That(SurveyObjectives(replacement).Length, Is.EqualTo(4));
             TerminalGameSession.StartNewRun();
@@ -146,8 +174,7 @@ namespace SilentSuns.Menu.Tests
         [UnityTest, Category("Menu"), Category("Objectives")]
         public IEnumerator MissingSurveyDoesNotUnlockCryosleep()
         {
-            yield return SceneManager.LoadSceneAsync("SampleScene");
-            yield return null;
+            yield return LoadSurveyFixture();
             var tracker = SurveyTracker();
             var system = SurveySystem(tracker);
             Object.Destroy(SurveyObjectives(system)[3]);

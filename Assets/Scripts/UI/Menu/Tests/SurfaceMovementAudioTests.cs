@@ -13,6 +13,52 @@ namespace SilentSuns.Menu.Tests
     public class SurfaceMovementAudioTests
     {
         [UnityTest]
+        public IEnumerator SuitTakesOneHitOnAHardLanding()
+        {
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return null;
+            var body = Camera.main.GetComponentInParent<Rigidbody>();
+            var mover = body.GetComponent("PlayerMovement");
+            mover.GetType().GetMethod("SetGravity").Invoke(mover, new object[] { true });
+            var health = body.GetComponent("PlayerHealth");
+            var reading = health.GetType().GetField("health");
+            float Health() => (float)reading.GetValue(health);
+            var voice = body.GetComponents<AudioSource>().Single(a => a.clip && a.clip.name == "SuitImpactGrunt");
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = body.position + Vector3.up * 70;
+            floor.transform.localScale = new Vector3(15, 1, 15);
+            try
+            {
+                float start = Health();
+                foreach (float height in new[] { 2.5f, 8f })
+                {
+                    body.position = floor.transform.position + Vector3.up * height;
+                    body.linearVelocity = Vector3.zero;
+                    Physics.SyncTransforms();
+                    bool grunted = false;
+                    float speed = 0;
+                    for (int i = 0; i < 100; i++)
+                    {
+                        yield return new WaitForFixedUpdate();
+                        speed = Mathf.Max(speed, -body.linearVelocity.y);
+                        grunted |= voice.isPlaying;
+                    }
+                    if (height < 3) Assert.That(Health(), Is.EqualTo(start));
+                    else
+                    {
+                        Assert.That(speed, Is.GreaterThan(10f));
+                        Assert.That(Health(), Is.InRange(start - 35f, start - 3f));
+                        Assert.That(grunted, Is.True);
+                        float landed = Health();
+                        yield return new WaitForSeconds(.3f);
+                        Assert.That(Health(), Is.EqualTo(landed));
+                    }
+                }
+            }
+            finally { Object.Destroy(floor); }
+        }
+
+        [UnityTest]
         public IEnumerator MovementAudioFollowsGroundAndStopsInZeroGravity()
         {
             bool ignore = LogAssert.ignoreFailingMessages;
@@ -50,6 +96,27 @@ namespace SilentSuns.Menu.Tests
                         yield return SceneManager.LoadSceneAsync(scenes[i], LoadSceneMode.Additive);
                         area = SceneManager.GetSceneByName(scenes[i]);
                         SceneManager.SetActiveScene(area);
+                    }
+                    if (i == 0 || i == 2)
+                    {
+                        var all = area.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Collider>(true));
+                        var tagged = all.First(c => c.GetComponentsInParent<MonoBehaviour>(true)
+                            .Any(m => m != null && m.GetType().Name == "FootstepSurface" &&
+                                m.GetType().GetProperty("Material").GetValue(m).ToString() == "Metal"));
+                        var boots = mover.GetComponent("PlayerSurfaceAudio");
+                        var resolve = boots.GetType().GetMethod("StepsFor",
+                            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                        var clips = (AudioClip[])resolve.Invoke(boots, new object[] { tagged });
+                        Assert.That(clips.All(clip => clip.name.StartsWith("Deck")), Is.True, tagged.name);
+                        if (i == 2)
+                        {
+                            var stone = all.First(c => c.GetComponentsInParent<MonoBehaviour>(true)
+                                .Any(m => m != null && m.GetType().Name == "FootstepSurface" &&
+                                    m.GetType().GetProperty("Material").GetValue(m).ToString() == "Stone"));
+                            var stoneClips = (AudioClip[])resolve.Invoke(boots, new object[] { stone });
+                            Assert.That(stoneClips.Length, Is.EqualTo(4));
+                            Assert.That(stoneClips.All(clip => clip.name.StartsWith("Stone")), Is.True);
+                        }
                     }
                     // Use a level floor in each actual scene so art placement cannot change the test.
                     var pad = GameObject.CreatePrimitive(PrimitiveType.Cube);

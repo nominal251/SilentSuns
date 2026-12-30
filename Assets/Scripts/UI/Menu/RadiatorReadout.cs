@@ -19,7 +19,7 @@ namespace SilentSuns.Menu
             var title=Label("Title","RADIATOR",.048f,.061f,.48f,.161f,56,TerminalUI.Ink);
             title.alignment=TextAlignmentOptions.Left;
             ConditionHeader(title);
-            Label("Rating","Normal pressure  2.4 bar",.445f,.06f,.506f,.161f,40,Teal).alignment=TextAlignmentOptions.Right;
+            Label("Rating","NORMAL  2.4 bar",.445f,.06f,.506f,.161f,40,Teal).alignment=TextAlignmentOptions.Right;
             Rule(.25f);Rule(.714f);
             inLamp=TerminalUI.Panel("Inlet",content,.05f,.316f,.17f,.14f,Teal);
             outLamp=TerminalUI.Panel("Outlet",content,.235f,.316f,.17f,.14f,Teal);
@@ -54,17 +54,17 @@ namespace SilentSuns.Menu
             status.color=fill.color=r.State==Phase.Online||r.State==Phase.Test?Teal:Amber;
             (status.text,prompt.text)=r.State switch
             {
-                Phase.Isolate=>("COOLANT LEAK",r.InClosed?"Close the right valve.":r.OutClosed?"Close the left valve.":"Close both red valves."),
-                Phase.Vent=>("VALVES CLOSED","Press RELEASE to lower pressure."),
-                Phase.Draining=>("VENTING","Wait for pressure to reach zero."),
+                Phase.Isolate=>("COOLANT LEAK",r.InClosed?"Close the right valve.":r.OutClosed?"Close the left valve.":"Close both valves."),
+                Phase.Vent=>("VALVES CLOSED","Press RELEASE."),
+                Phase.Draining=>("VENTING","Wait for 0 bar."),
                 Phase.Release=>("SAFE TO OPEN",r.L==0?"Loosen the right bolt.":r.R==0?"Loosen the left bolt.":"Loosen both bolts."),
-                Phase.Remove=>("BOLTS LOOSE","Lift off the round cover."),
-                Phase.Replace=>("SEAL REMOVED",hasSpare?"Fit the orange seal at bottom right.":"Get a ship part for the new seal."),
-                Phase.Tighten=>("TIGHTEN TO 6 Nm",r.L==r.R?"Tighten one bolt, then the other.":r.L<r.R?"Turn the left bolt.":"Turn the right bolt."),
-                Phase.Reopen=>("COVER SECURE",r.InClosed&&r.OutClosed?"Open both red valves.":r.InClosed?"Open the left valve.":"Open the right valve."),
-                Phase.Test=>("TESTING SEAL","Checking for leaks..."),
-                Phase.NoSpare=>("NO SHIP PARTS","Restock ship parts to finish."),
-                _=>(solved?"LEAK FIXED":"ONLINE","Coolant pressure steady.")
+                Phase.Remove=>("BOLTS LOOSE","Lift the cover."),
+                Phase.Replace=>("SEAL REMOVED",hasSpare?"Fit the orange seal.":"Restock ship parts."),
+                Phase.Tighten=>("TIGHTEN TO 6 Nm",r.L==r.R?"Alternate bolts.":r.L<r.R?"Turn the left bolt.":"Turn the right bolt."),
+                Phase.Reopen=>("COVER SECURE",r.InClosed&&r.OutClosed?"Open both valves.":r.InClosed?"Open the left valve.":"Open the right valve."),
+                Phase.Test=>("LEAK TEST",""),
+                Phase.NoSpare=>("NO SHIP PARTS",""),
+                _=>(solved?"SEALED":"ONLINE","")
             };
         }
     }

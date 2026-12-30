@@ -172,14 +172,14 @@ namespace SilentSuns.Menu.Tests
         }
 
         [UnityTest, Category("Menu"), Category("Failure")]
-        public IEnumerator OxygenFailureWaitsForPauseToClose()
+        public IEnumerator HullFailureWaitsForPauseToClose()
         {
-            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return LoadSurface();
             yield return null;
             var game = TerminalGameSession.Manager;
             var pause = Object.FindFirstObjectByType<TerminalPause>();
             pause.Pause();
-            game.Resources.DrainOxygen(300);
+            game.Resources.ApplyHullDamage(game.Resources.HullPips);
             yield return new WaitForSecondsRealtime(.4f);
             Assert.That(TerminalFailure.Active, Is.False);
             pause.Resume();

@@ -3,9 +3,9 @@ using UnityEngine.Events;
 
 public class Button : MonoBehaviour, Interactable
 {
-    internal float ClickGain { get; set; } = 1f;
     [SerializeField] private AudioClip pressClip;
     private AudioSource pressAudio;
+    internal float ClickGain { get; set; } = 1f;
 
     public bool isToggle = false;
     public bool activated = false;
@@ -113,6 +113,23 @@ public class Button : MonoBehaviour, Interactable
             depressedCap.UploadMeshData(true);
         }
         RefreshKeyColor();
+    }
+
+    // The collision volume stays still while the printed keycap moves.
+    internal Vector3 PressDirection(Vector3 forward) =>
+        Vector3.Dot(travel, forward) > 0 ? travel.normalized : forward;
+
+    internal Vector3 FingerContact(Vector3 forward)
+    {
+        if (!rend) return transform.position;
+        if (legends != null && legends.Length > 0 && travel.sqrMagnitude > 0)
+        {
+            var center = rend.bounds.center;
+            return center + Vector3.Project(legends[0].transform.position - center, travel);
+        }
+        var ray = new Ray(rend.bounds.center - forward, forward);
+        return TryGetComponent<Collider>(out var key) && key.Raycast(ray, out var hit, 2f)
+            ? hit.point : rend.bounds.center;
     }
 
     private void SetTravel(bool down)

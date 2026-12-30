@@ -20,15 +20,21 @@ public sealed class HelmetVitals : MonoBehaviour
     private Canvas display;
     private FlightVisor visor;
     private bool onSurface;
-    private readonly Vector3[] frustum = new Vector3[4];
     private Rect fittedViewport;
-    private float fittedAspect, fittedFov;
+    private float fittedAspect, fittedFov, fittedNear;
+    private readonly Vector3[] frustum = new Vector3[4];
 
 
     private float numberSize;
     private float shownHealth = float.NaN;
 
     private Vector2 meterOrigin;
+    private BodyTemp thermal;
+    private float wetness, residue, impact, cracks;
+    private SuitBreathing breathing;
+    private TMP_Text thermalLabel;
+    private UnityEngine.UI.Image thermalTab;
+
     private void Awake()
     {
         numberSize = percent.fontSize;
@@ -52,17 +58,50 @@ public sealed class HelmetVitals : MonoBehaviour
         }
         if (source)
         {
+            thermal=source.GetComponent<BodyTemp>();
+            if (!thermalLabel)
+            {
+                thermalTab = TerminalUI.Panel("Thermal tab", meter.transform, 0, -.38f, .51f, .36f, TerminalUI.Dark);
+                thermalTab.raycastTarget = false;
+                thermalLabel=TerminalUI.Text("Suit thermal state",thermalTab.transform,"",.06f,0,.91f,1,14);
+                thermalLabel.alignment=TextAlignmentOptions.MidlineLeft;
+                thermalLabel.color=new Color32(211,230,242,255);
+                thermalLabel.enableAutoSizing=true;
+                thermalLabel.fontSizeMin=10; thermalLabel.fontSizeMax=20;
+            }
             source.OnHealthChanged += Refresh;
             Refresh();
         }
         SceneManager.activeSceneChanged += ChangeLocation;
+        SceneSwap.SurfaceEntered += FinishLanding;
         RenderPipelineManager.beginCameraRendering += CheckProjection;
         ChangeLocation(default,SceneManager.GetActiveScene());
     }
 
+    private float startup = 1f;
+    private CanvasGroup startupDisplay;
+    private Scene departure;
+
+    private void FinishLanding()
+    {
+        if (departure.IsValid()) ChangeLocation(departure,SceneManager.GetActiveScene());
+    }
+
     private void ChangeLocation(Scene previous, Scene current)
     {
+        if (SceneSwap.Approaching && current == SceneSwap.SurfaceScene)
+        {
+            departure = previous;
+            return;
+        }
+        departure = default;
         onSurface = IsPlanetScene(current);
+        wetness = residue = impact = 0;
+        cracks = source ? source.LensDamage : 0;
+        startup = onSurface && previous.name == TerminalShipIntro.ShipScene ? 0 : 1;
+        if (!startupDisplay && !meter.TryGetComponent(out startupDisplay))
+            startupDisplay = meter.gameObject.AddComponent<CanvasGroup>();
+        startupDisplay.alpha = startup;
         meter.ProjectOnLens(onSurface);
         if (onSurface && mount && !visor) visor = gameObject.AddComponent<FlightVisor>();
         PositionReadout();
@@ -78,7 +117,7 @@ public sealed class HelmetVitals : MonoBehaviour
     private void CheckProjection(ScriptableRenderContext context, Camera camera)
     {
         if (camera == mount && (camera.pixelRect != fittedViewport || camera.aspect != fittedAspect ||
-            camera.fieldOfView != fittedFov))
+            camera.fieldOfView != fittedFov || camera.nearClipPlane != fittedNear))
         {
             PositionReadout();
             Canvas.ForceUpdateCanvases();
@@ -88,6 +127,7 @@ public sealed class HelmetVitals : MonoBehaviour
     private void OnDisable()
     {
         SceneManager.activeSceneChanged -= ChangeLocation;
+        SceneSwap.SurfaceEntered -= FinishLanding;
         RenderPipelineManager.beginCameraRendering -= CheckProjection;
         if (display) display.enabled = false;
         if (visor) visor.SetVisible(false);
@@ -97,6 +137,28 @@ public sealed class HelmetVitals : MonoBehaviour
     private void LateUpdate()
     {
         if (!source) return;
+        if (visor && startup < 1f)
+        {
+            // A sweep frozen across text obscures the book or a station on quick entry.
+            bool reading = TerminalPause.BlocksGameplayInput || (source.TryGetComponent<PlayerMovement>(out var pilot) && pilot.inMinigame);
+            startup = reading || GamePreferences.ReducedMotion ? 1f : Mathf.MoveTowards(startup,1,Time.deltaTime / .95f);
+            visor.SetBoot(GamePreferences.ReducedMotion ? 1 : startup);
+            startupDisplay.alpha = Mathf.SmoothStep(0,1,Mathf.InverseLerp(.26f,.84f,startup));
+        }
+        if (visor && onSurface)
+        {
+            float spray = source.LensSpray;
+            wetness = Mathf.MoveTowards(wetness, spray, Time.deltaTime * (spray > 0 ? 2f : .24f));
+            residue = Mathf.Max(wetness, residue - Time.deltaTime * .055f);
+            impact = Mathf.MoveTowards(impact, 0, Time.deltaTime * 1.7f);
+            if (!breathing) breathing = source.GetComponent<SuitBreathing>();
+            float target = source.LensDamage;
+            cracks = Mathf.MoveTowards(cracks, target, Time.deltaTime * (target > cracks ? 6f : .42f));
+            visor.SetExposure(wetness, residue, impact, spray > 0, breathing ? breathing.Mist : 0, cracks);
+        }
+        if (!thermal) thermal=source.GetComponent<BodyTemp>();
+        if (thermalLabel && thermalLabel.text!=(thermal ? thermal.ThermalStatus : "")) thermalLabel.text=thermal ? thermal.ThermalStatus : "";
+        if (thermalTab) thermalTab.gameObject.SetActive(thermalLabel.text.Length > 0);
         Color digits = meter.SignalColor;
         if (percent.color != digits) percent.color = digits;
         PositionReadout();
@@ -104,53 +166,56 @@ public sealed class HelmetVitals : MonoBehaviour
 
     private void PositionReadout()
     {
-        display.enabled = source && !TerminalFailure.Active && (!mount || mount.isActiveAndEnabled) &&
-            !TerminalShipIntro.IsActive && (onSurface || !TerminalToolInput.CurrentTool);
+        display.enabled = onSurface && source && (!mount || mount.isActiveAndEnabled) && !TerminalShipIntro.IsActive;
         if (visor) visor.SetVisible(onSurface && display.enabled);
         if (!display.enabled) return;
         var derelict = DerelictShipEvent.Active;
         float waveAtVisor = 0f;
         RectTransform panel = meter.rectTransform;
-        Vector2 position = onSurface ? meterOrigin : meterOrigin + meter.ReadoutOffset;
+        Vector2 position = onSurface ? Vector2.zero : meterOrigin + meter.ReadoutOffset;
         if (mount)
         {
             Rect viewport = mount.pixelRect;
             if (viewport.width <= 0 || viewport.height <= 0) return;
             fittedViewport = viewport; fittedFov = mount.fieldOfView; fittedAspect = mount.aspect;
-            float depth = mount.nearClipPlane + .065f;
-            mount.CalculateFrustumCorners(new Rect(0,0,1,1), depth, Camera.MonoOrStereoscopicEye.Mono, frustum);
-            Vector3 lowerLeft = frustum[0], upperLeft = frustum[1];
-            float unitsPerPixel = Vector3.Distance(lowerLeft,upperLeft) / viewport.height;
+            // The helmet is a camera child. Compute an absolute local mount instead of
+            // accumulating world-space rounding errors when far from the scene origin.
+            fittedNear = mount.nearClipPlane;
+            mount.CalculateFrustumCorners(new Rect(0,0,1,1), fittedNear + .065f,
+                Camera.MonoOrStereoscopicEye.Mono, frustum);
+            float unitsPerPixel = (frustum[1].y - frustum[0].y) / viewport.height;
+            if (unitsPerPixel <= 0f) return;
+            // A camera can have a different aspect from the preview window.
+            float lensWidth = (frustum[3].x - frustum[0].x) / unitsPerPixel;
             var glass = (RectTransform)display.transform;
-            Vector3 parentScale = mount.transform.lossyScale;
-            glass.SetLocalPositionAndRotation(new Vector3(lowerLeft.x/parentScale.x, lowerLeft.y/parentScale.y,
-                lowerLeft.z/parentScale.z),Quaternion.identity);
-            glass.localScale = new Vector3(unitsPerPixel/parentScale.x,unitsPerPixel/parentScale.y,unitsPerPixel/parentScale.z);
-            glass.sizeDelta = viewport.size;
+            var parentScale = mount.transform.lossyScale;
+            var inverse = new Vector3(1f/parentScale.x,1f/parentScale.y,1f/parentScale.z);
+            glass.SetLocalPositionAndRotation(Vector3.Scale(frustum[0],inverse),Quaternion.identity);
+            glass.localScale = inverse * unitsPerPixel;
+            glass.sizeDelta = new Vector2(lensWidth,viewport.height);
             float scale = Mathf.Min(viewport.height * (onSurface ? Mathf.Min(.094f, viewportHeight * 1.08f) : viewportHeight) / panel.rect.height,
-                viewport.width * .48f / panel.rect.width);
+                lensWidth * .48f / panel.rect.width);
             float inset = Mathf.Max(.018f, GamePreferences.SafeArea) * Mathf.Min(viewport.width, viewport.height);
             // A render texture has its own pixel space, independent of the desktop safe area.
             Rect safe = mount.targetTexture ? viewport : Screen.safeArea;
             Vector2 corner = Vector2.Max(viewport.min, safe.min) + Vector2.one * Mathf.Round(inset);
             if (onSurface && visor)
             {
-                float left = Mathf.Max(viewport.xMin, safe.xMin);
-                float right = Mathf.Min(viewport.xMax, safe.xMax);
-                corner.x = (left + right - panel.rect.width * scale) * .5f;
+                // The visor frame spans the camera, even in a letterboxed view.
+                corner.x = viewport.xMin + (lensWidth - panel.rect.width * scale) * .5f;
                 meter.FitRim((corner.y - viewport.yMin) / scale);
-                visor.Fit(viewport.size);
+                visor.Fit(glass.sizeDelta);
                 visor.LightLens(mount);
             }
             position = corner - viewport.min + position * scale;
             Vector3 stretch = Vector3.one;
-            var encounter = onSurface ? null : derelict;
+            var encounter = derelict;
             if (encounter != null)
             {
                 // Sample both ends so the readout bends as the pressure wave crosses it.
-                Vector2 left = new Vector2((corner.x - viewport.xMin) / viewport.width,
+                Vector2 left = new Vector2((corner.x - viewport.xMin) / lensWidth,
                     (corner.y - viewport.yMin + .5f * panel.rect.height * scale) / viewport.height);
-                Vector2 right = left + Vector2.right * (panel.rect.width * scale / viewport.width);
+                Vector2 right = left + Vector2.right * (panel.rect.width * scale / lensWidth);
                 float near = encounter.VisorResponse(left);
                 float far = encounter.VisorResponse(right);
                 waveAtVisor = Mathf.Max(near, far);
@@ -165,7 +230,8 @@ public sealed class HelmetVitals : MonoBehaviour
             panel.localScale = stretch * scale;
         }
         meter.SetSignalPressure(LightsOutEvent.Interfering ? 1f : waveAtVisor);
-        panel.anchoredPosition = position;
+        // Reset depth as well as X/Y on every fit, including render texture swaps.
+        panel.anchoredPosition3D = new Vector3(position.x,position.y,0f);
     }
 
     private void Refresh()
@@ -175,6 +241,7 @@ public sealed class HelmetVitals : MonoBehaviour
         float value = Mathf.Clamp(source.health, 0, 100);
         meter.SetReading(value, state);
         if (value == shownHealth) return;
+        if (onSurface && value < shownHealth) impact = Mathf.Clamp01(.23f + (shownHealth - value) * .07f);
         shownHealth = value;
         string digits = value.ToString("0.#", CultureInfo.InvariantCulture);
         if (value > 0 && digits == "0") digits = "<0.1";

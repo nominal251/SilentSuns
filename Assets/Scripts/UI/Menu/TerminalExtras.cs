@@ -110,7 +110,7 @@ namespace SilentSuns.Menu
             calibrationFringing.active = clear;
             calibrationVignette.active = clear;
             calibrationDistortion.active = clear;
-            calibrationBlur.active = clear;
+            calibrationBlur.active = clear || GamePreferences.DisableBlur || GamePreferences.ReducedMotion;
         }
         private void CheckController()
         {

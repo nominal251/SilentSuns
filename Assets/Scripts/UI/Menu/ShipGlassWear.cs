@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace SilentSuns.Menu
 {
-    internal static class ShipGlassWear
+    public static class ShipGlassWear
     {
         private static readonly int Pattern = Shader.PropertyToID("_GlassTile");
 
@@ -17,7 +17,7 @@ namespace SilentSuns.Menu
 
         // Sibling indices distinguish duplicate consoles. Moving the ship or re-entering
         // a station cannot move its scuffs, and this does not advance gameplay random state.
-        internal static float PatternFor(Transform glass)
+        public static float PatternFor(Transform glass)
         {
             unchecked
             {

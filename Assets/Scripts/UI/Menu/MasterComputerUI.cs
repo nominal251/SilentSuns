@@ -27,6 +27,9 @@ namespace SilentSuns.Menu
         public float TransitionProgress { get; private set; } = -1;
         public bool Transitioning => TransitionProgress >= 0;
         public bool ReadingCorruptedLog => deniedRecord;
+        public MasterComputerRecord OpenLog =>
+            isActiveAndEnabled && InUse && Ready && !Transitioning && Page == ScreenPage.Logs &&
+            !AlertBlocking && !deniedRecord && selected >= 0 && selected < Count ? VisibleLogs[selected] : null;
         public int CorruptionVariant => deniedRecord ? corruptionVariant : -1;
         public bool ArchivePossessed => deniedRecord && corruptionVariant == 3 && Data != null && Data.CorruptionActive;
         public Color PossessionTint => new Color(.95f, .12f, .10f);
@@ -68,7 +71,7 @@ namespace SilentSuns.Menu
         private ScrollRect detailScroll;
         private RectTransform detailContent;
         private int listPage, selected = -1, listCount = -1, unread = -1;
-        private int discovered, catalogued;
+        private TMP_Text surfaceState, nextAction, surveyNote;
         private bool dirty = true;
         private TMP_Text archiveSignal;
         private GameObject corruptionExitMessage;
@@ -118,12 +121,98 @@ namespace SilentSuns.Menu
             dirty = true;
         }
 
-        // The station reads the existing PlanetManager and sends the counts here.
-        private string surveyHint;
-        public void SetSurvey(int found, int complete, string hint = null)
+        private string systemLabel, contactName, progress, fieldState, nextStep;
+        private bool cryoReady;
+        [System.Flags]
+        public enum SurveyTask { None = 0, Image = 1, Signal = 2, Composition = 4, Surface = 8 }
+        private SurveyTask requiredTasks, filedTasks;
+        private const int SystemSize = 4;
+        private readonly string[] contactNames = new string[SystemSize];
+        private readonly SurveyTask[] contactRequirements = new SurveyTask[SystemSize], contactResults = new SurveyTask[SystemSize];
+        private readonly TMP_Text[] rowNames = new TMP_Text[SystemSize];
+        private readonly TMP_Text[,] rowCells = new TMP_Text[SystemSize,4];
+        private TerminalButton catalogButton;
+        private Transform checklist;
+        private bool checklistOpen;
+
+        public void SetContact(int row, string name, SurveyTask required, SurveyTask completed)
         {
-            surveyHint = hint;
-            discovered = found; catalogued = complete;
+            if (row < 0 || row >= SystemSize) return;
+            contactNames[row]=name;
+            contactRequirements[row]=required;
+            contactResults[row]=completed;
+            if (checklistOpen) RefreshContact(row);
+        }
+
+        private void RefreshContact(int row)
+        {
+            if (!rowNames[row]) return;
+            bool known = !string.IsNullOrEmpty(contactNames[row]);
+            rowNames[row].text = known ? contactNames[row] : "UNLOCATED";
+            rowNames[row].color = known ? TerminalUI.Ink : muted;
+            for (int column=0; column<4; ++column)
+            {
+                var task=(SurveyTask)(1 << column);
+                var cell=rowCells[row,column];
+                bool needed = known && (contactRequirements[row] & task) != 0;
+                bool done = (contactResults[row] & task) != 0;
+                cell.text = !needed ? "-" : done ? "OK" : "DUE";
+                cell.color = !needed ? muted : done ? good : warning;
+            }
+        }
+
+        private void ShowChecklist(bool show)
+        {
+            checklistOpen=show;
+            if (checklist) checklist.parent.gameObject.SetActive(show);
+            if (catalogButton) catalogButton.transform.Find("Label").GetComponent<TMP_Text>().text = show ? "<  SHIP STATUS" : "SURVEY CHECKLIST  >";
+            if (show) for(int i=0; i<SystemSize; ++i) RefreshContact(i);
+        }
+
+        private void BuildChecklist()
+        {
+            checklist=Frame("Survey checklist",pageRoot,0,0,.59f,.70f);
+            Section(checklist,"SURVEY CHECKLIST",cyan);
+            string[] headers={"IMG","WAV","CMP","EVA"};
+            Label(checklist,"Contact header","CONTACT",.035f,.164f,.42f,.09f,23).color=muted;
+            for (int i=0;i<4;i++)
+            {
+                var head=Label(checklist,headers[i],headers[i],.454f+.13f*i,.164f,.125f,.09f,23);
+                head.alignment=TextAlignmentOptions.Center;
+                head.color=muted;
+            }
+            for(int row=0; row<SystemSize; ++row)
+            {
+                float y=.27f+.144f*row;
+                TerminalUI.Panel("Row rule",checklist,.03f,y,.94f,.004f,muted);
+                rowNames[row]=Label(checklist,"Contact "+row,"",.035f,y+.012f,.41f,.115f,25);
+                for(int column=0;column<4;++column)
+                {
+                    var cell=Label(checklist,"Reading","",.454f+.13f*column,y+.012f,.125f,.115f,24);
+                    cell.alignment=TextAlignmentOptions.Center;
+                    rowCells[row,column]=cell;
+                }
+            }
+            surveyNote = Label(checklist,"Surface legend","",.035f,.876f,.93f,.09f,19);
+            surveyNote.color = muted;
+            ShowChecklist(false);
+        }
+        private readonly MasterComputerGraphic[] pips = new MasterComputerGraphic[4];
+        private readonly TMP_Text[] pipNames = new TMP_Text[4];
+
+        public void SetSurvey(string system, string contact, string scans, string field, bool ready, string next,
+            SurveyTask objectives = SurveyTask.None, SurveyTask completed = SurveyTask.None, string assessment = null)
+        {
+            systemLabel = system;
+            contactName = contact;
+            progress = scans;
+            fieldState = field;
+            cryoReady = ready;
+            nextStep = next;
+            requiredTasks = objectives;
+            filedTasks = completed;
+            if (surveyNote)
+                surveyNote.text = assessment ?? "IMG photo   WAV signal   CMP chemistry   EVA surface";
         }
 
         private void Start()
@@ -205,7 +294,7 @@ namespace SilentSuns.Menu
             screenContents = screen.gameObject.AddComponent<CanvasGroup>();
             TerminalUI.Panel("Background", screen, 0, 0, 1, 1, TerminalUI.Dark);
             TerminalUI.Panel("Title band", screen, .02f, .02f, .96f, .08f, TerminalUI.Blue);
-            Label(screen, "Computer title", "ARCA / MASTER CONTROL", .035f, .025f, .67f, .065f, 32);
+            Label(screen, "Computer title", "SYS-CTRL/ARCA", .035f, .025f, .67f, .065f, 32);
             pageTitle = Label(screen, "Page title", "00 / STATUS", .71f, .025f, .255f, .065f, 28);
             pageTitle.alignment = TextAlignmentOptions.Right;
             TerminalUI.Panel("Header rule", screen, .035f, .108f, .93f, .003f, muted);
@@ -215,7 +304,8 @@ namespace SilentSuns.Menu
             pageFade = pageRoot.gameObject.AddComponent<CanvasGroup>();
             exit = Button(main, "EXIT COMPUTER", .76f, .906f, .205f, .065f, () => ExitRequested?.Invoke());
             pendingLogs = Button(main, "OPEN PENDING LOGS  >", .035f, .906f, .33f, .065f, () => SelectPage(1));
-            TerminalUI.Panel("LOGS indicator", pendingLogs.transform, 0, .12f, .018f, .76f, good).raycastTarget = false;
+            catalogButton = Button(main,"SURVEY CHECKLIST  >",.39f,.906f,.33f,.065f,()=>ShowChecklist(!checklistOpen));
+            catalogButton.gameObject.SetActive(false);
             archiveSignal = Label(main, "Archive signal", "", .035f, .917f, .70f, .045f, 23);
             archiveSignal.raycastTarget = false;
             var finalSignal = TerminalUI.Rect("Final archive signal", screen, 0, 0, 1, 1);
@@ -234,8 +324,7 @@ namespace SilentSuns.Menu
             Drawing(warningRoot, "Top caution tape", MasterComputerGraphic.Drawing.Tape, 0, .025f, 1, .055f, warning);
             Drawing(warningRoot, "Caution symbol", MasterComputerGraphic.Drawing.Caution, .07f, .20f, .24f, .45f, warning);
             Label(warningRoot, "Caution", "CAUTION", .37f, .19f, .59f, .15f, 50).color = warning;
-            alertText = Label(warningRoot, "Alert summary", "NEW SHIP ALERT", .37f, .37f, .59f, .14f, 30);
-            Label(warningRoot, "Review instruction", "CHECK ALERTS TO CONTINUE.", .37f, .53f, .59f, .12f, 25);
+            alertText = Label(warningRoot, "Alert summary", "NEW SHIP ALERT", .37f, .36f, .59f, .26f, 30);
             reviewAlert = Button(warningRoot, "REVIEW ALERTS  >", .07f, .75f, .86f, .13f, () => SelectPage(3));
             Drawing(warningRoot, "Bottom caution tape", MasterComputerGraphic.Drawing.Tape, 0, .93f, 1, .055f, warning);
             warningRoot.parent.gameObject.SetActive(false);
@@ -245,7 +334,7 @@ namespace SilentSuns.Menu
             Label(bootRoot, "Login heading", "ARCA / MASTER COMPUTER", .055f, .045f, .68f, .08f, 36);
             var identity = Label(bootRoot, "Terminal identity", "MC-01", .76f, .045f, .185f, .08f, 27);
             identity.alignment = TextAlignmentOptions.Right;
-            Label(bootRoot, "Computer purpose", "SHIP RECORDS / SURVEY CONTROL", .055f, .165f, .89f, .045f, 26).color = cyan;
+            Label(bootRoot, "Computer purpose", "SURVEY CONTROL", .055f, .165f, .89f, .045f, 26).color = cyan;
             var console = Frame("Access console", bootRoot, .035f, .25f, .93f, .61f);
             bootText = Label(console, "Credentials", "", .025f, .03f, .95f, .94f, 27);
             bootText.alignment = TextAlignmentOptions.TopLeft;
@@ -279,7 +368,7 @@ namespace SilentSuns.Menu
             }
             Power = 1; Warmup = 0;
             yield return TypeCommand("LOGIN CREW");
-            yield return BootResponse("ACCESS GRANTED / SHIPBOARD SESSION", .22f);
+            yield return BootResponse("ACCESS GRANTED", .22f);
             SetBootStep(1, "MOUNTING DOCUMENT ARCHIVE");
             yield return TypeCommand("MOUNT RECORDS");
             yield return BootResponse("LOG ARCHIVE ............. ONLINE\nRESEARCH RECORDS ........ ONLINE", .28f);
@@ -420,8 +509,6 @@ namespace SilentSuns.Menu
             Page = (ScreenPage)page;
             showingArchive = false;
             listPage = 0; selected = -1;
-            if (Page == ScreenPage.Logs && Data != null && !Data.CorruptionActive && Data.Logs.Count == 1)
-                selected = 0;
             pageChange = StartCoroutine(SettleScreen(false));
         }
 
@@ -503,16 +590,28 @@ namespace SilentSuns.Menu
             hullCaption = Label(left, "Hull condition", "", .045f, .91f, .91f, .065f, 20);
             hullCaption.color = muted;
 
+            BuildChecklist();
             var middle = Frame("Survey status", pageRoot, .61f, 0, .39f, .70f);
             Section(middle, "SYSTEM SURVEY", cyan);
-            currentSystem = Label(middle, "Current system", "", .055f, .18f, .89f, .08f, 25);
-            completion = Label(middle, "Completion", "", .055f, .28f, .89f, .16f, 42);
-            completion.color = cyan;
-            TerminalUI.Panel("Section rule", middle, .055f, .47f, .89f, .005f, panel);
-            survey = Label(middle, "Survey counts", "", .055f, .54f, .89f, .17f, 25);
-            survey.alignment = TextAlignmentOptions.TopLeft;
-            catalogState = Label(middle, "Catalog state", "", .055f, .72f, .89f, .07f, 21);
-            catalogState.color = muted;
+            var pad = TerminalUI.Panel("System readout", middle,.033f,.162f,.934f,.80f,new Color32(8,13,73,255));
+            var plate = pad.transform;
+            currentSystem = Label(plate, "Current system", "",.025f,0,.95f,.15f,25);
+            completion = Label(plate, "Completion", "",.025f,.15f,.94f,.21f,40);
+            completion.color = new Color32(125,222,222,255);
+            survey = Label(plate, "Survey counts", "",.025f,.38f,.95f,.13f,23);
+            string[] tasks = { "IMG", "WAV", "CMP", "EVA" };
+            for (int i = 0; i < tasks.Length; ++i)
+            {
+                float x = .025f + .24f*i;
+                pips[i] = Drawing(plate, tasks[i] + " lamp", MasterComputerGraphic.Drawing.HollowStar,
+                    x, .38f, .074f, .105f, TerminalUI.Ink);
+                pipNames[i] = Label(plate, tasks[i] + " objective", tasks[i], x + .085f, .37f, .148f, .13f, 21);
+            }
+            surfaceState = Label(plate, "Field state", "",.025f,.51f,.95f,.13f,23);
+            TerminalUI.Panel("Section rule",plate,.025f,.69f,.95f,.006f,muted);
+            catalogState = Label(plate, "Catalog state", "",.025f,.71f,.95f,.12f,22);
+            nextAction = Label(plate, "Next station", "",.025f,.83f,.96f,.16f,27);
+            nextAction.color = completion.color;
             submit = Button(middle, "SUBMIT CATALOG  >", .055f, .82f, .89f, .13f, SubmitCatalog);
 
             var resources = Frame("Resources", pageRoot, 0, .74f, 1, .26f);
@@ -618,9 +717,6 @@ namespace SilentSuns.Menu
             if (count == 0)
             {
                 Drawing(list, "Empty archive symbol", Page == ScreenPage.Logs ? MasterComputerGraphic.Drawing.Disk : Page == ScreenPage.Tools ? MasterComputerGraphic.Drawing.Report : MasterComputerGraphic.Drawing.Clear, .33f, .38f, .34f, .21f, PageColor);
-                var emptyLabel = Label(list, "Empty archive", Page == ScreenPage.Logs ? (showingArchive ? "NO FILED LOGS" : "NO PENDING LOGS") : Page == ScreenPage.Tools ? "NO REPORTS FILED" : "NO MESSAGES", .06f, .64f, .88f, .10f, 24);
-                emptyLabel.alignment = TextAlignmentOptions.Center;
-                emptyLabel.color = muted;
             }
             previous = Button(list, "<", .045f, .875f, .16f, .09f, () => TurnList(-1));
             next = Button(list, ">", .795f, .875f, .16f, .09f, () => TurnList(1));
@@ -635,18 +731,18 @@ namespace SilentSuns.Menu
             if (selected >= 0 && selected < count) ShowRecord(selected);
             else
             {
-                detailTitle.text = count == 0 ? (Page == ScreenPage.Alerts ? "NO SHIP ALERTS" : Page == ScreenPage.Logs ? (showingArchive ? "ARCHIVE EMPTY" : "ALL CLEAR") : "AWAITING FIELD REPORTS") : "SELECT A RECORD";
+                detailTitle.text = count == 0 ? (Page == ScreenPage.Alerts ? "ALL CLEAR" : Page == ScreenPage.Logs ? (showingArchive ? "ARCHIVE EMPTY" : "NO UNREAD LOGS") : "NO REPORTS FILED") : "SELECT A RECORD";
                 detailMeta.text = "";
-                details.text = count > 0 ? "CHOOSE AN ENTRY ON THE LEFT." : Page == ScreenPage.Logs ? (showingArchive ? "LOGS YOU MARK AS READ ARE FILED HERE." : "OPEN ARCHIVED TO READ FILED LOGS.") : Page == ScreenPage.Tools ? "COLLECTED TOOL REPORTS WILL APPEAR HERE." : "NEW SHIP MESSAGES WILL APPEAR HERE.";
+                details.text = count == 0 && Page == ScreenPage.Logs && showingArchive
+                    ? "Read logs are filed here." : "";
                 if (Page == ScreenPage.Alerts && count == 0)
                 {
                     bool repair = Data && Data.NeedsRepair;
                     if (repair)
                     {
-                        detailTitle.text = Data.RadiatorFault ? "RADIATOR LEAK" : "CABIN POWER";
-                        detailMeta.text = "SHIP REPAIRS NEEDED";
-                        details.text = Data.RadiatorFault ? "Replace the coolant seal. Check Status for the location." :
-                            "Replace the blown fuse. Check Status for the location.";
+                        detailTitle.text = Data.GearFault ? "LANDING GEAR" : Data.RadiatorFault ? "RADIATOR LEAK" : "CABIN POWER";
+                        detailMeta.text = Data.GearFault ? "LANDER CONSOLE" : RepairLocation(Data.RadiatorFault);
+                        details.text = Data.GearFault ? "Balance the three struts." : Data.RadiatorFault ? "Replace the coolant seal." : "Replace the blown fuse.";
                     }
                     recordSymbol.drawing = repair ? MasterComputerGraphic.Drawing.Caution : MasterComputerGraphic.Drawing.Clear;
                     recordSymbol.color = repair ? warning : good;
@@ -656,30 +752,59 @@ namespace SilentSuns.Menu
             }
         }
 
+        private static string RepairLocation(bool radiator)
+        {
+            if (radiator)
+            {
+                var station = UnityEngine.Object.FindAnyObjectByType<RadiatorReadout>();
+                return station && !string.IsNullOrWhiteSpace(station.LocationHint)
+                    ? station.LocationHint : "RADIATOR";
+            }
+            var panel = UnityEngine.Object.FindAnyObjectByType<BreakerReadout>();
+            return panel && !string.IsNullOrWhiteSpace(panel.Directions) ? panel.Directions : "CABIN BREAKER";
+        }
+
         private void BuildRecordPanel()
         {
             var right = Frame("Record details", pageRoot, .32f, 0, .68f, 1);
             Color accent = PageColor;
             recordAccent = TerminalUI.Panel("Record accent", right, 0, 0, 1, .008f, accent);
-            recordStamp = Label(right, "Record stamp", "--", .74f, .04f, .22f, .065f, 23);
+            recordStamp = Label(right, "Record stamp", "--", Page == ScreenPage.Logs ? .616f : .74f, .04f, .22f, .065f, 23);
             recordStamp.alignment = TextAlignmentOptions.Right;
             recordStamp.color = accent;
             float bodyY;
             if (Page == ScreenPage.Logs)
             {
                 // A document layout gives logs more reading room than the other pages.
-                recordSection = Label(right, "Record section", "SHIPBOARD ARCHIVE / LOG", .04f, .04f, .69f, .065f, 24);
+                recordSection = Label(right, "Record section", "SHIP LOG", .04f, .04f, .56f, .065f, 24);
                 detailTitle = Label(right, "Record title", "", .04f, .14f, .92f, .14f, 38);
                 TerminalUI.Panel("Document metadata", right, .04f, .31f, .92f, .14f, panel);
                 detailMeta = Label(right, "Record details", "", .055f, .315f, .89f, .13f, 23);
                 bodyY = .50f;
-                markRead = Button(right, showingArchive ? "MARK AS UNREAD" : "MARK AS READ", .57f, .897f, .39f, .085f, ChangeSelectedLogReadState);
+                string action = showingArchive ? "MARK AS UNREAD" : "MARK AS READ";
+                markRead = Button(right, action, .858f, .021f, .108f, .107f, ChangeSelectedLogReadState);
+                markRead.transform.Find("Label").gameObject.SetActive(false);
+                var envelope = Drawing(markRead.transform, "Mail", showingArchive ?
+                    MasterComputerGraphic.Drawing.OpenEnvelope : MasterComputerGraphic.Drawing.Envelope,
+                    .175f, .093f, .65f, .79f, accent);
+                var hint = Label(right, "Mail action", action, .538f, .04f, .30f, .065f, 21);
+                hint.alignment = TextAlignmentOptions.Right;
+                hint.color = accent;
+                hint.gameObject.SetActive(false);
+                var stamp = recordStamp;
+                markRead.FocusChanged = focused =>
+                {
+                    if (!hint || !stamp) return;
+                    envelope.color = focused ? TerminalUI.Dark : accent;
+                    hint.gameObject.SetActive(focused);
+                    stamp.gameObject.SetActive(!focused);
+                };
                 markRead.gameObject.SetActive(false);
                 if (showingArchive) Label(right, "Document footer", "FILED / READ", .04f, .94f, .49f, .045f, 18).color = muted;
             }
             else if (Page == ScreenPage.Tools)
             {
-                recordSection = Label(right, "Record section", "RESEARCH / FIELD EQUIPMENT", .04f, .04f, .69f, .065f, 24);
+                recordSection = Label(right, "Record section", "FIELD EQUIPMENT", .04f, .04f, .69f, .065f, 24);
                 detailTitle = Label(right, "Record title", "", .04f, .14f, .92f, .14f, 38);
                 var meta = TerminalUI.Panel("Equipment classification", right, .04f, .31f, .92f, .20f, panel);
                 TerminalUI.Panel("Classification edge", meta.transform, 0, 0, .006f, 1, cyan);
@@ -689,13 +814,12 @@ namespace SilentSuns.Menu
             }
             else
             {
-                recordSection = Label(right, "Record section", "ALERT CHANNEL / SHIP SYSTEMS", .04f, .04f, .69f, .065f, 24);
+                recordSection = Label(right, "Record section", "SHIP ALERTS", .04f, .04f, .69f, .065f, 24);
                 recordSymbol = Drawing(right, "Priority symbol", MasterComputerGraphic.Drawing.Caution, .045f, .16f, .085f, .13f, warning);
                 detailTitle = Label(right, "Record title", "", .16f, .135f, .80f, .18f, 36);
                 TerminalUI.Panel("Message priority", right, .04f, .35f, .92f, .10f, panel);
                 detailMeta = Label(right, "Record details", "", .055f, .36f, .89f, .08f, 24);
                 bodyY = .51f;
-                Label(right, "Alert footer", "OPENING A MESSAGE MARKS IT READ", .04f, .94f, .92f, .045f, 19).color = muted;
             }
             recordSection.color = accent;
             detailTitle.color = accent;
@@ -816,7 +940,7 @@ namespace SilentSuns.Menu
                 var alert = Data.Alerts[index];
                 detailTitle.text = Upper(alert.title);
                 detailTitle.color = alert.critical ? TerminalUI.Conflict : warning;
-                detailMeta.text = alert.critical ? "PRIORITY / CRITICAL" : "PRIORITY / NOTICE";
+                detailMeta.text = alert.critical ? "CRITICAL" : "NOTICE";
                 detailMeta.text += "    /    READ";
                 detailMeta.color = detailTitle.color;
                 recordAccent.color = recordSymbol.color = detailTitle.color;
@@ -853,7 +977,7 @@ namespace SilentSuns.Menu
         {
             if (idleCaution && idleCaution.activeSelf != StandbyWarning) idleCaution.SetActive(StandbyWarning);
             if (idleCaution && idleCaution.activeSelf)
-                standbyLabel.text = Data.RadiatorFault ? "COOLANT LEAK" : "CABIN POWER";
+                standbyLabel.text = Data.GearFault ? "LANDING GEAR" : Data.RadiatorFault ? "COOLANT LEAK" : "CABIN POWER";
             if (controls == null || !Ready || Transitioning) return;
             if (Data != null && Data.CorruptionEnding && Page == ScreenPage.Logs && !showingArchive && selected >= Count)
             {
@@ -969,7 +1093,7 @@ namespace SilentSuns.Menu
                 if (recordLabels[i] != null)
                     SetAlienInterference(recordLabels[i], recordLabelText[i], redactedLabels[i] ? signal : 0, i, Time.deltaTime);
             if (recordSection != null)
-                SetAlienInterference(recordSection, "SHIPBOARD ARCHIVE / LOG", signal, 6, Time.deltaTime);
+                SetAlienInterference(recordSection, "SHIP LOG", signal, 6, Time.deltaTime);
             if (!deniedRecord) return;
             SetAlienInterference(detailTitle, corruptedTitleText, signal, 7, Time.deltaTime);
             SetAlienInterference(detailMeta, corruptionVariant == 3 ? "" : CorruptionHeaders[corruptionVariant] + $" / {corruptionVariant + 1:00}\nRECORDED: --:--:--", signal, 8, Time.deltaTime);
@@ -1058,39 +1182,38 @@ namespace SilentSuns.Menu
             shipStatus.text = $"{hull}% / " + (critical ? "CRITICAL" : hull < 100 ? "DAMAGED" : "STABLE");
             shipStatus.color = critical ? TerminalUI.Conflict : hull < 100 ? warning : good;
             hullFill.color = shipStatus.color;
+            bool gear = r.SectionDamaged(ResourceManager.HullSection.LandingGear);
             int damageMask = 0;
             for (int i = 0; i < SectionLabels.Length; i++)
             {
                 bool electrical = i == 1 && r.Breaker.Fault;
-                bool damaged = electrical || r.SectionDamaged((ResourceManager.HullSection)(i + 1));
+                bool damaged = electrical || (gear && i == 5) || r.SectionDamaged((ResourceManager.HullSection)(i + 1));
                 if (damaged) damageMask |= 1 << i;
-                sectionLabels[i].text = SectionLabels[i] + (electrical ? " / FUSE" : damaged ? " / HIT" : "");
+                sectionLabels[i].text = SectionLabels[i] + (gear && i == 5 ? " / GEAR" : electrical ? " / FUSE" : damaged ? " / HIT" : "");
                 sectionLabels[i].color = damaged ? TerminalUI.Conflict : muted;
             }
             hullSchematic.SetDamage(damageMask);
             hullFill.rectTransform.anchorMax = new Vector2(hull / 100f, 1);
-            hullCaption.text = r.SectionDamaged(ResourceManager.HullSection.Unlocated) ? "DAMAGE / LOCATION UNKNOWN" : critical ? "REPAIR REQUIRED" : hull < 100 ? "DAMAGE REGISTERED" : "INTEGRITY WITHIN OPERATING LIMITS";
+            hullCaption.text = r.SectionDamaged(ResourceManager.HullSection.Unlocated) ? "DAMAGE / LOCATION UNKNOWN" : critical ? "REPAIR REQUIRED" : hull < 100 ? "HULL DAMAGE" : "HULL INTACT";
             bool leak = r.SectionDamaged(ResourceManager.HullSection.Radiators);
-            bool repair = leak || r.Breaker.Fault;
+            bool repair = gear || leak || r.Breaker.Fault;
             if (repairStrip.gameObject.activeSelf != repair)
             {
                 resourceStrip.gameObject.SetActive(!repair);
                 repairStrip.gameObject.SetActive(repair);
             }
-            if (repair)
+            if (gear)
+            {
+                repairFault.text = "Landing gear damaged";
+                repairRoute.text = "LANDER CONSOLE";
+                shipStatus.text = $"{hull}% / GEAR FAULT";
+                shipStatus.color = warning;
+                hullCaption.text = "BALANCE THE STRUTS";
+            }
+            else if (repair)
             {
                 repairFault.text = leak ? "Radiator leaking coolant" : "Cabin power / " + r.Breaker.Name + " fuse";
-                if (leak)
-                {
-                    var station = UnityEngine.Object.FindAnyObjectByType<RadiatorReadout>();
-                    repairRoute.text = station && !string.IsNullOrWhiteSpace(station.LocationHint)
-                        ? station.LocationHint : "CHECK THE RADIATOR SEAL";
-                }
-                else
-                {
-                    var panel = UnityEngine.Object.FindAnyObjectByType<BreakerReadout>();
-                    repairRoute.text = panel ? panel.Directions : "CHECK THE CABIN BREAKER";
-                }
+                repairRoute.text = RepairLocation(leak);
                 if (r.Breaker.Fault)
                 {
                     shipStatus.text = $"{hull}% / CHECK POWER";
@@ -1098,18 +1221,48 @@ namespace SilentSuns.Menu
                     hullCaption.text = leak ? "CABIN POWER / COOLANT LEAK" : "CHECK THE CABIN BREAKER";
                 }
             }
-            if (leak && !r.Breaker.Fault && !r.SectionDamaged(ResourceManager.HullSection.Unlocated))
+            if (!gear && leak && !r.Breaker.Fault && !r.SectionDamaged(ResourceManager.HullSection.Unlocated))
                 hullCaption.text = r.HasRepairParts ? "REPLACE THE RADIATOR SEAL" : "RESTOCK SHIP PARTS FIRST";
             hullCaption.color = repair ? warning : muted;
             resourceValues[0].text = $"{r.NitrogenCanisters:00}";
             resourceValues[1].text = $"{r.ShipParts:00}";
-            resourceValues[2].text = $"{r.ParanormalEnergy:0}";
-            string progress = discovered > 0 ? $"CONTACTS LOGGED  {discovered:00}\nSURVEYS FILED   {catalogued:00}" : "AWAITING FIRST CONTACT";
-            currentSystem.text = $"CURRENT SYSTEM: {game.CurrentSystemNumber:00}";
-            completion.text = game.CatalogSubmitted ? "SUBMITTED" : "LOG OPEN";
-            survey.text = progress;
-            catalogState.text = game.CatalogSubmitted ? "CATALOG ACCEPTED" : game.Phase == GameManager.GamePhase.SystemComplete ? "READY FOR SUBMISSION" : surveyHint ?? "COMPLETE REQUIRED SCANS TO SUBMIT";
-            submit.interactable = InUse && !AlertBlocking && Data.CatalogReady;
+            resourceValues[2].text = $"{Mathf.Clamp(Mathf.RoundToInt(100f*r.OxygenSeconds/Mathf.Max(.01f,r.OxygenCapacity)),0,100)}%";
+            if (repair)
+                for (int i = 0; i < compactValues.Length; i++) compactValues[i].text = resourceValues[i].text;
+            // The legacy objective tracker explicitly requests a manual submission.
+            // On the live ship the cryo station files the catalog itself.
+            bool manual = systemLabel == null || Data.CatalogReady || game.CatalogSubmitted;
+            submit.gameObject.SetActive(manual);
+            submit.interactable = manual && InUse && !AlertBlocking && Data.CatalogReady;
+            currentSystem.text = systemLabel ?? $"SYS {game.CurrentSystemNumber:00}";
+            completion.text = manual ? (game.CatalogSubmitted ? "SUBMITTED" : "LOG OPEN") : contactName;
+            survey.text = progress ?? "AWAITING FIRST CONTACT";
+            survey.gameObject.SetActive(manual || requiredTasks == SurveyTask.None);
+            var lamps = TerminalUIAssets.Current;
+            for (int i = 0; i < pips.Length; ++i)
+            {
+                var task = (SurveyTask)(1 << i);
+                bool show = !manual && (requiredTasks & task) != 0;
+                pips[i].gameObject.SetActive(show);
+                pipNames[i].gameObject.SetActive(show);
+                if (!show) continue;
+                bool lit = (filedTasks & task) != 0;
+                var style = lit ? MasterComputerGraphic.Drawing.LitStar : MasterComputerGraphic.Drawing.HollowStar;
+                if (pips[i].drawing != style)
+                {
+                    pips[i].drawing = style;
+                    pips[i].SetVerticesDirty();
+                }
+                pips[i].color = !lit ? TerminalUI.Ink : i == 0 ? lamps.telescopeLamp :
+                    i == 1 ? lamps.waveformLamp : i == 2 ? lamps.compositionLamp : lamps.surfaceLamp;
+            }
+            surfaceState.text = fieldState ?? "";
+            surfaceState.color = fieldState == "SITE FOUND / TESTS DUE" ? warning : TerminalUI.Ink;
+            catalogState.color = !manual && cryoReady ? good : muted;
+            catalogState.text = manual ? (game.CatalogSubmitted ? "CATALOG ACCEPTED" :
+                Data.CatalogReady ? "READY FOR SUBMISSION" : "COMPLETE REQUIRED SCANS") :
+                cryoReady ? "CRYO READY" : "CRYO LOCKED";
+            nextAction.text = manual ? "" : nextStep + "  >";
         }
 
         private void RefreshGate()
@@ -1117,12 +1270,20 @@ namespace SilentSuns.Menu
             bool alert = Ready && !Transitioning && AlertBlocking;
             pendingLogs.gameObject.SetActive(Ready && Page == ScreenPage.Status && Data != null &&
                 Data.PendingLogCount > 0 && !Data.CorruptionActive && !alert);
+            bool allowCatalog = Ready && Page == ScreenPage.Status && Data != null && systemLabel != null &&
+                !Data.CorruptionActive && !alert && !Transitioning;
+            if (!allowCatalog && checklistOpen) ShowChecklist(false);
+            catalogButton.gameObject.SetActive(allowCatalog);
             controls.interactable = controls.blocksRaycasts = Ready && InUse && !alert;
             // Exit stays available while page controls wait for their new content.
             pageFade.interactable = pageFade.blocksRaycasts = Ready && InUse && !Transitioning && !alert;
             warningRoot.parent.gameObject.SetActive(alert);
             reviewAlert.interactable = InUse;
-            if (alert) alertText.text = $"{Data.UnreadCount} UNREAD SHIP " + (Data.UnreadCount == 1 ? "ALERT" : "ALERTS");
+            if (alert)
+            {
+                foreach (var message in Data.Alerts)
+                    if (!message.read) { alertText.text = message.title; break; }
+            }
             if (alert && InUse && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(reviewAlert.gameObject);
         }
 

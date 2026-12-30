@@ -166,7 +166,7 @@ namespace SilentSuns.Menu.Tests
             yield return Press(Key.DownArrow);
             yield return Press(Key.Enter);
             AssertScreen("Operator Guide");
-            Assert.That(terminal.Find("Operator Guide/Control labels").GetComponent<TMP_Text>().text, Does.Contain("CTRL"));
+            Assert.That(terminal.Find("Operator Guide/Guide face/Bindings/Crouch/Symbol/Key").GetComponent<TMP_Text>().text, Is.EqualTo("Ctrl"));
             yield return new WaitForSecondsRealtime(0.8f);
             Capture("06-guide", 1920, 1080);
             yield return Press(Key.Escape);
@@ -234,6 +234,7 @@ namespace SilentSuns.Menu.Tests
             Capture("05-settings", 1920, 1080);
             yield return Press(Key.Escape);
             Assert.That(TerminalModal.Current, Is.Not.Null);
+            Assert.That(MainSettings.CanApply,Is.True,TerminalBindings.ConflictWarning());
             yield return ClickModalButton("APPLY SETTINGS");
             AssertScreen("Main Menu");
             yield return SceneManager.LoadSceneAsync("MainMenu");
@@ -369,7 +370,7 @@ namespace SilentSuns.Menu.Tests
             while (TerminalShipIntro.IsActive && Time.realtimeSinceStartup < deadline)
                 yield return null;
             yield return null;
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("SampleScene"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(TerminalShipIntro.ShipScene));
             Assert.That(TerminalTransition.IsActive, Is.False);
             Assert.That(TerminalPause.BlocksGameplayInput, Is.True);
             yield return WaitForTransition();
@@ -476,7 +477,7 @@ namespace SilentSuns.Menu.Tests
             yield return HoldButton(pause.GetComponentInChildren<TerminalHoldConfirm>().gameObject);
             Assert.That(TerminalTransition.IsActive, Is.True);
             yield return WaitForTransition();
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("SampleScene"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(TerminalShipIntro.ShipScene));
             Assert.That(TerminalShipIntro.Ready, Is.True);
             Assert.That(Time.timeScale, Is.Zero);
             Assert.That(AudioListener.pause, Is.False);
@@ -598,20 +599,20 @@ namespace SilentSuns.Menu.Tests
             Click("Standby/Wake screen");
             yield return WaitForState(TerminalMenu.PowerState.Booting);
             Assert.That(music.isPlaying, Is.True);
-            Assert.That(music.volume, Is.LessThan(0.55f));
+            Assert.That(music.volume, Is.LessThan(0.28f));
             Click("Boot/Skip Boot");
             yield return new WaitForSecondsRealtime(3f);
-            Assert.That(music.volume, Is.EqualTo(0.55f).Within(0.001f));
+            Assert.That(music.volume, Is.EqualTo(0.28f).Within(0.001f));
             GamePreferences.SetMusic(0f);
             AssertMixer("MusicVolume", 0f);
             GamePreferences.SetMusic(0.4f);
             GamePreferences.SetFX(0f);
             AssertMixer("MusicVolume", 0.4f);
             AssertMixer("FXVolume", 0f);
-            Assert.That(music.volume, Is.EqualTo(0.55f).Within(0.001f));
+            Assert.That(music.volume, Is.EqualTo(0.28f).Within(0.001f));
             Click("Main Menu/Begin Survey");
             yield return new WaitForSecondsRealtime(0.25f);
-            Assert.That(music.volume, Is.GreaterThan(0).And.LessThan(0.55f));
+            Assert.That(music.volume, Is.GreaterThan(0).And.LessThan(0.28f));
             yield return new WaitForSecondsRealtime(0.75f);
             Assert.That(music.volume, Is.Zero);
             Assert.That(music.isPlaying, Is.False);
@@ -680,7 +681,7 @@ namespace SilentSuns.Menu.Tests
             Assert.That(menu.State, Is.EqualTo(TerminalMenu.PowerState.MainMenu));
             Assert.That(terminal.Find("Main Menu").GetComponent<CanvasGroup>().interactable, Is.False);
             yield return new WaitForSecondsRealtime(.6f);
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("SampleScene"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(TerminalShipIntro.ShipScene));
             Assert.That(TerminalShipIntro.Ready, Is.True);
             InputSystem.QueueStateEvent(keyboard, new KeyboardState());
             yield return new WaitForSecondsRealtime(.35f);
@@ -889,7 +890,7 @@ namespace SilentSuns.Menu.Tests
             float deadline = Time.realtimeSinceStartup + 30f;
             while (TerminalShipIntro.IsActive && Time.realtimeSinceStartup < deadline)
                 yield return null;
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("SampleScene"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(TerminalShipIntro.ShipScene));
             yield return null;
             Assert.That(GameObject.Find("ARCA Terminal"), Is.Null);
         }
@@ -976,7 +977,7 @@ namespace SilentSuns.Menu.Tests
             RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
             RenderTexture previous = RenderTexture.active;
             RenderTexture.active = target;
-            Texture2D image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            Texture2D image = new Texture2D(width, height, TextureFormat.RGBA32, false);
             image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
             image.Apply();
             inspect?.Invoke(image, camera);

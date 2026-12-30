@@ -31,6 +31,20 @@ public class PHAnalysisMinigame : Objective, IMinigame
     private TMPro.TMP_Text reading;
     private static readonly int WavePhase = Shader.PropertyToID("_Phase");
     private Material liquidSurface;
+    private TMPro.TMP_Text sampleCode;
+    private readonly TMPro.TMP_Text[] scaleCodes = new TMPro.TMP_Text[15];
+    private static readonly string[] Codes = { "+", "X", "=", "O", "H", "#", "V", "%", "T", "*", "Z", "!", "L", "?", "Y" };
+    private bool coded;
+
+    private void RefreshCodes()
+    {
+        coded = SilentSuns.Menu.GamePreferences.PatternCues;
+        sampleCode.transform.parent.gameObject.SetActive(coded);
+        sampleCode.text = Codes[color];
+        foreach (var code in scaleCodes) if (code) code.gameObject.SetActive(coded);
+        if (!IsComplete) reading.text = coded ? "Line up the matching symbol, then record." : "Match the sample color, then record.";
+    }
+
     private void OnDestroy()
     {
         if (liquidSurface) Destroy(liquidSurface);
@@ -39,6 +53,8 @@ public class PHAnalysisMinigame : Objective, IMinigame
 
     private void Update()
     {
+        if (reading && phBar.activeInHierarchy && color >= 0 && coded != SilentSuns.Menu.GamePreferences.PatternCues)
+            RefreshCodes();
         if (!liquidSurface || !phBar.activeInHierarchy) return;
         const float sloshPeriod = 4.5f;
         float phase = SilentSuns.Menu.GamePreferences.ReducedMotion ? 0f :
@@ -79,7 +95,8 @@ public class PHAnalysisMinigame : Objective, IMinigame
     public void StartMinigame()
     {
         HideHUD();
-        minigameManager.FrameBoard(camera, cameraToMinigame.transform, this);
+        playerMovement.SetInstrumentFocus(true);
+        minigameManager.FrameBoard(camera, cameraToMinigame.transform, this, phBar);
         Cursor.lockState = CursorLockMode.Confined;
         Cursor.visible = true;
 
@@ -91,7 +108,7 @@ public class PHAnalysisMinigame : Objective, IMinigame
         target = Division(color);
         if (reading == null) BuildPanel();
         reading.color = SurveyInstrumentPanel.Signal;
-        reading.text = "Match the sample color, then record.";
+        RefreshCodes();
         colorImage.color = ScaleColor(color);
         scale.interactable = record.interactable = true;
         ShowPosition(scale.value);
@@ -102,6 +119,7 @@ public class PHAnalysisMinigame : Objective, IMinigame
     public void EndMinigame()
     {
         RestoreHUD();
+        playerMovement.SetInstrumentFocus(false);
         minigameManager.ReleaseView(this);
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -192,6 +210,7 @@ public class PHAnalysisMinigame : Objective, IMinigame
     {
         var original = colorImage.canvas;
         var panel = SurveyInstrumentPanel.Mount(phBar, camera.GetComponent<Camera>());
+        GetComponent<SurveyScan>()?.FitLens(panel);
         SurveyInstrumentPanel.Header(panel, "SAMPLE ACIDITY", SurveyInstrumentPanel.Signal, () => minigameManager.EndIfActive(this));
         SurveyInstrumentPanel.Label(panel, "SAMPLE", -289, 100, 252, 38, 20, SurveyInstrumentPanel.Signal);
         SurveyInstrumentPanel.Label(panel, "TEST STRIP", 135, 100, 550, 38, 20, SurveyInstrumentPanel.Signal, TMPro.TextAlignmentOptions.Center);
@@ -209,6 +228,8 @@ public class PHAnalysisMinigame : Objective, IMinigame
             liquidSurface = new Material(shader);
             air.material = liquidSurface;
         }
+        var patch = SurveyInstrumentPanel.Plate(rim.transform, "Sample code", 0, -16, 52, 52, new Color32(4,7,32,240));
+        sampleCode = SurveyInstrumentPanel.Label(patch.transform,"",0,0,52,52,35,Color.white,TMPro.TextAlignmentOptions.Center);
         BuildScale(panel);
         SurveyInstrumentPanel.Plate(panel, "Readout rule", 0, -126, 830, 2, SurveyInstrumentPanel.Face);
         reading = SurveyInstrumentPanel.Label(panel, "", 0, -164, 830, 50, 27, SurveyInstrumentPanel.Signal);
@@ -237,7 +258,8 @@ public class PHAnalysisMinigame : Objective, IMinigame
             }
             float x = center + width * ((mark - 1f) / 99f - .5f);
             SurveyInstrumentPanel.Plate(panel, "Calibration mark", x, -8, 2, 9, SurveyInstrumentPanel.Ink);
-
+            scaleCodes[ph] = SurveyInstrumentPanel.Label(panel, Codes[ph], x, -29, 30, 28, 24,
+                SurveyInstrumentPanel.Ink, TMPro.TextAlignmentOptions.Center);
         }
         spectrum.Apply(false);
 
@@ -282,12 +304,12 @@ public class PHAnalysisMinigame : Objective, IMinigame
             if (view != null) camera = view.gameObject;
         }
         if (playerMovement != null && camera != null && cameraToMinigame != null)
-            minigameManager.StartMinigame(this);
+            minigameManager.EnterSite(this, collider);
     }
 
     void OnTriggerExit(Collider collider)
     {
         if (collider.name != "Player Body" || minigameManager == null) return;
-        minigameManager.EndIfActive(this);
+        minigameManager.ExitSite(this);
     }
 }

@@ -47,13 +47,16 @@ namespace SilentSuns.Menu.Tests
             wave.GetType().GetField("magnitude").SetValue(wave, 4f);
             float restingPhase = Value("offset");
             PressKeyOnConsole(plus, true);
-            yield return null; yield return null;
+            yield return null;
+            Assert.That(Value("magnitude"), Is.EqualTo(4f), "Tuning began before contact");
+            yield return WaitForControl(plus);
             Assert.That(Value("magnitude"), Is.EqualTo(4.01f).Within(.001f));
             yield return new WaitForSeconds(.16f);
             Assert.That(Value("magnitude"), Is.EqualTo(4.01f).Within(.001f));
             PressKeyOnConsole(plus, false);
             yield return null; yield return null;
             PressKeyOnConsole(minus, true);
+            yield return WaitForControl(minus);
             yield return new WaitForSeconds(.86f);
             Assert.That(Value("magnitude"), Is.InRange(3.58f, 3.91f));
             PressKeyOnConsole(minus, false);

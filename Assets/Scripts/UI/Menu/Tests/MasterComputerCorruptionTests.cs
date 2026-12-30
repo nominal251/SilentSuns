@@ -48,10 +48,15 @@ namespace SilentSuns.Menu.Tests
             display.Configure(screen.GetComponent<Renderer>());
             display.ConfigureStartup(null);
             screen.SetActive(true);
-            var listener = new GameObject("Audio listener", typeof(AudioListener));
-            listener.transform.position = Vector3.back;
+            // The additive test scene may already have the ship's listener.
+            if (!Object.FindObjectsByType<AudioListener>().Any(l => l.isActiveAndEnabled))
+            {
+                var listener = new GameObject("Audio listener", typeof(AudioListener));
+                listener.transform.position = Vector3.back;
+            }
             yield return null;
             yield return null;
+            Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>().Count(l => l.isActiveAndEnabled));
             display.UI.Bind(data);
             display.UI.SetInUse(true);
             float deadline = Time.realtimeSinceStartup + 15;

@@ -14,6 +14,11 @@ public class BlinkyLight : MonoBehaviour
         if (!blink) return;
         if (light != null)
         {
+            if (SilentSuns.Menu.GamePreferences.SteadyLights)
+            {
+                if (!light.activeSelf) light.SetActive(true);
+                return;
+            }
             timer += Time.deltaTime;
 
             if (timer >= blinkInterval)

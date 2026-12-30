@@ -7,17 +7,20 @@ namespace SilentSuns.Menu
 {
     public class TerminalButton : Button
     {
+        internal System.Action<bool> FocusChanged;
+        public bool UseMenuSounds { get; set; } = true;
         protected override void DoStateTransition(SelectionState state, bool instant)
         {
             base.DoStateTransition(state, instant);
             if (targetGraphic == null || targetGraphic.color.a == 0f)
                 return;
             bool selected = state == SelectionState.Highlighted || state == SelectionState.Selected || state == SelectionState.Pressed;
+            FocusChanged?.Invoke(selected);
             Color ink = selected ? new Color32(0, 0, 100, 255) : new Color32(208, 210, 215, 255);
             Transform label = transform.Find("Label");
-            if (label != null) label.GetComponent<TMP_Text>().color = ink;
+            if (label != null) label.GetComponentInChildren<TMP_Text>(true).color = ink;
             Transform arrow = transform.Find("Arrow");
-            if (arrow != null) arrow.GetComponent<TMP_Text>().color = ink;
+            if (arrow != null) arrow.GetComponentInChildren<TMP_Text>(true).color = ink;
         }
 
         public override void OnPointerClick(PointerEventData eventData)
@@ -25,7 +28,7 @@ namespace SilentSuns.Menu
             if (TerminalBindings.Listening || Time.frameCount <= TerminalBindings.ConsumedFrame) return;
             if (!IsActive() || !IsInteractable() || eventData.button != PointerEventData.InputButton.Left)
                 return;
-            TerminalInteractionAudio.Instance?.Mouse();
+            if (UseMenuSounds) TerminalInteractionAudio.Instance?.Mouse();
             base.OnPointerClick(eventData);
         }
 
@@ -34,7 +37,7 @@ namespace SilentSuns.Menu
             if (TerminalBindings.Listening || Time.frameCount <= TerminalBindings.ConsumedFrame) return;
             if (!IsActive() || !IsInteractable())
                 return;
-            TerminalInteractionAudio.Instance?.Keyboard();
+            if (UseMenuSounds) TerminalInteractionAudio.Instance?.Keyboard();
             base.OnSubmit(eventData);
         }
 
@@ -42,7 +45,7 @@ namespace SilentSuns.Menu
         {
             var previous = EventSystem.current.currentSelectedGameObject;
             base.OnMove(eventData);
-            if (previous != EventSystem.current.currentSelectedGameObject)
+            if (UseMenuSounds && previous != EventSystem.current.currentSelectedGameObject)
                 TerminalInteractionAudio.Instance?.Keyboard();
         }
     }

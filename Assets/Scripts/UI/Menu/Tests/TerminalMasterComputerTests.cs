@@ -80,7 +80,7 @@ namespace SilentSuns.Menu.Tests
             InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Left));
             yield return null;
             yield return null;
-            Assert.That(ReadMember(key, "activated"), Is.EqualTo(true));
+            yield return WaitForControl(key);
             InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
             yield return null;
             yield return null;
@@ -111,6 +111,13 @@ namespace SilentSuns.Menu.Tests
                 var relief = tube.WorldPoint(Vector2.one * .5f) - frameCenter;
                 Assert.That(relief.magnitude / Mathf.Min(tube.Right.magnitude, tube.Up.magnitude),
                     Is.EqualTo(.065f).Within(.001f), tube.name);
+                // Service panels use physical controls. A collider on the readout would intercept them.
+                if(tube.GetComponentInParent<ServiceReadout>())
+                {
+                    Assert.IsNull(tube.GetComponent<Collider>(),tube.name);
+                    Assert.IsFalse(tube.TryGetUV(new Ray(frameCenter+relief.normalized,-relief.normalized),2,out _));
+                    continue;
+                }
                 Assert.That(tube.GetComponent<MeshCollider>().sharedMesh,
                     Is.SameAs(tube.GetComponent<MeshFilter>().sharedMesh), tube.name);
                 var uv = new Vector2(.22f, .74f);
@@ -125,8 +132,9 @@ namespace SilentSuns.Menu.Tests
                 var renderer = console.GetComponent<MeshRenderer>();
                 string feed = renderer.sharedMaterial.name;
                 Assert.That(console.CompareTag("Interactable"), Is.True);
-                bool nativeFace = feed == "ObjectiveTrackerTexture" || feed == "TelescopeTexture" || feed == "ProbeScreenTexture" || feed == "CompScannerTexture";
-                Assert.That(renderer.sharedMaterial.GetFloat("_LegendRow") < 0, Is.EqualTo(nativeFace));
+                bool nativeFace = feed == "ObjectiveTrackerTexture" || feed == "TelescopeTexture"
+                    || feed == "ProbeScreenTexture" || feed == "CompScannerTexture" || feed == "TheSamplerMat";
+                Assert.That(renderer.sharedMaterial.GetFloat("_LegendRow") < 0, Is.EqualTo(nativeFace), console.name + " / " + feed);
                 Assert.That(renderer.sharedMaterial.GetTexture("_LegendAtlas"), Is.Not.Null);
                 var savedPosition = camera.transform.localPosition;
                 Call(console, "Interact", player.gameObject);
@@ -157,7 +165,7 @@ namespace SilentSuns.Menu.Tests
                     InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer }.WithButton(MouseButton.Left));
                     yield return null;
                     yield return null;
-                    Assert.That(ReadMember(port, "activated"), Is.EqualTo(true), "Click the real port arrow.");
+                    yield return WaitForControl(port);
                     InputSystem.QueueStateEvent(mouse, new MouseState { position = pointer });
                     yield return null;
                     yield return null;
@@ -165,7 +173,7 @@ namespace SilentSuns.Menu.Tests
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.Enter));
                     yield return null;
                     yield return null;
-                    Assert.That(ReadMember(port, "activated"), Is.EqualTo(true));
+                    yield return WaitForControl(port);
                     InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                     yield return null;
                     yield return null;
@@ -185,6 +193,7 @@ namespace SilentSuns.Menu.Tests
                     InputSystem.QueueStateEvent(mouse, new MouseState { position = clickPoint }.WithButton(MouseButton.Left));
                     yield return null;
                     yield return null;
+                    yield return WaitForControl(confirm, "pressed");
                     Assert.That(target.activeSelf, Is.True, "File the contact from the navigation controls.");
                     Assert.That(TerminalToolInput.CurrentTool, Is.SameAs(console));
                     Object.Destroy(CaptureGameplay("Navigation-confirm"));
@@ -428,6 +437,11 @@ namespace SilentSuns.Menu.Tests
         public IEnumerator MasterComputerReadsRecordsWithoutChangingSourceAssets()
         {
             yield return OpenMaster();
+            // This bench tests disk scrolling. Random corruption can insert short records ahead of the test disk.
+            var archiveRoll = typeof(MasterComputerUI).GetField("nextArchiveRoll",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.That(archiveRoll, Is.Not.Null);
+            archiveRoll.SetValue(master.UI, float.PositiveInfinity);
             var data = master.UI.Data;
             var disk = ScriptableObject.CreateInstance<MasterComputerRecord>();
             var tool = ScriptableObject.CreateInstance<MasterComputerRecord>();
@@ -582,12 +596,12 @@ namespace SilentSuns.Menu.Tests
             Assert.That(master.UI.Ready, Is.False);
             Assert.That(master.UI.InUse, Is.False);
             master.UI.ConfigureStartup(AssetDatabase.LoadAssetAtPath<Texture>("Assets/Art/Textures/Screens/ScreenIntrusion.png"), 0);
-            // Use Ian's actual remappable interact action, rather than calling the station ourselves.
-            SetTestBinding("Interact", "<Mouse>/leftButton", "<Keyboard>/f");
+            // Exercise the physical raycast and the remapped input without a direct station call.
+            SetTestBinding("Interact", "<Mouse>/leftButton", "<Keyboard>/h");
             Physics.SyncTransforms();
             Assert.That(Physics.Raycast(Camera.main.transform.position, Camera.main.transform.forward, out var hit, 3), Is.True);
             Assert.That(hit.collider.gameObject.GetComponent(GameplayType("MasterComputerStation")), Is.Not.Null);
-            yield return Press(Key.F);
+            yield return Press(Key.H);
             Assert.That(master.UI.InUse, Is.True);
             while (!master.UI.Ready && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(master.UI.Ready, Is.True);
@@ -630,7 +644,9 @@ namespace SilentSuns.Menu.Tests
             var angles = (Vector3[])ReadMember(rotary, "stateRotations");
             Assert.That(angles.Length, Is.EqualTo(4));
             Assert.That(AssetDatabase.AssetPathToGUID("Assets/Scripts/Ship/RotarySwitch.cs"), Is.EqualTo("8b390ee9dae3e1048b6fbc1a88bfd9fe"));
-            Assert.That(master.GetComponentInChildren<Light>(true).transform.parent.name, Is.EqualTo("MasterComputer_Console"));
+            Assert.IsNotNull(master.transform.Find("MasterComputer_Console"));
+            var sections = master.GetComponentsInChildren<Light>(true).Select(l => l.transform.parent.name);
+            CollectionAssert.AreEquivalent(new[] { "STATUS", "LOGS", "R&D", "ALERTS" }, sections);
             var switchAudio = selector.GetComponent<AudioSource>();
             Assert.That(switchAudio.clip, Is.SameAs(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/SFX/Click2.mp3")));
             Assert.That(switchAudio.outputAudioMixerGroup.name, Is.EqualTo("FX"));
@@ -644,7 +660,9 @@ namespace SilentSuns.Menu.Tests
             InputSystem.QueueStateEvent(mouse, new MouseState { position = point }.WithButton(MouseButton.Left));
             yield return null;
             InputSystem.QueueStateEvent(mouse, new MouseState { position = point });
-            yield return new WaitForSecondsRealtime(.2f);
+            float turnDeadline = Time.realtimeSinceStartup + 2f;
+            while (master.UI.Page == MasterComputerUI.ScreenPage.Status && Time.realtimeSinceStartup < turnDeadline)
+                yield return null;
             Assert.That(master.UI.Page, Is.EqualTo(MasterComputerUI.ScreenPage.Logs));
             Call(selector, "Interact", camera.gameObject);
             Assert.That(master.UI.Page, Is.EqualTo(MasterComputerUI.ScreenPage.Tools));
@@ -869,8 +887,8 @@ namespace SilentSuns.Menu.Tests
             deadline = Time.realtimeSinceStartup + 15;
             // Force the event through the editor-only test hook, never a gameplay key.
             master.UI.ArmStartupIntrusion();
-            SetTestBinding("Interact", "<Mouse>/leftButton", "<Keyboard>/f");
-            yield return Press(Key.F);
+            SetTestBinding("Interact", "<Mouse>/leftButton", "<Keyboard>/h");
+            yield return Press(Key.H);
             while (!master.UI.Intrusion && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(master.UI.Intrusion, Is.True);
             Assert.That(master.UI.Ready, Is.False);

@@ -24,6 +24,14 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
     private bool closing, mouseHeld, keyboardHeld, pointerSelecting;
     private GameObject user;
     private Vector2 lastPointer;
+    private Transform reachFrame;
+    private SurveyLegs.EquipmentReach glove;
+    private Vector3 fingertip;
+    private float raised;
+    private Vector3 reachVelocity;
+    private readonly System.Collections.Generic.Queue<Button> taps = new();
+    private Button pressed, contact, tapped;
+    private float tapUntil;
 
     private void Start()
     {
@@ -65,6 +73,13 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
                         fit.Encapsulate(inverse * (box.center + Vector3.Scale(box.extents, new Vector3(x,y,z)) - center));
         }
         user = source;
+        // The art meshes have different scales. Keep the glove in world units.
+        if (commands.Length > 0)
+        {
+            reachFrame = new GameObject("Instrument reach").transform;
+            reachFrame.SetPositionAndRotation(center, facing);
+            glove = new SurveyLegs.EquipmentReach(reachFrame);
+        }
         TerminalToolInput.Begin(this, EndUse, RequestExit, confine: true);
         if (!view) view = gameObject.AddComponent<MasterComputerView>();
         var focus = new Vector3(fit.center.x, fit.center.y, fit.min.z);
@@ -77,7 +92,8 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
 
     private void Update()
     {
-        if (!view || !view.Active || closing) return;
+        // Keep the depressed cryo key in view until the black cover hides the station.
+        if (!view || !view.Active || closing || TerminalTransition.EnteringVictory) return;
         if (TerminalPause.BlocksGameplayInput || DerelictShipEvent.PowerInterrupted || !Camera.main || !user || !user.activeInHierarchy)
         {
             EndUse();
@@ -120,19 +136,71 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
         }
 
         if (held && (mouseHeld ? mouse == null || !mouse.leftButton.isPressed :
-            keyboardHeld ? kb == null || !kb.enterKey.isPressed : pad == null || !pad.buttonSouth.isPressed)) Release();
+            keyboardHeld ? kb == null || !kb.enterKey.isPressed : pad == null || !pad.buttonSouth.isPressed)) held = null;
         bool enter = kb != null && kb.enterKey.wasPressedThisFrame;
         bool submit = pad != null && pad.buttonSouth.wasPressedThisFrame;
-        if (held || !(click || enter || submit)) return;
-        if (!selected && !click && commands.Length != 0) Select(commands[0].button);
-        var button = selected;
-        if (!button) return;
+        if (!held && (click || enter || submit))
+        {
+            if (!selected && !click && commands.Length != 0) Select(commands[0].button);
+            if (selected && taps.Count < 4)
+            {
+                held = selected;
+                taps.Enqueue(held);
+                mouseHeld = click;
+                keyboardHeld = enter;
+            }
+        }
+
+        // LateUpdate seats the finger. Commit before navigation and tuning
+        // read the key, even if the input was released during the approach.
+        if (pressed && (pressed != held || taps.Count != 0))
+        {
+            pressed.StopInteract();
+            pressed = null;
+        }
+        if (!contact || taps.Count == 0 || taps.Peek() != contact) return;
+        var button = taps.Dequeue();
+        contact = null;
+        if (!button.isActiveAndEnabled) return;
+        pressed = tapped = button;
+        tapUntil = Time.time + .065f;
         bool accepted = button.CanPressOnScreen;
-        held = button;
-        mouseHeld = click;
-        keyboardHeld = enter;
         button.Interact(user);
-        if (accepted && button.TryGetComponent<EventTrigger>(out var trigger)) trigger.Fire(user.transform);
+        if (accepted && button && user && button.TryGetComponent<EventTrigger>(out var trigger))
+            trigger.Fire(user.transform);
+    }
+
+    private void LateUpdate()
+    {
+        if (!reachFrame || !view || !view.Active || !view.Settled || closing) return;
+        var down = pressed ? pressed : Time.time < tapUntil ? tapped : null;
+        while (taps.Count > 0 && (!taps.Peek() || !taps.Peek().isActiveAndEnabled)) taps.Dequeue();
+        var next = taps.Count > 0 ? taps.Peek() : null;
+        var target = down ? down : next ? next : selected;
+        if (!target && raised <= 0) return;
+        bool starting = raised == 0;
+        raised = Mathf.MoveTowards(raised, target ? 1 : 0, Time.deltaTime * (next ? 6 : 5));
+        if (raised <= 0) { reachVelocity = Vector3.zero; glove.Hide(); return; }
+        if (target)
+        {
+            var point = target.FingerContact(reachFrame.forward);
+            if (!down && !next) point += reachFrame.TransformDirection(.021f,-.036f,-.052f);
+            if (down || starting)
+            {
+                fingertip = point;
+                reachVelocity = Vector3.zero;
+            }
+            else if (next)
+            {
+                fingertip = Vector3.MoveTowards(fingertip, point, Time.deltaTime * 3.4f);
+                reachVelocity = Vector3.zero;
+            }
+            else fingertip = Vector3.SmoothDamp(fingertip, point, ref reachVelocity, .052f, 3.4f);
+            if (!down && next && raised == 1 && fingertip == point) contact = next;
+        }
+        float lift = 1 - Mathf.SmoothStep(0, 1, raised);
+        var rest = reachFrame.TransformDirection(.18f, -.52f, -.16f);
+        glove.Point(reachFrame, fingertip + rest * lift, down ? 1 : 0, 22, lift);
     }
 
     private Button Neighbour(Vector2 direction)
@@ -168,10 +236,12 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
         if (selected) selected.HighlightConsoleKey(true, directional);
     }
 
-    private void Release()
+    private void CancelPress()
     {
-        if (held) held.StopInteract();
-        held = null;
+        taps.Clear();
+        if (pressed) pressed.StopInteract();
+        contact = pressed = tapped = held = null;
+        tapUntil = 0;
     }
 
     public void StopInteract() { }
@@ -180,21 +250,27 @@ public class ShipInstrumentStation : MonoBehaviour, Interactable
     {
         if (closing) return;
         closing = true;
+        glove?.Hide();
         Select(null);
-        Release();
+        CancelPress();
         view.Return(EndUse);
     }
 
     public void EndUse()
     {
         Select(null);
-        Release();
+        CancelPress();
         if (view && view.Active) view.Restore();
+        if (reachFrame) Destroy(reachFrame.gameObject);
+        reachFrame = null;
+        glove = null;
+        raised = 0;
+        reachVelocity = Vector3.zero;
         user = null;
         closing = false;
         TerminalToolInput.End(this);
     }
 
     private void OnDisable() => EndUse();
-    private void OnApplicationFocus(bool active) { if (!active) Release(); }
+    private void OnApplicationFocus(bool active) { if (!active) CancelPress(); }
 }

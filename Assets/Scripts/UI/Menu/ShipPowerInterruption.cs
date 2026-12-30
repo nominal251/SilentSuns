@@ -36,7 +36,9 @@ namespace SilentSuns.Menu
                 for (int i = 0; i < materials.Length; i++)
                 {
                     var material = materials[i];
-                    if (material == null || !(material.mainTexture is RenderTexture)) continue;
+                    // Untextured fittings (e.g. the fan grilles) aren't display surfaces.
+                    if (material == null || (!material.HasProperty("_MainTex") && !material.HasProperty("_BaseMap")) ||
+                        !(material.mainTexture is RenderTexture)) continue;
                     var saved = new MaterialPropertyBlock();
                     renderer.GetPropertyBlock(saved, i);
                     var off = new MaterialPropertyBlock();
@@ -220,6 +222,10 @@ namespace SilentSuns.Menu
                     RenderTexture.active=previous;
                     screen.off.SetTexture("_BaseMap",effect.texture);
                     screen.off.SetTexture("_MainTex",effect.texture);
+                    // An emergency pattern must drive even a powered-down terminal.
+                    screen.off.SetFloat("_Power",1f);
+                    screen.off.SetFloat("_Warmup",0f);
+                    screen.off.SetFloat("_SignalLevel",1f);
                     screen.off.SetTexture("_EmissionMap",effect.texture);
                     screen.off.SetColor("_EmissionColor",new Color(.6f,.8f,.85f));
                 }

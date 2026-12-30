@@ -214,6 +214,8 @@ public sealed class VitalsMeter : MaskableGraphic
     private bool projected;
     private TMPro.TMP_Text[] captions;
     private Material printInk;
+    private Material rasterMaterial;
+    private RawImage raster;
     private float rimGap;
 
     internal void IlluminateInk(Vector3 key, Color light, Vector3 fill, Color fillLight)
@@ -230,6 +232,7 @@ public sealed class VitalsMeter : MaskableGraphic
     protected override void OnDestroy()
     {
         if (printInk) Destroy(printInk);
+        if (rasterMaterial) Destroy(rasterMaterial);
         base.OnDestroy();
     }
 
@@ -250,8 +253,21 @@ public sealed class VitalsMeter : MaskableGraphic
             captions = GetComponentsInChildren<TMPro.TMP_Text>(true);
             printInk = new Material(Resources.Load<Shader>("VisorPrint"));
             overlayType = Resources.Load<Material>("VisorLettering");
+            // Lay the raster over the finished readout, including its TMP captions.
+            rasterMaterial = new Material(printInk) { renderQueue = printInk.renderQueue + 2 };
+            rasterMaterial.EnableKeyword("VISOR_RASTER");
+            var glass = new GameObject("CRT phosphor", typeof(RectTransform), typeof(RawImage));
+            glass.layer = gameObject.layer;
+            glass.transform.SetParent(transform, false);
+            raster = glass.GetComponent<RawImage>();
+            raster.rectTransform.anchorMin = Vector2.zero;
+            raster.rectTransform.anchorMax = Vector2.one;
+            raster.rectTransform.offsetMin = raster.rectTransform.offsetMax = Vector2.zero;
+            raster.material = rasterMaterial;
+            raster.raycastTarget = false;
             typeShaders = System.Array.ConvertAll(captions,t=>t.fontSharedMaterial.shader);
         }
+        raster.gameObject.SetActive(enable);
         material = enable ? printInk : null;
         foreach (Image tab in GetComponentsInChildren<Image>(true)) tab.material = material;
         for (int i = 0; i < captions.Length; i++)
@@ -264,9 +280,10 @@ public sealed class VitalsMeter : MaskableGraphic
                 if (enable)
                 {
                     font.EnableKeyword("UNDERLAY_ON");
-                    font.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, new Color(.018f,.042f,.05f,.95f));
-                    font.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY,-.32f);
-                    font.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate,.17f);
+                    font.SetColor(TMPro.ShaderUtilities.ID_UnderlayColor, new Color(.29f,.43f,.62f,.30f));
+                    font.SetFloat(TMPro.ShaderUtilities.ID_UnderlayOffsetY,0f);
+                    font.SetFloat(TMPro.ShaderUtilities.ID_UnderlayDilate,.08f);
+                    font.SetFloat(TMPro.ShaderUtilities.ID_UnderlaySoftness,.35f);
                 }
                 else font.DisableKeyword("UNDERLAY_ON");
                 captions[i].UpdateMeshPadding();
@@ -280,7 +297,8 @@ public sealed class VitalsMeter : MaskableGraphic
     private void DrawRimMount(VertexHelper mesh)
     {
         Rect r = rectTransform.rect;
-        float baseY = -rimGap - 3f;
+        // Overlap the lower lens seal even during a station camera handoff.
+        float baseY = -rimGap - r.height * .60f;
         float shelf = r.height + 9;
         float shoulder = r.width * .31f;
         Color32 face = new Color32(43, 49, 53, 255);
@@ -298,7 +316,7 @@ public sealed class VitalsMeter : MaskableGraphic
             {
                 float t = (float)j / steps;
                 float height = 1 - Mathf.SmoothStep(0, 1, t);
-                Vector2 nextRear = new Vector2(edge + sign * shoulder * t, Mathf.Lerp(baseY + 12, shelf, height));
+                Vector2 nextRear = new Vector2(edge + sign * shoulder * t, Mathf.Lerp(-rimGap + 9, shelf, height));
                 Vector2 nextFront = nextRear + new Vector2(sign * (3 + 5*t), -4 - 3*t);
                 AddSolidQuad(mesh, new Vector2(front.x, baseY), front, nextFront, new Vector2(nextFront.x, baseY), face);
                 AddSolidQuad(mesh, front, rear, nextRear, nextFront, top);
@@ -335,7 +353,7 @@ public sealed class VitalsMeter : MaskableGraphic
         }
     }
 
-    private void SetLensCoordinates(VertexHelper mesh, int trimEnd, int glassStart)
+    private void SetLensCoordinates(VertexHelper mesh, int trimEnd)
     {
         UIVertex vertex = default;
         Rect r = rectTransform.rect;
@@ -343,7 +361,7 @@ public sealed class VitalsMeter : MaskableGraphic
         {
             mesh.PopulateUIVertex(ref vertex, i);
             // The first quad of DrawBacking is the blue screen glass.
-            int layer = i >= glassStart ? 3 : i < trimEnd ? 2 : i < trimEnd + 4 ? 1 : 0;
+            int layer = i < trimEnd ? 2 : i < trimEnd + 4 ? 1 : 0;
             vertex.uv1 = new Vector4(vertex.position.x / r.width, vertex.position.y / r.height, layer, 0);
             mesh.SetUIVertex(vertex, i);
         }
@@ -423,12 +441,7 @@ public sealed class VitalsMeter : MaskableGraphic
         else Quad(mesh, icon, source, ink);
 
         DrawSegments(mesh);
-        if (projected)
-        {
-            int glassStart = mesh.currentVertCount;
-            Solid(mesh, new Rect(0, 0, rectTransform.rect.width, rectTransform.rect.height), Color.white);
-            SetLensCoordinates(mesh, trimEnd, glassStart);
-        }
+        if (projected) SetLensCoordinates(mesh, trimEnd);
     }
 
     private void DrawSegments(VertexHelper mesh)

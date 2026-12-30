@@ -7,8 +7,8 @@ namespace SilentSuns.Menu
     {
         [SerializeField] private AudioSource startup;
         [SerializeField] private AudioSource hum;
-        [SerializeField, Range(0f, 1f)] private float startupLevel = .55f;
-        [SerializeField, Range(0f, 1f)] private float humLevel = .18f;
+        [SerializeField, Range(0f, 1f)] private float startupLevel = .26f;
+        [SerializeField, Range(0f, 1f)] private float humLevel = .10f;
         private float envelope;
         private float target;
         private float speed;

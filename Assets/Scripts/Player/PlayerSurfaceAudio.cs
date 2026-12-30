@@ -11,9 +11,9 @@ public sealed class PlayerSurfaceAudio : MonoBehaviour
     internal const string IceScene = PlanetAmbience.IceScene;
     internal const string SpringsScene = "AcidSprings";
 
-    [SerializeField] private AudioClip[] snowSteps, iceSteps, sandSteps, deckSteps;
+    [SerializeField] private AudioClip[] snowSteps, iceSteps, sandSteps, deckSteps, stoneSteps;
     [SerializeField] private AudioClip snowRelease, snowLanding, iceRelease, iceLanding;
-    [SerializeField] private AudioClip sandRelease, sandLanding, deckRelease, deckLanding;
+    [SerializeField] private AudioClip sandRelease, sandLanding, deckRelease, deckLanding, stoneRelease, stoneLanding;
     private AudioSource release, landing;
     private readonly AudioSource[] footfalls = new AudioSource[3];
     private PlayerMovement player;
@@ -21,7 +21,14 @@ public sealed class PlayerSurfaceAudio : MonoBehaviour
     private readonly System.Random random = new System.Random();
     private float stride, airborne;
     private Vector3 previous;
-    private int lastStep = -1;
+    private int lastStep = -1, foot = 1;
+
+    // Real distance walked advances the swing. Contact changes sides even off sand.
+    internal int SwingFoot => foot;
+    internal float StepProgress { get; private set; }
+    internal Vector3 StepVelocity { get; private set; }
+    internal Vector3 PlantedAnkle { get; private set; }
+    private bool onSurface;
     private bool jumpInProgress;
     private float jumpStarted;
     private float nextStepTime;
@@ -66,6 +73,7 @@ public sealed class PlayerSurfaceAudio : MonoBehaviour
     {
         StopContacts();
         terrainSteps = null;
+        onSurface = HelmetVitals.IsPlanetScene(scene);
         switch (scene.name)
         {
             case SnowScene: terrainSteps = snowSteps; break;
@@ -80,6 +88,8 @@ public sealed class PlayerSurfaceAudio : MonoBehaviour
     private void ResetStride()
     {
         previous = body.position;
+        StepVelocity = Vector3.zero;
+        StepProgress = 0;
         stride = airborne = 0;
         lastStep = -1;
         jumpInProgress = false;
@@ -109,8 +119,9 @@ public sealed class PlayerSurfaceAudio : MonoBehaviour
         if (steps == iceSteps) source.clip = touchdown ? iceLanding : iceRelease;
         else if (steps == snowSteps) source.clip = touchdown ? snowLanding : snowRelease;
         else if (steps == sandSteps) source.clip = touchdown ? sandLanding : sandRelease;
+        else if (steps == stoneSteps) source.clip = touchdown ? stoneLanding : stoneRelease;
         else source.clip = touchdown ? deckLanding : deckRelease;
-        source.volume = touchdown ? .94f : .76f;
+        source.volume = touchdown ? .43f : .30f;
         source.Play();
     }
 
@@ -133,11 +144,26 @@ public sealed class PlayerSurfaceAudio : MonoBehaviour
         }
     }
 
-    private AudioClip[] StepsFor(Collider floor) =>
-        floor.gameObject.scene.name == TerminalShipIntro.ShipScene ? deckSteps : terrainSteps;
+    private AudioClip[] StepsFor(Collider floor)
+    {
+        var surface = floor.GetComponentInParent<FootstepSurface>();
+        if (surface != null)
+        {
+            switch (surface.Material)
+            {
+                case FootstepSurface.Kind.Metal: return deckSteps;
+                case FootstepSurface.Kind.Ice: return iceSteps;
+                case FootstepSurface.Kind.Snow: return snowSteps;
+                case FootstepSurface.Kind.Stone: return stoneSteps;
+                case FootstepSurface.Kind.Sand: return sandSteps;
+            }
+        }
+        return floor.gameObject.scene.name == TerminalShipIntro.ShipScene ? deckSteps : terrainSteps;
+    }
 
     private void FixedUpdate()
     {
+        StepVelocity = Vector3.zero;
         Vector3 delta = body.position - previous;
         previous = body.position;
         if (terrainSteps == null || !player.enabled || !player.IsOnFoot || player.movementLocked || player.inMinigame ||
@@ -165,13 +191,35 @@ public sealed class PlayerSurfaceAudio : MonoBehaviour
         var input = InputHandler.instance;
         if (input == null || input.moveInput.sqrMagnitude < .01f) { stride = 0; return; }
         delta.y = 0;
-        stride += delta.magnitude;
         float speed = delta.magnitude / Time.fixedDeltaTime;
         float strideLength = Mathf.Lerp(1.32f, 1.93f, Mathf.InverseLerp(2f, 6f, speed));
+        if (onSurface)
+        {
+            // Accumulate phase instead of rescaling the whole step on changes in speed.
+            float duration = input.sprintInput ? .285f : .365f;
+            stride += delta.magnitude / Mathf.Max(SurveyLegs.WalkStep, duration * speed);
+            strideLength = 1;
+        }
+        else stride += delta.magnitude;
+        StepVelocity = delta / Time.fixedDeltaTime;
+        StepProgress = Mathf.Clamp01(stride / strideLength);
         if (stride < strideLength || Time.fixedTime < nextStepTime) return;
         stride %= strideLength;
+        StepProgress = stride / strideLength;
         nextStepTime = Time.fixedTime + .25f;
-        PlayContact(clips, input.sprintInput ? .82f : .70f);
+        if (onSurface)
+        {
+            var travel = transform.InverseTransformDirection(delta.normalized);
+            PlantedAnkle = body.position + transform.TransformDirection(SurveyLegs.ContactOffset(travel, foot));
+            if (clips == sandSteps && ground.collider is TerrainCollider)
+            {
+                ground.point = new Vector3(PlantedAnkle.x, ground.point.y, PlantedAnkle.z) +
+                               transform.forward * SurveyLegs.BootCentre;
+                SandTracks.Stamp(ground, transform.forward, foot);
+            }
+        }
+        foot = -foot;
+        PlayContact(clips, input.sprintInput ? .38f : .30f);
     }
 
     private void PlayContact(AudioClip[] clips, float gain)
@@ -183,7 +231,7 @@ public sealed class PlayerSurfaceAudio : MonoBehaviour
         {
             if (voice.isPlaying) continue;
             voice.clip = clips[index];
-            voice.volume = gain;
+            voice.volume = onSurface ? gain * .55f : gain;
             voice.Play();
             break;
         }

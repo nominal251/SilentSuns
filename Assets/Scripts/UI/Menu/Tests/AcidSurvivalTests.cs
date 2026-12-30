@@ -7,6 +7,101 @@ namespace SilentSuns.Menu.Tests
 {
     public partial class TerminalMenuTests
     {
+        private static Component EnablePrototypeBell()
+        {
+            var bell = (Component)Object.FindFirstObjectByType(GameplayType("SuitAirGauge"), FindObjectsInactive.Include);
+            var zone = bell.transform.parent.GetComponent(GameplayType("ResetOxygen"));
+            TestField(zone, "prototypeSupply", true);
+            zone.gameObject.SetActive(true);
+            return bell;
+        }
+
+        [UnityTest]
+        public IEnumerator OnlyTheLandedShipSuppliesAir()
+        {
+            yield return LoadSurface("AcidSprings");
+            var map = SurfaceMap();
+            var player = SurfacePlayer();
+            var lander = (Component)Object.FindFirstObjectByType(GameplayType("Lander"));
+            var launcher = (Component)ReadMember(lander, "landerButton");
+            var connector = (Component)Object.FindFirstObjectByType(GameplayType("ResetOxygen"), FindObjectsInactive.Include);
+            Assert.IsFalse(connector.gameObject.activeSelf, "The old blockout is too far from the lander.");
+            Assert.AreEqual(launcher.transform, ReadMember(map, "routeTarget"));
+            var supply = TerminalGameSession.Manager.Resources;
+            supply.DrainOxygen(30f);
+            float initial = supply.OxygenSeconds;
+            var zone = Object.Instantiate(connector.gameObject, player.transform.position, Quaternion.identity);
+            zone.SetActive(true);
+            yield return new WaitForSeconds(.2f);
+            Assert.IsFalse(zone.activeSelf);
+            Assert.LessOrEqual(supply.OxygenSeconds, initial);
+            var sections = (MeshRenderer[])ReadMember(lander, "cabinSections");
+            var body = player.GetComponent<Rigidbody>();
+            body.position = player.transform.position = sections[0].bounds.center;
+            Physics.SyncTransforms();
+            initial = supply.OxygenSeconds;
+            yield return new WaitForSeconds(.2f);
+            Assert.Greater(supply.OxygenSeconds, initial);
+            Object.Destroy(zone);
+        }
+
+        [UnityTest]
+        public IEnumerator CriticalPressureAndBellReturnRoute()
+        {
+            yield return LoadSurface("AcidSprings");
+            var player = SurfacePlayer();
+            var bell = EnablePrototypeBell();
+            var enemy = (Component)Object.FindAnyObjectByType(GameplayType("WeepingEnemy"));
+            enemy.gameObject.SetActive(false);
+            var body = player.GetComponent<Rigidbody>();
+            var supply = TerminalGameSession.Manager.Resources;
+            var breathing = player.GetComponent(GameplayType("SuitBreathing"));
+            var alarm = (AudioSource)ReadMember(breathing, "alarm");
+            var valve = (AudioSource)ReadMember(breathing, "regulator");
+            var map = SurfaceMap();
+            var station = bell.transform.parent;
+            var behind = bell.transform.position + bell.transform.forward * 7;
+            Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(behind, out var floor, 5f, UnityEngine.AI.NavMesh.AllAreas));
+            body.position = player.transform.position = floor.position + Vector3.up * 1.53f;
+            Physics.SyncTransforms();
+            Call(player, "SetOxygenStation", station);
+            // AddOxygen takes a delta. Filling an already full tank twice keeps 9% above the red line.
+            supply.AddOxygen(supply.OxygenCapacity - supply.OxygenSeconds);
+            yield return new WaitForSeconds(.65f);
+            Assert.IsFalse(alarm.isPlaying);
+            float trip = (float)ReadMember(map, "routeLength");
+            Debug.Log($"BELL return route {trip:F1} from {player.transform.position} to {station.position}");
+            // The patch directly behind this bell can be a disconnected navigation island.
+            // Never show a ready-to-return tick on a partial path.
+            if (!(bool)ReadMember(map, "routeKnown"))
+            {
+                Assert.IsFalse(((RectTransform)ReadMember(map, "returnOxygenTick")).gameObject.activeSelf);
+                StringAssert.Contains("ROUTE UNKNOWN", ((TMPro.TMP_Text)ReadMember(map,"oxygenState")).text);
+                var side = bell.transform.position + bell.transform.right * 5f;
+                Assert.IsTrue(UnityEngine.AI.NavMesh.SamplePosition(side, out floor, 4f, UnityEngine.AI.NavMesh.AllAreas));
+                body.position = player.transform.position = floor.position + Vector3.up * 1.53f;
+                Physics.SyncTransforms();
+                yield return new WaitForSeconds(.6f);
+                trip = (float)ReadMember(map, "routeLength");
+                Debug.Log($"BELL side route {trip:F1} from {player.transform.position} to {station.position}");
+            }
+            Assert.AreEqual(true, ReadMember(map, "routeKnown"));
+            Assert.Greater(trip, Vector3.Distance(station.position, body.position) + .5f);
+            supply.DrainOxygen(supply.OxygenSeconds - supply.OxygenCapacity * .09f);
+            Assert.That((float)ReadMember(player, "OxygenFraction"), Is.EqualTo(.09f).Within(.001f));
+            yield return new WaitForSeconds(.14f);
+            Assert.IsTrue(alarm.isPlaying);
+            Assert.AreEqual("LowPressure", alarm.clip.name);
+            Assert.AreEqual("FX", alarm.outputAudioMixerGroup.name);
+            yield return new WaitForSeconds(1f);
+            Assert.IsTrue(valve.isPlaying);
+            Assert.AreEqual("AirStutter", valve.clip.name);
+            body.position = player.transform.position = bell.transform.position + Vector3.up * 1.53f;
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(.2f);
+            Assert.IsFalse(alarm.isPlaying || valve.isPlaying);
+        }
+
         [UnityTest]
         public IEnumerator AuditorContactRampsAndResets()
         {
@@ -53,13 +148,62 @@ namespace SilentSuns.Menu.Tests
             }
             finally { player.enabled = true; }
         }
+
+        [UnityTest]
+        public IEnumerator AuditorPursuitCanEndTheRun()
+        {
+            yield return LoadSurface("AcidSprings");
+            var player = (Behaviour)SurfacePlayer();
+            var body = player.GetComponent<Rigidbody>();
+            var health = player.GetComponent(GameplayType("PlayerHealth"));
+            var auditor = (Component)Object.FindAnyObjectByType(GameplayType("WeepingEnemy"));
+            var view = Camera.main;
+            var saved = Time.captureDeltaTime;
+            player.enabled = false;
+            try
+            {
+                Time.captureDeltaTime = .05f;
+                body.position = player.transform.position = auditor.transform.position + Vector3.forward * 4;
+                Physics.SyncTransforms();
+                float firstHit = -1;
+                float deadline = Time.time + 13;
+                while (!TerminalFailure.Active && Time.time < deadline)
+                {
+                    view.transform.rotation = Quaternion.LookRotation(Vector3.forward);
+                    yield return null;
+                    if (firstHit < 0 && (float)ReadMember(health, "health") < 100)
+                    {
+                        firstHit = Time.time;
+                        Assert.Less(Vector3.Distance(auditor.transform.position, body.position), 1.5f);
+                    }
+                }
+                Assert.Greater(firstHit, 0, "Auditor failed to make contact");
+                Assert.IsTrue(TerminalFailure.Active);
+                Assert.AreEqual(0f, (float)ReadMember(health, "health"));
+                Debug.Log($"AUDITOR lethal contact after {Time.time-firstHit:F2}s");
+                Assert.That(Time.time - firstHit, Is.InRange(6.9f, 7.3f));
+            }
+            finally
+            {
+                Time.captureDeltaTime = saved;
+                if (player) player.enabled = true;
+            }
+            var until = Time.realtimeSinceStartup + 10f;
+            while (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "GameOverScene" &&
+                   Time.realtimeSinceStartup < until) yield return null;
+            Assert.AreEqual("GameOverScene", UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
+            StringAssert.Contains("AUDITOR CONTACT", GameObject.Find("Last fault").GetComponent<TMPro.TMP_Text>().text);
+            yield return WaitForFailureChoices();
+            Object.Destroy(CaptureGameplay("Suit-report"));
+        }
+
         [UnityTest]
         public IEnumerator AuditorStopsAtBellUntilPlayerLeaves()
         {
             yield return LoadSurface("AcidSprings");
             var player = (Behaviour)SurfacePlayer();
             var body = player.GetComponent<Rigidbody>();
-            var bell = (Component)Object.FindFirstObjectByType(GameplayType("SuitAirGauge"));
+            var bell = EnablePrototypeBell();
             var enemy = (Component)Object.FindAnyObjectByType(GameplayType("WeepingEnemy"));
             var agent = enemy.GetComponent<UnityEngine.AI.NavMeshAgent>();
             var supply = TerminalGameSession.Manager.Resources;
@@ -152,7 +296,7 @@ namespace SilentSuns.Menu.Tests
             yield return LoadSurface("AcidSprings");
             var player = (Behaviour)SurfacePlayer();
             var body = player.GetComponent<Rigidbody>();
-            var bell = (Component)Object.FindFirstObjectByType(GameplayType("SuitAirGauge"));
+            var bell = EnablePrototypeBell();
             var supply = TerminalGameSession.Manager.Resources;
             var saved = Time.captureDeltaTime;
             try

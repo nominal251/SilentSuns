@@ -57,6 +57,7 @@ public class PlayerMovementOnPlanet : MonoBehaviour
     private void Awake()
     {
         rBody = GetComponent<Rigidbody>();
+        if (!GetComponent<SuitFall>()) gameObject.AddComponent<SuitFall>();
         rBody.useGravity = true;
         rBody.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
 

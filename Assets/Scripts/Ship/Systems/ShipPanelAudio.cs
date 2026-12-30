@@ -3,6 +3,18 @@ using UnityEngine.Audio;
 
 internal static class ShipPanelAudio
 {
+    public static void Motion(Component host,string name,float volume,float pitch=1)
+    {
+        var clip=Resources.Load<AudioClip>("SurfaceFX/"+name);
+        if(!clip)return;
+        var source=CreateEmitter(host);
+        source.spatialBlend=0;
+        source.pitch=pitch;
+        source.volume=volume;
+        source.clip=clip;
+        source.Play();
+        Object.Destroy(source,clip.length/pitch+.1f);
+    }
     public static AudioSource Cue(Component panel,string name)
     {
         var source=CreateEmitter(panel);

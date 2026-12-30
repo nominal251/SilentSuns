@@ -6,6 +6,13 @@ namespace SilentSuns.Menu
 {
     public class TerminalSlider : Slider
     {
+        internal System.Action<bool> FocusChanged;
+        protected override void DoStateTransition(SelectionState state, bool instant)
+        {
+            base.DoStateTransition(state,instant);
+            FocusChanged?.Invoke(state==SelectionState.Highlighted || state==SelectionState.Selected || state==SelectionState.Pressed);
+        }
+
         [SerializeField] private TerminalDisplay display;
         public void SetDisplay(TerminalDisplay value) { display = value; }
 

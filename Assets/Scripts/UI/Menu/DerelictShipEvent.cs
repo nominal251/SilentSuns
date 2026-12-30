@@ -30,6 +30,7 @@ namespace SilentSuns.Menu
         private Quaternion rotation;
         private AudioSource sound, drone, roar, rumble, engine;
         private AudioLowPassFilter roarFilter, engineFilter;
+        private const float EngineAndRoarLevel = .55f;
         private float roarGain = .32f, bassGain = .4f;
         private float pressureLoad, counterThrust, braceOffset, braceVelocity;
         private DerelictResonance resonance;
@@ -121,11 +122,11 @@ namespace SilentSuns.Menu
             drone.Play();
             rumble=MakeSource("Hull vibration",.1f);
             rumble.clip=hullRumble;
-            rumble.volume=bassGain;
+            rumble.volume = EngineAndRoarLevel * bassGain;
             rumble.pitch=.78f;
             roar = MakeSource("Hull resonance", .25f);
             roar.clip = alienRoar;
-            roar.volume = roarGain;
+            roar.volume = EngineAndRoarLevel * roarGain;
             roar.pitch = .78f;
             roarFilter=roar.gameObject.AddComponent<AudioLowPassFilter>();
             roarFilter.cutoffFrequency=5000;
@@ -187,10 +188,10 @@ namespace SilentSuns.Menu
             if (hold) return;
             elapsed += Time.deltaTime;
             float arrival = 1.45f, departure = arrival + holdDuration, restore = departure + departureDuration + 2.2f;
-            if (elapsed >= 2.6f && !roarStarted) { roarStarted = true; roar.Play(); rumble.Play(); resonance.BeginRoar(); }
+            if (elapsed >= 2.6f && !roarStarted) { roarStarted = true; roar.Play(); rumble.Play(); EquipmentCaption.Play("A low roar builds through the hull"); resonance.BeginRoar(); }
             float level = 0;
             if (elapsed < .6f)
-                level = GamePreferences.ReducedMotion ? 1 - elapsed / .6f : elapsed < .18f ? Mathf.Lerp(1, .12f, elapsed / .18f) : elapsed < .31f ? .38f : Mathf.Lerp(.15f, 0, (elapsed - .31f) / .29f);
+                level = GamePreferences.SteadyLights ? 1 - elapsed / .6f : elapsed < .18f ? Mathf.Lerp(1, .12f, elapsed / .18f) : elapsed < .31f ? .38f : Mathf.Lerp(.15f, 0, (elapsed - .31f) / .29f);
             if (elapsed >= arrival && !revealed)
             { revealed = true; cube.gameObject.SetActive(true); Stage = "Contact"; Play(arrivalSound, 1); }
             if (elapsed >= arrival && elapsed < departure)
@@ -243,7 +244,7 @@ namespace SilentSuns.Menu
                     restartAttempt = attempt;
                     Play(attempt == 3 ? powerReturn : powerFailure, attempt == 3 ? .85f : .6f);
                 }
-                if (GamePreferences.ReducedMotion) level = Mathf.SmoothStep(0, 1, recovery / 4.8f);
+                if (GamePreferences.SteadyLights) level = Mathf.SmoothStep(0, 1, recovery / 4.8f);
                 else if (recovery < 2.1f)
                 {
                     float local = recovery - (attempt == 2 ? 1.05f : 0);
@@ -269,16 +270,18 @@ namespace SilentSuns.Menu
             roarGain = Mathf.MoveTowards(roarGain, Mathf.Lerp(.32f, .85f, pass), Time.deltaTime * .6f);
             bassGain = Mathf.MoveTowards(bassGain, Mathf.Lerp(.4f, 1f, pass), Time.deltaTime * .8f);
             float waveArrival = resonance.ArrivalProgress;
-            roar.volume = roarGain * audible * Mathf.Lerp(.1f, 1, waveArrival);
-            rumble.volume = bassGain * audible * Mathf.Lerp(.06f, 1, Mathf.Pow(waveArrival, 1.35f));
+            roar.volume = EngineAndRoarLevel * roarGain * audible * Mathf.Lerp(.1f, 1, waveArrival);
+            rumble.volume = EngineAndRoarLevel * bassGain * audible * Mathf.Lerp(.06f, 1, Mathf.Pow(waveArrival, 1.35f));
             float spool = Mathf.SmoothStep(0, 1, (elapsed - departure + 8f) / 8f);
             float engineTail = 1 - Mathf.SmoothStep(0, 1, (elapsed - departure) / 2.1f);
-            engine.volume = Mathf.Lerp(.025f, Mathf.Lerp(.58f, .8f, Mathf.SmoothStep(0, 1, (elapsed - departure) / .12f)), spool * spool) * engineTail * (1 - resonance.Strength * .3f);
+            engine.volume = EngineAndRoarLevel * Mathf.Lerp(.025f, Mathf.Lerp(.58f, .8f, Mathf.SmoothStep(0, 1, (elapsed - departure) / .12f)), spool * spool) * engineTail * (1 - resonance.Strength * .3f);
             engine.panStereo = departing ? Mathf.SmoothStep(0, .65f, (elapsed - departure) / .7f) : 0;
             engineFilter.cutoffFrequency = Mathf.Lerp(700, 4200, spool) * Mathf.Lerp(1, .25f, 1 - engineTail);
             roarFilter.cutoffFrequency = Mathf.Lerp(5000,350,roarDistance);
             resonance.Tick(Time.deltaTime,audible,!departing);
-            if (roarStarted && !firstImpact && !departing && elapsed >= 4.05f)
+            // The pressure front crosses the cabin 1.45 s after the roar begins.
+            // Use simulation time so muted audio and reduced motion have identical consequences.
+            if (roarStarted && !firstImpact && !departing && elapsed >= 2.6f + 1.45f)
             {
                 firstImpact = true;
                 if (game && game.Resources) game.Resources.TryRadiatorLeak();

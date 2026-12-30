@@ -7,11 +7,15 @@ internal static class SurveyFeedback {
    var a=b.GetComponent<AudioSource>();
    if(!a || !a.name.StartsWith("Field speaker")){
      var obj=new GameObject("Field speaker "+cue); obj.transform.SetParent(b.transform,false);
-     a=obj.AddComponent<AudioSource>();a.playOnAwake=false;ShipPanelAudio.RouteToEffects(a);a.spatialBlend=0;
+     a=obj.AddComponent<AudioSource>();a.playOnAwake=false;a.outputAudioMixerGroup=SilentSuns.Menu.GameAudio.EffectsGroup;a.spatialBlend=0;
    }
    a.clip=Resources.Load<AudioClip>("Trial/"+cue);
    if (!a.clip) { Object.Destroy(a.gameObject); return null; }
    a.pitch=pitch;a.loop=repeat;a.Play();
+   string text = cue switch {
+     "wrong"=>"Low buzz - rejected", "right"=>"Chime - reading accepted",
+     "lock"=>"Cargo locks engage", "band"=>"Tone - band accepted", "cal"=>"Meter calibrates", _=>null };
+   if(text!=null) SilentSuns.Menu.EquipmentCaption.Play(text);
    if(!repeat)Object.Destroy(a.gameObject,a.clip.length/pitch+.1f);return a;
  }
  public static IEnumerator Done(MinigameManager manager,IMinigame game,GameObject panel){

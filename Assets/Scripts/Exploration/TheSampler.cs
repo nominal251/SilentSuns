@@ -85,7 +85,7 @@ public class Sampler : Objective
     }
 
     public override Transform TrackerTarget => stored > 0 && !analyzing ? transform : null;
-    public override string TrackerLabel => "Return sample to analyzer";
+    public override string TrackerLabel => "Sample analysis";
 
     public bool Collect()
     {

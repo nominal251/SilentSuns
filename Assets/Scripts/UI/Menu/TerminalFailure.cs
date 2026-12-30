@@ -21,11 +21,45 @@ namespace SilentSuns.Menu
         private bool leaving;
         private float lightStarted;
         private static float carriedLightStart = -1;
+        public static System.Func<string> SiteName;
+        private static string lastFault, lastSite, lastAir;
+
+        private static void RecordFinalReadings(string cause)
+        {
+            lastFault = string.IsNullOrWhiteSpace(cause) ? "Signal lost" : cause;
+            lastSite = SiteName?.Invoke();
+            if (string.IsNullOrWhiteSpace(lastSite))
+                lastSite = SceneManager.GetActiveScene().name == TerminalShipIntro.ShipScene ? "Arcadia" : "Surface";
+            var game = TerminalGameSession.Manager;
+            var tank = game ? game.Resources : null;
+            lastAir = tank && tank.OxygenCapacity > 0
+                ? Mathf.FloorToInt(Mathf.Clamp01(tank.OxygenSeconds/tank.OxygenCapacity)*100) + "%" : "--";
+        }
+
+        private static void ShowFinalReadings(Transform parent)
+        {
+            var panel = TerminalUI.Panel("Final telemetry",parent,.218f,.655f,.564f,.13f,new Color32(5,14,26,228));
+            panel.raycastTarget = false;
+            var strip = panel.transform;
+            var ink = new Color32(146,184,212,255);
+            TerminalUI.Panel("Rule",strip,0,0,1,.012f,ink).raycastTarget = false;
+            TerminalUI.Panel("Rule",strip,0,.988f,1,.012f,ink).raycastTarget = false;
+            void Reading(string label,string value,float x,float width,Color color)
+            {
+                TerminalUI.Text(label,strip,label,x,.09f,width,.31f,21).color = ink;
+                var text = TerminalUI.Text(label+" value",strip,value.ToUpperInvariant(),x,.40f,width,.49f,30);
+                text.color = color;
+            }
+            Reading("LAST FAULT",lastFault,.027f,.398f,new Color32(255,199,128,255));
+            Reading("LOCATION",lastSite,.448f,.357f,TerminalUI.Ink);
+            Reading("OXYGEN",lastAir,.828f,.158f,TerminalUI.Ink);
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Register()
         {
             Active = false;
+            lastFault = null;
             carriedLightStart = -1;
             SceneManager.sceneLoaded -= SceneLoaded;
             SceneManager.sceneLoaded += SceneLoaded;
@@ -35,6 +69,7 @@ namespace SilentSuns.Menu
             if (scene.name != "GameOverScene")
             {
                 Active = false;
+                lastFault = null;
                 carriedLightStart = -1;
                 return;
             }
@@ -79,8 +114,9 @@ namespace SilentSuns.Menu
             failure.choices.interactable = false;
             failure.choices.blocksRaycasts = false;
             TerminalUI.Text("Invitation", controls, "still there?", .25f, .56f, .5f, .07f, 32).alignment = TMPro.TextAlignmentOptions.Center;
-            failure.restart = TerminalUI.Button(controls, "TRY AGAIN / RESTART SURVEY", .32f, .70f, .36f, .065f, () => failure.Leave(TerminalGameSession.RestartScene));
-            TerminalUI.Button(controls, "COME BACK / MAIN MENU", .32f, .79f, .36f, .065f, () => failure.Leave("MainMenu"));
+            if (!string.IsNullOrEmpty(lastFault)) ShowFinalReadings(controls);
+            failure.restart = TerminalUI.Button(controls, "TRY AGAIN / RESTART SURVEY", .218f, .818f, .275f, .068f, () => failure.Leave(TerminalGameSession.RestartScene));
+            TerminalUI.Button(controls, "COME BACK / MAIN MENU", .507f, .818f, .275f, .068f, () => failure.Leave("MainMenu"));
             foreach (var button in controls.GetComponentsInChildren<TerminalButton>())
             {
                 var colors = button.colors;
@@ -89,9 +125,12 @@ namespace SilentSuns.Menu
             }
             failure.StartCoroutine(failure.RevealLight(lightArrived));
         }
-        public static void Begin(string destination)
+        public static void Begin(string destination) => Report(destination, null);
+
+        public static void Report(string destination, string cause)
         {
             if (Active) return;
+            RecordFinalReadings(cause);
             TerminalToolInput.CloseActive();
             TerminalGameSession.EndRun();
             Active = true;
@@ -126,7 +165,7 @@ namespace SilentSuns.Menu
             signal.SetFloat("_Persistence", 0);
             signal.SetFloat("_Noise", 0);
             signal.SetFloat("_Flicker", 0);
-            bool reduced = GamePreferences.ReducedMotion;
+            bool reduced = GamePreferences.SteadyLights;
             float intensity = GamePreferences.CRTIntensity;
             signal.SetFloat("_InterferenceStrength", reduced ? 0 : intensity);
             var light = TerminalUI.Panel("Approaching light", transform, 0, 0, 1, 1, Color.white);
@@ -137,7 +176,8 @@ namespace SilentSuns.Menu
             lightStarted = Time.unscaledTime;
             float nextSlip = 0, fault = 0, brightness = 1;
             // The light arrives during the glitch. Darkness then closes around it.
-            for (float elapsed = 0; elapsed < 6.3f; elapsed += Time.unscaledDeltaTime)
+            // Capturing the last view can stall the first frame. Keep the ramp visible after a hitch.
+            for (float elapsed = 0; elapsed < 6.3f; elapsed += Mathf.Min(Time.unscaledDeltaTime, .1f))
             {
                 float buildup = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / 2.6f));
                 float blackout = Mathf.SmoothStep(0, 1, Mathf.Clamp01((elapsed - 2.1f) / 4.2f));

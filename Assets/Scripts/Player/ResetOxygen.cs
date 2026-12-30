@@ -4,14 +4,30 @@ public class ResetOxygen : MonoBehaviour
 {
     [Tooltip("The single fixed oxygen connection at this planet's landing site.")]
     [SerializeField] private bool landingSupply;
+    [SerializeField, Min(1)] private float connectionReach = 12;
+    [Tooltip("For isolated oxygen bell tests only. Allow this supply away from the landed ship.")]
+    [SerializeField] private bool prototypeSupply;
+    private Transform connector;
     internal static ResetOxygen LandingSupply { get; private set; }
-    internal bool Connected => isActiveAndEnabled && (!landingSupply || this == LandingSupply);
+    private Vector3 site;
+    internal bool Connected => isActiveAndEnabled && (landingSupply
+        ? this == LandingSupply && (transform.position - site).sqrMagnitude < .01f &&
+          (prototypeSupply || InReach)
+        : !SceneSwap.OnSurface);
+
+    private bool InReach => connector &&
+        Vector3.Distance(transform.position, connector.position) <= connectionReach;
 
     private void Start()
     {
         if (!landingSupply) return;
         if (LandingSupply) { gameObject.SetActive(false); return; }
+        var lander = FindFirstObjectByType<Lander>();
+        if (lander && lander.landerButton) connector = lander.landerButton.transform;
+        site = transform.position;
         LandingSupply = this;
+        // A loose bell beside an old blockout is not a second source of air.
+        if (!Connected) gameObject.SetActive(false);
     }
 
     private void OnDestroy()

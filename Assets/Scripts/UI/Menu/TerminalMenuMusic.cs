@@ -8,8 +8,8 @@ namespace SilentSuns.Menu
     public class TerminalMenuMusic : MonoBehaviour
     {
         [Header("Playback")]
-        [SerializeField, Range(0f, 1f)] private float musicLevel = 0.55f;
-        [SerializeField, Min(0.1f)] private float fadeInDuration = 0.35f;
+        [SerializeField, Range(0f, 1f)] private float musicLevel = 0.28f;
+        [SerializeField, Min(0.1f)] private float fadeInDuration = 1.2f;
         [SerializeField, Min(0.1f)] private float fadeOutDuration = 0.9f;
         private AudioSource source;
         private Coroutine fadeRoutine;

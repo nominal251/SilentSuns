@@ -3,7 +3,7 @@ Silent Suns — selected sound sources
 License: CC0 1.0 Universal
 https://creativecommons.org/publicdomain/zero/1.0/
 
-Boot release and landing impacts, layered with each surface recording below
+Boot release and landing impacts, including the stone and concrete footsteps
 Mountain boots jumping on rock — Nox_Sound
 https://freesound.org/people/Nox_Sound/sounds/558477/
 
@@ -22,3 +22,6 @@ https://freesound.org/people/felix.blume/sounds/705743/
 H1 — Boots crossing a metal surface (Ship and lander · grounded)
 Steps boots on metal surface — RFCaldas
 https://freesound.org/people/RFCaldas/sounds/749711/
+
+Suit impact grunt — EZduzziteh, Hurt Sound Effects (hurt_03), CC0. Filtered and leveled for helmet playback.
+https://opengameart.org/content/hurt-sound-effects

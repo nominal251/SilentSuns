@@ -15,6 +15,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
     private Rigidbody rBody;
     private Transform hand;
     private ExcavationDrillObjective drill;
+    private FloppyDisk floppy;
     private bool gravityBefore;
     private CollisionDetectionMode modeBefore;
     private RigidbodyInterpolation interpBefore;
@@ -26,6 +27,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
     {
         rBody = GetComponent<Rigidbody>();
         drill = GetComponent<ExcavationDrillObjective>();
+        floppy = GetComponent<FloppyDisk>();
     }
 
     public void Interact(GameObject interactionSource)
@@ -33,6 +35,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         if (!pickupAllowed) { Released?.Invoke(this); return; }
         if (hand != null) return;
         hand = interactionSource.transform;
+        if(floppy && floppy.Stand) floppy.Stand.BeginReach(hand);
         if (drill) drill.OnPickedUp();
 
         gravityBefore = rBody.useGravity;
@@ -104,6 +107,13 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         }
 
         Vector3 target = hand.position;
+        var rotation=hand.rotation;
+        if(floppy && floppy.Stand && floppy.Stand.Follow(hand,ref target,ref rotation))
+        {
+            rBody.linearVelocity=Vector3.zero;
+            rBody.angularVelocity=Vector3.zero;
+            return;
+        }
         if (drill)
         {
             // Support the shaft below the hand. Pitching the camera must not tip the legs.
@@ -126,7 +136,7 @@ public class PhysicsInteractable : MonoBehaviour, Interactable
         rBody.linearVelocity = Vector3.ClampMagnitude(toTarget * follow, maxSpeed);
         if (drill) return;
 
-        Quaternion delta = hand.rotation * Quaternion.Inverse(rBody.rotation);
+        Quaternion delta = rotation * Quaternion.Inverse(rBody.rotation);
         delta.ToAngleAxis(out float angle, out Vector3 axis);
         if (angle > 180f) angle -= 360f;
 

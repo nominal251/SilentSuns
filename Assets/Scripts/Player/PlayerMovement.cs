@@ -7,9 +7,11 @@ public class PlayerMovement : MonoBehaviour
 {
     [SerializeField] private bool isGravityOn = false;
     public bool movementLocked = false;
+    internal bool InServiceBay { get; set; }
+    internal bool ReadingLander { get; set; }
 
     [Header("First-person station and minigame views")]
-    [Tooltip("Hide the capsule from the player camera when a station moves the camera close to the body.")]
+    [Tooltip("Hide the capsule when close to the camera or between the camera and the active console.")]
     [SerializeField] private bool hideBodyNearConsoleCamera = true;
     [Tooltip("Distance in meters from the outside of the body mesh. Inside the mesh counts as zero.")]
     [SerializeField, Min(0f)] private float bodyHideDistance = .8f;
@@ -55,13 +57,21 @@ public class PlayerMovement : MonoBehaviour
     [Header("Oxygen Parameters")]
     public const float CriticalOxygenFraction = .15f;
     [SerializeField, Min(.01f)] private float secondsPerOxygenPercent = 1f;
-    private double lastRefill = double.NegativeInfinity;
     [SerializeField, Min(1)] private float maxTotalDistance = 900f;
     private Transform currentOxygenStation;
     private Vector3 previousPosition;
     private float totalDistanceTraveled;
     private PlayerHealth suitHealth;
+    private SurveyLegs legs;
+    [SerializeField] private SuitEndurance endurance;
+    [Tooltip("Prototype only. Spend oxygen by distance and take gradual damage on an empty tank.")]
+    [SerializeField] private bool legacyDistanceOxygen;
     private float emptySeconds, untilDamage = 2.5f;
+    private double lastRefill = double.NegativeInfinity;
+    public float Exhaustion { get; private set; }
+    public float Blackout => legacyDistanceOxygen || !endurance ? 0 :
+        Mathf.SmoothStep(0, 1, emptySeconds / Mathf.Max(.5f, endurance.blackoutSeconds));
+    private UnityEngine.UI.Image oxygenFade;
     internal bool RunningInSuit => inputHandler && inputHandler.sprintInput && !movementLocked && !inMinigame &&
         !SilentSuns.Menu.TerminalToolInput.BlocksInput && inputHandler.moveInput.sqrMagnitude > .01f &&
         Vector3.ProjectOnPlane(rBody.linearVelocity, Vector3.up).sqrMagnitude > .64f;
@@ -78,11 +88,25 @@ public class PlayerMovement : MonoBehaviour
     public float OxygenRemaining => resources != null
         ? Mathf.Clamp01(resources.OxygenSeconds / Mathf.Max(.001f, resources.OxygenCapacity)) * maxTotalDistance
         : Mathf.Max(0, maxTotalDistance - totalDistanceTraveled);
-    public float SafeRadius => OxygenRemaining;
-    // The green mark on the dial uses this same full-tank travel budget.
-    public float OxygenRangeAtFull => Mathf.Max(1, maxTotalDistance);
+    private float AirCapacity => resources ? resources.OxygenCapacity : 300f;
+    public float SafeRadius => OxygenRangeAtFull * OxygenFraction;
+    // Full tank, walking at the tuned survey pace without sprinting.
+    public float OxygenRangeAtFull => legacyDistanceOxygen ? Mathf.Max(1, maxTotalDistance) :
+        AirCapacity * endurance.walkingPace / Mathf.Max(.01f, endurance.oxygenPerSecond);
+
+    public float ReturnAirFraction(float metres)
+    {
+        if (legacyDistanceOxygen) return metres / OxygenRangeAtFull;
+        float trip = metres / Mathf.Max(.1f, endurance.walkingPace * (thermalSuit ? thermalSuit.MovementScale : 1));
+        // Integrate the quadratic extra drain while fatigue recovers during the walk.
+        float recovery = Mathf.Max(.1f, endurance.recoverySeconds);
+        float left = Mathf.Max(0, Exhaustion - trip / recovery);
+        float extra = (Exhaustion * Exhaustion * Exhaustion - left * left * left) *
+            recovery / 3 * (endurance.exhaustedDrainMultiplier - 1);
+        return endurance.oxygenPerSecond * (trip + extra) / Mathf.Max(.01f, AirCapacity);
+    }
     // Read by the navigation gauge, including scenes without the shared resource manager.
-    public float OxygenFraction => Mathf.Clamp01(OxygenRemaining / OxygenRangeAtFull);
+    public float OxygenFraction => Mathf.Clamp01(OxygenRemaining / Mathf.Max(1, maxTotalDistance));
     public float RefillSeconds
     {
         get
@@ -92,16 +116,19 @@ public class PlayerMovement : MonoBehaviour
             return (1f - fraction + slowFraction) * 100f * secondsPerOxygenPercent;
         }
     }
-    public bool CanUseSuitOxygen => isGravityOn && !SilentSuns.Menu.TerminalPause.BlocksGameplayInput &&
+    public bool CanUseSuitOxygen => isGravityOn && !InServiceBay && !SilentSuns.Menu.TerminalPause.BlocksGameplayInput &&
         (game == null || game.Phase == GameManager.GamePhase.PlanetaryExploration ||
          game.Phase == GameManager.GamePhase.SystemExploration || game.Phase == GameManager.GamePhase.SystemComplete);
 
 
     private void Awake()
     {
+        if(!TryGetComponent(out thermalSuit)) thermalSuit=gameObject.AddComponent<BodyTemp>();
         rBody = GetComponent<Rigidbody>();
         suitHealth = GetComponent<PlayerHealth>();
+        if (!endurance) endurance = Resources.Load<SuitEndurance>("SuitEndurance");
         if (!GetComponent<SuitBreathing>()) gameObject.AddComponent<SuitBreathing>();
+        if (!GetComponent<SuitFall>()) gameObject.AddComponent<SuitFall>();
         bodyCollider = GetComponentInChildren<Collider>();
         if (!playerBodyRenderer && playerCollider) playerBodyRenderer = playerCollider.GetComponent<Renderer>();
         if (!playerBodyRenderer)
@@ -124,6 +151,8 @@ public class PlayerMovement : MonoBehaviour
     {
         camera = transform.Find("Player Camera").gameObject;
         playerView = camera.GetComponent<Camera>();
+        if (!TryGetComponent(out legs)) legs = gameObject.AddComponent<SurveyLegs>();
+        legs.Bind(this, playerView, playerCollider, suitHealth, groundMask);
         inputHandler = InputHandler.instance;
         physicsInteractor = GetComponent<PhysicsInteractor>();
         game = SilentSuns.Menu.TerminalGameSession.Manager;
@@ -154,6 +183,8 @@ public class PlayerMovement : MonoBehaviour
         }
         // Choosing a tracker stops controls, but travel and oxygen still belong to the world.
         if (SilentSuns.Menu.TerminalToolInput.BlocksInput) return;
+
+        if (inMinigame) return;
 
         if (inputHandler.debugPressed)
         {
@@ -189,9 +220,9 @@ public class PlayerMovement : MonoBehaviour
         if (SilentSuns.Menu.TerminalPause.BlocksGameplayInput || SilentSuns.Menu.TerminalToolInput.BlocksInput)
             return;
 
-        if (movementLocked)
+        if (movementLocked || InServiceBay || inMinigame)
         {
-            jumpPressedTime = -10f; // don't carry a jump press off the ladder
+            jumpPressedTime = -10f; // Do not buffer a jump across a control handoff.
             return;
         }
 
@@ -215,10 +246,6 @@ public class PlayerMovement : MonoBehaviour
 
     private void HandleRotationGravity()
     {
-        if (inMinigame)
-        {
-            return;
-        }
         yRotation += inputHandler.lookInput.x * mouseSens * inputHandler.lookSensitivity;
         cameraXRotation -= inputHandler.lookInput.y * mouseSens * inputHandler.lookSensitivity;
         cameraXRotation = Mathf.Clamp(cameraXRotation, -maxCameraAngle, maxCameraAngle);
@@ -227,15 +254,18 @@ public class PlayerMovement : MonoBehaviour
         camera.transform.localRotation = Quaternion.Euler(cameraXRotation, 0, 0);
     }
 
+    private BodyTemp thermalSuit;
 
     private void HandleMovementGravity()
     {
         Vector3 inputDirection = new Vector3(inputHandler.moveInput.x, 0, inputHandler.moveInput.z);
         inputDirection.Normalize();
 
+        if (thermalSuit) inputDirection *= thermalSuit.MovementScale;
         if (inputHandler.sprintInput)
         {
-            rBody.AddRelativeForce(groundedMoveForce * sprintMultiplier * inputDirection, ForceMode.Force);
+            float bonus = Mathf.Lerp(1f, endurance.remainingSprintBonus, Exhaustion);
+            rBody.AddRelativeForce(groundedMoveForce * (1 + (sprintMultiplier - 1) * bonus) * inputDirection, ForceMode.Force);
         }
         else
         {
@@ -341,20 +371,38 @@ public class PlayerMovement : MonoBehaviour
     {
         distanceMoved = Vector3.Distance(previousPosition, rBody.position);
         previousPosition = rBody.position;
+        if (!isGravityOn) Exhaustion = 0;
         if (!CanUseSuitOxygen) return;
-        if (resources != null)
-            resources.DrainOxygen(distanceMoved * SecondsPerUnit);
-        else
+        if (legacyDistanceOxygen)
         {
-            totalDistanceTraveled = Mathf.Clamp(totalDistanceTraveled + distanceMoved, 0, maxTotalDistance);
+            if (resources != null) resources.DrainOxygen(distanceMoved * SecondsPerUnit);
+            else totalDistanceTraveled = Mathf.Min(maxTotalDistance, totalDistanceTraveled + distanceMoved);
+            return;
         }
+
+        if (!HelmetVitals.IsPlanetScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene())) return;
+        bool inCabin = Lander.Shelters(rBody.position);
+        bool sprinting = !inCabin && RunningInSuit;
+        float duration = sprinting ? endurance.sprintSeconds : endurance.recoverySeconds;
+        Exhaustion = Mathf.MoveTowards(Exhaustion, sprinting ? 1 : 0, Time.fixedDeltaTime / Mathf.Max(.1f, duration));
+        if (inCabin)
+        {
+            if (OxygenFraction < 1f) ResetDistance();
+            return;
+        }
+        // TriggerStay runs after FixedUpdate. A connected refill hose replaces the
+        // previous step's air use, even when the player stands perfectly still.
+        if (Time.fixedTimeAsDouble - lastRefill <= 1.5 * Time.fixedDeltaTime) return;
+        float seconds = Time.fixedDeltaTime * endurance.DrainRate(Exhaustion);
+        if (resources != null) resources.DrainOxygen(seconds);
+        else totalDistanceTraveled = Mathf.Min(maxTotalDistance, totalDistanceTraveled + seconds * maxTotalDistance / 300f);
     }
 
     // The station calls this once per physics step while the player is inside its trigger.
     public void ResetDistance()
     {
         if (!CanUseSuitOxygen) return;
-        if (lastRefill == Time.fixedTimeAsDouble) return;
+        if (!legacyDistanceOxygen && lastRefill == Time.fixedTimeAsDouble) return;
         lastRefill = Time.fixedTimeAsDouble;
         // Spend the slow part of this step below the red line, then use full flow.
         float budget = Time.fixedDeltaTime / (100f * secondsPerOxygenPercent);
@@ -371,19 +419,40 @@ public class PlayerMovement : MonoBehaviour
     {
         untilDamage = 2.5f;
         emptySeconds = 0;
+        if (oxygenFade && oxygenFade.enabled) oxygenFade.enabled = false;
     }
 
     private void TickEmptyTank(float seconds)
     {
         if (OxygenRemaining > 0) { ResetSuffocation(); return; }
-        if (!suitHealth || suitHealth.health <= 0) return;
+        if (SilentSuns.Menu.TerminalFailure.Active || (suitHealth && suitHealth.health <= 0)) return;
         emptySeconds += seconds;
+        if (!legacyDistanceOxygen)
+        {
+            // This is a full-frame loss of vision effect, independent of the helmet meter.
+            if (!oxygenFade)
+            {
+                var fade = new GameObject("Oxygen blackout", typeof(Canvas));
+                fade.transform.SetParent(transform, false);
+                var layer = fade.GetComponent<Canvas>();
+                layer.renderMode = RenderMode.ScreenSpaceOverlay;
+                layer.sortingOrder = 32759;
+                oxygenFade = SilentSuns.Menu.TerminalUI.Panel("Loss of vision", fade.transform, 0, 0, 1, 1, Color.clear);
+                oxygenFade.raycastTarget = false;
+            }
+            oxygenFade.enabled = true;
+            oxygenFade.color = new Color(0, 0, 0, Blackout);
+            if (emptySeconds >= endurance.blackoutSeconds)
+                SilentSuns.Menu.TerminalFailure.Report("GameOverScene", "Oxygen depleted");
+            return;
+        }
+        if (!suitHealth) return;
         untilDamage -= seconds;
         if (untilDamage > 0) return;
         float severity = Mathf.SmoothStep(0, 1, emptySeconds / 35f);
         untilDamage += Mathf.Lerp(2.5f, .85f, severity);
         float damage = Mathf.Min(suitHealth.health, Mathf.Lerp(.5f, 7f, severity));
-        suitHealth.TakeDamage(damage);
+        suitHealth.HurtBy(damage, "Oxygen depleted");
         if (suitHealth.health <= 0) SilentSuns.Menu.TerminalFailure.Begin("GameOverScene");
     }
 
@@ -407,6 +476,8 @@ public class PlayerMovement : MonoBehaviour
     {
         ResetSuffocation();
         totalDistanceTraveled = 0;
+        Exhaustion = 0;
+        lastRefill = double.NegativeInfinity;
         currentOxygenStation = null;
         wasInsideCircle = true;
         previousPosition = rBody.position;
@@ -420,13 +491,28 @@ public class PlayerMovement : MonoBehaviour
 
     private void BeforeView(ScriptableRenderContext context, Camera view)
     {
-        if (view != playerView || !playerBodyRenderer || !hideBodyNearConsoleCamera || hiddenForCamera) return;
-        var tool = SilentSuns.Menu.TerminalToolInput.CurrentTool;
-        if (!inMinigame && !tool) return;
-        if (playerBodyRenderer.bounds.SqrDistance(view.transform.position) > bodyHideDistance*bodyHideDistance) return;
+        if (view != playerView || !playerBodyRenderer || hiddenForCamera) return;
+        if (!(legs && legs.Visible) && !ShouldHideAtStation(view)) return;
         previousForceOff = playerBodyRenderer.forceRenderingOff;
         playerBodyRenderer.forceRenderingOff = true;
         hiddenForCamera = true;
+    }
+
+    private bool ShouldHideAtStation(Camera view)
+    {
+        if (!hideBodyNearConsoleCamera) return false;
+        var tool = SilentSuns.Menu.TerminalToolInput.CurrentTool;
+        // Every station that takes over the eye can cross the body on pullback.
+        var station = tool as Component;
+        if (station && !station.TryGetComponent<MasterComputerView>(out _)) station = null;
+        if (!inMinigame && !station) return false;
+        // A pulled-back station camera can put the body between the eye and the keys
+        // even when the camera itself is outside the normal close-up distance.
+        Vector3 eye = view.transform.position;
+        float hideRangeSq = bodyHideDistance * bodyHideDistance;
+        if (station)
+            hideRangeSq = Mathf.Max(hideRangeSq, (station.transform.position - eye).sqrMagnitude);
+        return playerBodyRenderer.bounds.SqrDistance(eye) <= hideRangeSq;
     }
 
     private void AfterView(ScriptableRenderContext context, Camera view)
@@ -452,8 +538,14 @@ public class PlayerMovement : MonoBehaviour
         if (game != null) game.RunStarted -= ResetOxygenForNewRun;
     }
 
-    public void MinigameOnOff()
+    public void SetInstrumentFocus(bool focused)
     {
-        inMinigame = !inMinigame;
+        inMinigame = focused;
+        if (inputHandler) inputHandler.SetInstrumentFocus(focused);
+        jumpPressedTime = -10f;
+        debugDeteced = false;
+        // Brake on entry, without freezing gravity, damage or suit simulation.
+        if (focused && !rBody.isKinematic)
+            rBody.linearVelocity = Vector3.Project(rBody.linearVelocity, Vector3.up);
     }
 }

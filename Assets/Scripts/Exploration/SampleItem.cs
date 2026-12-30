@@ -23,6 +23,8 @@ public class SampleItem : Objective
         if (button != null) button.onInteracted.RemoveListener(HandleCollect);
     }
 
+    public override string TrackerLabel => "Planet sample";
+
     public override string GetProgressText() =>
         IsComplete ? "Sample collected" : "Collect sample";
 

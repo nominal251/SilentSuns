@@ -7,7 +7,7 @@ public sealed class SurveyInstrumentGraphic : MaskableGraphic
 {
     protected SurveyInstrumentGraphic() { useLegacyMeshGeneration = false; }
     public override Texture mainTexture => Texture2D.whiteTexture;
-    internal enum Motif { Band, Crate, Socket, Key }
+    internal enum Motif { Band, SpecimenTag, Socket, Key, AirMeter }
     private Motif motif;
     private VertexHelper geometry;
     private Vector2 origin;
@@ -44,8 +44,9 @@ public sealed class SurveyInstrumentGraphic : MaskableGraphic
         {
             switch (motif)
             {
+                case Motif.AirMeter: AirMeter(w,h); break;
                 case Motif.Band: Band(w,h); break;
-                case Motif.Crate: Crate(w,h); break;
+                case Motif.SpecimenTag: SpecimenTag(w,h); break;
                 case Motif.Socket: Socket(w,h); break;
                 case Motif.Key: Key(w,h); break;
             }
@@ -97,12 +98,69 @@ public sealed class SurveyInstrumentGraphic : MaskableGraphic
         Rect(0, 0, w, 2, trace, trace);
     }
 
-    private void Crate(float w, float h)
+    private float supply;
+    private int reserve;
+    private bool alert;
+
+    internal void SetAir(float fraction, int returnAt, bool low, Color tint)
     {
-        Color edge = Color.Lerp(color, Groove, .25f);
-        Rect(2, 2, w - 4, h - 4, edge, edge);
-        Rect(3, 4, w - 6, h - 7, color, color);
-        Line(4, h - 4, w - 4, h - 4, 1.5f, Color.Lerp(color, Color.white, .22f));
+        if (Mathf.Approximately(supply, fraction) && reserve == returnAt && alert == low && color == tint) return;
+        supply = fraction;
+        reserve = returnAt;
+        alert = low;
+        color = tint;
+        SetVerticesDirty();
+    }
+
+    // A continuous fill under a fixed scale avoids uneven segment spacing on
+    // the world-space canvas. The wedge follows the receiver's return mark.
+    private void AirMeter(float w, float h)
+    {
+        var ink = SurveyInstrumentPanel.Ink;
+        float y = h * .5f;
+        Rect(0, h - 2, w, 2, Steel, Steel);
+
+        // Stencilled bottle and valve, the suit supply rather than a gas sample.
+        Rect(6, y + 13, 12, 4, ink, ink);
+        Rect(10, y + 9, 4, 4, ink, ink);
+        Rect(5, y + 7, 14, 3, ink, ink);
+        Rect(2, y - 15, 20, 22, ink, ink);
+        Rect(5, y - 12, 14, 19, Glass, Glass);
+        Rect(7, y - 10, 10, 15 * supply, color, color);
+
+        const float left = 244, width = 282;
+        Rect(left, y - 5, width, 13, Fine, Fine);
+        Rect(left, y - 5, width * supply, 13, Color.Lerp(color, Glass, .16f), color);
+        for (int i = 0; i <= 20; i++)
+        {
+            float height = i % 5 == 0 ? 8 : 4;
+            Color tick = i % 5 == 0 ? ink : Steel;
+            Rect(left + i * (width - 2) / 20, y - 8 - height, 2, height, tick, tick);
+        }
+        if (reserve > 0 && reserve <= 100)
+        {
+            float x = left + width * reserve * .01f;
+            var amber = SurveyInstrumentPanel.Amber;
+            Quad(new(x - 1, y + 7), new(x + 1, y + 7), new(x + 9, y + 18), new(x - 9, y + 18), amber, amber);
+            Rect(x - 1.5f, y - 6, 3, 15, Glass, Glass);
+        }
+
+        if (alert)
+        {
+            // The warning is identifiable without colour or a flashing lamp.
+            const float x = 561;
+            Quad(new(x - 17, y - 14), new(x + 17, y - 14), new(x + 2, y + 15), new(x - 2, y + 15), color, color);
+            Rect(x - 2, y - 4, 4, 12, Glass, Glass);
+            Rect(x - 2, y - 10, 4, 4, Glass, Glass);
+        }
+    }
+
+    private void SpecimenTag(float w, float h)
+    {
+        float cut = w * .21f;
+        Rect(0, cut, w, h - 2 * cut, color, color);
+        Quad(new(cut, 0), new(w - cut, 0), new(w, cut), new(0, cut), color, color);
+        Quad(new(0, h - cut), new(w, h - cut), new(w - cut, h), new(cut, h), color, color);
     }
 
     private void Socket(float w, float h)

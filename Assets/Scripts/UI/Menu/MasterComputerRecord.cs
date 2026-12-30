@@ -8,6 +8,7 @@ namespace SilentSuns.Menu
     {
         public enum RecordType { Log, Tool }
         public RecordType type;
+        public bool FromFloppy { get; set; }
         public string id;
         public string title;
         public string author;

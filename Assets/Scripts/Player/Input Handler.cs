@@ -1,3 +1,4 @@
+using SilentSuns.Menu;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -28,19 +29,64 @@ public class InputHandler : MonoBehaviour
     public float rollInput { get; private set; }
     public bool reorientInput { get; private set; }
     public bool sprintInput { get; private set; }
-    public bool jumpPressed => jumpAction.WasPressedThisFrame();
-    public bool crouchInput => crouchAction.IsPressed();
+    public bool jumpPressed { get; private set; }
+    public bool crouchInput { get; private set; }
     public bool toolInput { get; private set; }
-    public bool debugInput { get; private set; }
-    public bool debugPressed => debugAction.WasPerformedThisFrame();
+    // Rebinding can re-enable the entire action map. Gate both consumers here.
+    public bool debugInput => Debug.isDebugBuild && debugAction.IsPressed();
+    public bool debugPressed => Debug.isDebugBuild && debugAction.WasPerformedThisFrame();
     // Both interaction scripts read these actions from the same copy that Settings edits.
-    public bool collectPressed => collectAction != null && collectAction.WasPressedThisFrame();
+    public bool collectPressed { get; private set; }
     public bool interactInput => interactAction.IsPressed();
     public bool interactPressed => interactAction.WasPressedThisFrame();
     public bool interactReleased => interactAction.WasReleasedThisFrame();
     public bool physicsInteractInput => physicsInteractAction.IsPressed();
     public bool physicsInteractPressed => physicsInteractAction.WasPressedThisFrame();
-    public bool physicsRotateInput => physicsRotateAction.IsPressed();
+    public bool tapToCarry => TerminalBindings.UsesTap("Physics Interact", carryPad);
+    public bool physicsRotateInput => !TerminalBindings.UsesTap("Physics Rotate", rotatePad) && physicsRotateAction.IsPressed();
+    public bool toggleRotation => TerminalBindings.UsesTap("Physics Rotate", rotatePad) && physicsRotateAction.WasPressedThisFrame();
+    private bool carryPad, rotatePad, sprintPad, jumpPad, collectPad;
+    private float jumpDue = -1, collectDue = -1;
+    private bool sprintToggle, crouchToggle;
+    public bool InstrumentFocused { get; private set; }
+    public void SetInstrumentFocus(bool focused)
+    {
+        InstrumentFocused = focused;
+        ResetPresses();
+    }
+
+    private UnityEngine.SceneManagement.Scene lastScene;
+
+    private static bool Sustained(InputAction action, bool pad, ref bool latch)
+    {
+        if (!TerminalBindings.UsesTap(action.name, pad))
+        {
+            latch = false;
+            return action.IsPressed();
+        }
+        if (action.WasPressedThisFrame()) latch = !latch;
+        return latch;
+    }
+
+    private static bool Triggered(InputAction action, bool pad, ref float due)
+    {
+        if (action == null) return false;
+        if (action.WasPressedThisFrame())
+        {
+            if (TerminalBindings.UsesTap(action.name, pad)) { due = -1; return true; }
+            due = Time.unscaledTime + TerminalBindings.HoldSeconds;
+        }
+        if (!action.IsPressed()) due = -1;
+        if (due < 0 || Time.unscaledTime < due) return false;
+        due = -1;
+        return true;
+    }
+
+    private void ResetPresses()
+    {
+        sprintToggle = crouchToggle = sprintInput = crouchInput = jumpPressed = collectPressed = false;
+        jumpDue = collectDue = -1;
+    }
     public float physicsExtendInput => physicsExtendAction.ReadValue<float>();
     public bool physicsExtendIsScroll => physicsExtendAction.activeControl?.path.Contains("/scroll/") == true;
 
@@ -92,11 +138,12 @@ public class InputHandler : MonoBehaviour
         reorientAction.performed += context => reorientInput = true;
         reorientAction.canceled += context => reorientInput = false;
 
-        debugAction.performed += context => debugInput = true;
-        debugAction.canceled += context => debugInput = false;
-
-        sprintAction.performed += context => sprintInput = true;
-        sprintAction.canceled += context => sprintInput = false;
+        // Remember the triggering device even if a fast tap ends inside one frame.
+        sprintAction.started += c => sprintPad = c.control.device is Gamepad;
+        jumpAction.started += c => jumpPad = c.control.device is Gamepad;
+        if (collectAction != null) collectAction.started += c => collectPad = c.control.device is Gamepad;
+        physicsInteractAction.started += c => carryPad = c.control.device is Gamepad;
+        physicsRotateAction.started += c => rotatePad = c.control.device is Gamepad;
 
         toolAction.performed += context => toolInput = true;
         toolAction.canceled += context => toolInput = false;
@@ -104,6 +151,17 @@ public class InputHandler : MonoBehaviour
 
     private void Update()
     {
+        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+        if (lastScene != scene) { SetInstrumentFocus(false); lastScene = scene; }
+        if (InstrumentFocused || TerminalPause.BlocksGameplayInput || TerminalToolInput.BlocksInput || TerminalBindings.Listening || !moveAction.enabled)
+            ResetPresses();
+        else
+        {
+            sprintInput = Sustained(sprintAction, sprintPad, ref sprintToggle);
+            crouchInput = Sustained(crouchAction, false, ref crouchToggle);
+            jumpPressed = Triggered(jumpAction, jumpPad, ref jumpDue);
+            collectPressed = Triggered(collectAction, collectPad, ref collectDue);
+        }
         // Apply controller settings here; mouse delta keeps its existing action scaling.
         Vector2 controller = Gamepad.current != null ? Gamepad.current.rightStick.ReadUnprocessedValue() : Vector2.zero;
         float deadZone = SilentSuns.Menu.GamePreferences.DeadZone;
@@ -119,6 +177,7 @@ public class InputHandler : MonoBehaviour
             lookInput = controller * (100f * Time.deltaTime);
         }
         else { controllerLook = false; lookInput = lookAction.ReadValue<Vector2>(); }
+        if (SilentSuns.Menu.GamePreferences.InvertHorizontal) lookInput = new Vector2(-lookInput.x, lookInput.y);
         if (SilentSuns.Menu.GamePreferences.InvertLook) lookInput = new Vector2(lookInput.x, -lookInput.y);
     }
 
@@ -146,6 +205,7 @@ public class InputHandler : MonoBehaviour
 
     private void OnDisable()
     {
+        ResetPresses();
         // A duplicate is destroyed before its actions are assigned.
             //do we even need all the individual disables if we have the playerControls.Disable()?
         moveAction?.Disable();

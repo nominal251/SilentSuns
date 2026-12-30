@@ -5,8 +5,8 @@ using System.Collections.Generic;
 public class LightsOutEvent : MonoBehaviour, IGameEventSequence
 {
     [Header("Lights")]
-    [SerializeField] private List<Light> lightsToRemove;
-    [SerializeField] private List<GameObject> screens;
+    [SerializeField] private List<Light> lightsToRemove = new();
+    [SerializeField] private List<GameObject> screens = new();
     [SerializeField] private GameObject playerFlashlight;
     [SerializeField] private Material empMaterial;
     [SerializeField] private Material screenOffMaterial;
@@ -21,8 +21,6 @@ public class LightsOutEvent : MonoBehaviour, IGameEventSequence
     [Range(0f, 1f)][SerializeField] private float threat = 0.3f;
     private bool hasStarted;
     private bool onCooldown;
-    private static LightsOutEvent current;
-    public static bool Interfering => current && current.isActiveAndEnabled && current.glitchActive;
     private bool glitchActive;
     private float currentStrength;
     private float currentSeed;
@@ -36,22 +34,44 @@ public class LightsOutEvent : MonoBehaviour, IGameEventSequence
     private static readonly int ThreatId = Shader.PropertyToID("_Threat");
     private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
 
-    private void Awake()
+    private static LightsOutEvent active;
+    public static bool Interfering => active && active.isActiveAndEnabled;
+    private void RegisterScreen(Renderer renderer)
     {
-        foreach (GameObject screen in screens)
+        if (!renderer || screenRenderers.Contains(renderer) || !empMaterial) return;
+        Material original = renderer.sharedMaterial;
+        Material emp = new Material(empMaterial);
+        if (original && original.mainTexture) emp.SetTexture(MainTexId, original.mainTexture);
+        SilentSuns.Menu.ShipPowerInterruption.CopyInstrumentFrame(original, emp);
+        // This event replaces the physical glass material. The derelict event
+        // renders into the existing glass instead, so its intermediate feed stays clean.
+        if (original && original.HasProperty("_GlassWear") && emp.HasProperty("_GlassWear"))
         {
-            Renderer renderer = screen != null ? screen.GetComponent<Renderer>() : null;
-            if (renderer == null) continue;
-            Material original = renderer.sharedMaterial;
-            Material emp = new Material(empMaterial);
-            if (original != null && original.mainTexture != null){emp.SetTexture(MainTexId, original.mainTexture);}
-            screenRenderers.Add(renderer);
-            originalMaterials.Add(original);
-            empMaterials.Add(emp);
+            emp.SetTexture("_GlassWear", original.GetTexture("_GlassWear"));
+            emp.SetFloat("_GlassTile", original.GetFloat("_GlassTile"));
         }
+        screenRenderers.Add(renderer);
+        originalMaterials.Add(original);
+        empMaterials.Add(emp);
     }
 
-    private void OnDestroy(){foreach (Material mat in empMaterials){if (mat != null) Destroy(mat);}}
+    private void OnDisable()
+    {
+        if (active != this) return;
+        StopAllCoroutines();
+        ShowOriginal();
+        SetLights(true);
+        if (playerFlashlight) playerFlashlight.SetActive(false);
+        active = null;
+    }
+
+    private Material darkScreen;
+    private Button[] consoleKeys;
+    private void OnDestroy()
+    {
+        foreach (Material mat in empMaterials) if (mat) Destroy(mat);
+        if (darkScreen) Destroy(darkScreen);
+    }
 
     private void Update()
     {
@@ -67,13 +87,19 @@ public class LightsOutEvent : MonoBehaviour, IGameEventSequence
         }
     }
     //Turn lights on or off
-    private void SetLights(bool on){foreach (Light light in lightsToRemove){if (light != null) light.enabled = on;}}
+    private void SetLights(bool on)
+    {
+        foreach (Light light in lightsToRemove) if (light) light.enabled = on;
+        if (consoleKeys == null) return;
+        foreach (var key in consoleKeys)
+            if (key && key.gameObject.scene == gameObject.scene) key.SetConsoleLampPower(on);
+    }
     //Go back to original screen materials
     private void ShowOriginal()
     {
         glitchActive = false;
         for (int i = 0; i < screenRenderers.Count; i++)
-            screenRenderers[i].sharedMaterial = originalMaterials[i];
+            if (screenRenderers[i]) screenRenderers[i].sharedMaterial = originalMaterials[i];
     }
     //Show glitch effect from Dans shader
     private void ShowEmp(float strength)
@@ -82,29 +108,43 @@ public class LightsOutEvent : MonoBehaviour, IGameEventSequence
         currentStrength = strength;
         glitchActive = true;
         for (int i = 0; i < screenRenderers.Count; i++)
-            screenRenderers[i].sharedMaterial = empMaterials[i];
+            if (screenRenderers[i]) screenRenderers[i].sharedMaterial = empMaterials[i];
     }
     //Turn show screen off material
     private void ShowScreenOff()
     {
         glitchActive = false;
         for (int i = 0; i < screenRenderers.Count; i++)
-            screenRenderers[i].sharedMaterial = screenOffMaterial;
+            if (screenRenderers[i]) screenRenderers[i].sharedMaterial = screenOffMaterial ? screenOffMaterial : darkScreen;
     }
     //Sequence for lights out
     private IEnumerator BlackoutSequence()
     {
-        current = this;
+        if (active) yield break;
+        active = this;
+        consoleKeys = FindObjectsByType<Button>(FindObjectsSortMode.None);
+        if (!screenOffMaterial && empMaterial && !darkScreen)
+        {
+            darkScreen = new Material(empMaterial);
+            darkScreen.SetFloat(StrengthId, 0f);
+        }
+        foreach (var screen in screens)
+            if (screen) RegisterScreen(screen.GetComponent<Renderer>());
+        foreach (var instrument in FindObjectsByType<ShipInstrumentStation>(FindObjectsSortMode.None))
+            if (instrument.gameObject.scene == gameObject.scene) RegisterScreen(instrument.GetComponent<Renderer>());
+        foreach (var computer in FindObjectsByType<SilentSuns.Menu.MasterComputerDisplay>(FindObjectsSortMode.None))
+            if (computer.gameObject.scene == gameObject.scene) RegisterScreen(computer.Screen);
         glitchStartTime = Time.time;
         yield return GlitchTransition(false);
         SetLights(false);
         ShowScreenOff();
-        playerFlashlight.SetActive(true);
+        if (playerFlashlight) playerFlashlight.SetActive(true);
         yield return new WaitForSeconds(lightsOutTime);
-        playerFlashlight.SetActive(false);
+        if (playerFlashlight) playerFlashlight.SetActive(false);
         yield return GlitchTransition(true);
         SetLights(true);
         ShowOriginal();
+        active = null;
     }
     //Glitch transition effect for event
     private IEnumerator GlitchTransition(bool endingLightsOn)

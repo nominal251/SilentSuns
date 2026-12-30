@@ -1,0 +1,46 @@
+Silent Suns  /  Surface suit
+
+Primary model, skeleton and motion source
+Astronaut v1, LOD 0 by Tevy
+https://tevy.dev/models/astronaut
+https://tevy.dev/models/astronaut/v1/lod0.glb
+CC0 1.0 Universal
+
+The first-person suit uses Tevy's hip, leg, foot, toe, spine, shoulder,
+arm, hand and finger chains and the idle and walk actions. The fitted
+skeleton has 50 anatomical joints plus two receiver alignment sockets.
+The trouser, boot, ring, sleeve and cuff geometry is adapted from Tevy.
+The jacket and upper sleeve shapes follow the source suit profiles.
+
+The webbing, belt, joints, tread, fitting details, workwear textures,
+skin weights, grip pose, contact adjustments and runtime receiver reach
+were made or reworked for Silent Suns.
+
+Additional hand mesh
+Human Base Meshes v1.4.1, realistic hand by Blender Studio
+https://www.blender.org/download/demo-files/#assets
+https://mirror.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip
+CC0 1.0 Universal
+
+Adapted for the gloves, finger pads and receiver grip.
+
+Source license for both assets
+https://creativecommons.org/publicdomain/zero/1.0/
+
+These credits cover the named source assets. The receiver, display and
+gameplay are part of Silent Suns.
+
+Handheld receiver sounds
+The three thumb switches combine individual keystrokes with a short metal button press.
+The belt release and catch use parts of the lander clamp, a synthesized seat impact
+and original fabric movement synthesized for the receiver.
+
+Keyboard Soundpack #1 [Typing and Single Keystrokes] by unicaegames
+https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes
+
+Metal Interactions by qubodup
+metal_interaction2, metal_button_press1, metal_swing1 and metal_button_press2
+https://opengameart.org/content/metal-interactions
+
+Both sound packs are CC0 1.0 Universal
+https://creativecommons.org/publicdomain/zero/1.0/

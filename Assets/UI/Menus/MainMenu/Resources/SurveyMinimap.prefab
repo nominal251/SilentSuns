@@ -104,7 +104,7 @@ MonoBehaviour:
   viewRadius: 40
   anchorToScreen: 1
   returnPoint: {fileID: 0}
-  backgroundColor: {r: 0.01960784, g: 0.05490196, b: 0.07058824, a: 1}
+  backgroundColor: {r: 0.015686275, g: 0.02745098, b: 0.1254902, a: 1}
   showTopography: 1
   topographyLayers:
     serializedVersion: 2
@@ -112,7 +112,7 @@ MonoBehaviour:
   contourHeight: 2
   topographyHeightRange: 160
   playerIcon: {fileID: 0}
-  playerIconColor: {r: 0.87058824, g: 0.8666667, b: 0.7176471, a: 1}
+  playerIconColor: {r: 0.8588235, g: 0.8980392, b: 1, a: 1}
   playerIconScale: 1
   objectiveIconScale: 1
   clampToEdge: 1

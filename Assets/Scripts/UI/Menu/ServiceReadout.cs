@@ -25,7 +25,7 @@ namespace SilentSuns.Menu
             face.transform.localPosition=position;
             face.transform.localScale=new Vector3(width,width*canvasHeight/1200f,1);
             var screen=face.GetComponent<Renderer>();
-            TubeGlass.Fit(screen);
+            TubeGlass.Fit(screen,interactive:false);
             glass=new Material(TerminalUIAssets.Current.crtMaterial);
             screen.sharedMaterial=glass;
             feed=new RenderTexture(1440,Mathf.RoundToInt(canvasHeight*1.2f),16,RenderTextureFormat.ARGB32){ name=id+" telemetry" };
@@ -103,7 +103,7 @@ namespace SilentSuns.Menu
 
         protected void ShowCondition(bool fault)
         {
-            bool show=false;
+            bool show=GamePreferences.PatternCues;
             check.SetActive(show && !fault);
             caution.SetActive(show && fault);
             conditionTitle.anchorMin=normalMin+(show?new Vector2(.065f,0):Vector2.zero);

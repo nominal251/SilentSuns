@@ -70,11 +70,12 @@ public class AirCompMinigame : Objective, IMinigame
     public void StartMinigame()
     {
         HideHUD();
+        playerMovement.SetInstrumentFocus(true);
 
         Cursor.lockState = CursorLockMode.Confined;
         Cursor.visible = true;
 
-        minigameManager.FrameBoard(camera, cameraToMinigame.transform, this);
+        minigameManager.FrameBoard(camera, cameraToMinigame.transform, this, bar);
 
         bar.SetActive(true);
 
@@ -134,6 +135,7 @@ public class AirCompMinigame : Objective, IMinigame
     public void EndMinigame()
     {
         RestoreHUD();
+        playerMovement.SetInstrumentFocus(false);
 
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
@@ -150,9 +152,9 @@ public class AirCompMinigame : Objective, IMinigame
     {
         var original = sections[0].GetComponentInParent<Canvas>();
         var panel = SurveyInstrumentPanel.Mount(bar, camera.GetComponent<Camera>());
-        string title = planet && planet.IsAcidSprings ? "AIR   " + planet.Atmosphere.Replace("\n", " / ") : "AIR COMPOSITION";
-        SurveyInstrumentPanel.Header(panel, title, new Color32(152, 190, 248, 255), () => minigameManager.EndIfActive(this));
-        SurveyInstrumentPanel.Label(panel, measured ? "Select the gases from highest to lowest percentage." : "Select bands from widest to narrowest.", 0, 112, 830, 40, 25, SurveyInstrumentPanel.Ink);
+        GetComponent<SurveyScan>()?.FitLens(panel);
+        SurveyInstrumentPanel.Header(panel, "AIR COMPOSITION", new Color32(152, 190, 248, 255), () => minigameManager.EndIfActive(this));
+        SurveyInstrumentPanel.Label(panel, "Select bands from widest to narrowest.", 0, 112, 830, 40, 25, SurveyInstrumentPanel.Ink);
         spectrum = SurveyInstrumentPanel.Plate(panel, "Spectrum", 0, 51, 820, 73, SurveyInstrumentPanel.Well).rectTransform;
         legends = new TMPro.TMP_Text[buttons.Count];
         gasMarkers = new TMPro.TMP_Text[sections.Count];
@@ -190,8 +192,7 @@ public class AirCompMinigame : Objective, IMinigame
             start+=width;
             rect.anchoredPosition=new Vector2(center,0);
             rect.sizeDelta=new Vector2(Mathf.Max(1,width-2),73);
-            // Keep trace concentrations to scale. Their names and exact values
-            // stay legible on the header even when a line is only a pixel wide.
+            // Keep trace bands to scale, identifying them on the matching key.
             gasMarkers[i].text=Gas(i);
             gasMarkers[i].rectTransform.anchoredPosition=new Vector2(center,-22);
             gasMarkers[i].gameObject.SetActive(width>=55);
@@ -215,7 +216,9 @@ public class AirCompMinigame : Objective, IMinigame
             ResetColors();
             status.color = SurveyInstrumentPanel.Amber;
             status.text = rank<0 ? Gas(choice)+" not detected. Try again." : Gas(choice)+" is too low. Start again.";
-            SurveyFeedback.Tone(this,"wrong");StartCoroutine(SurveyFeedback.Sweep(sections[choice].transform,false));StartCoroutine(SurveyFeedback.Sweep(selected.transform,false));
+            SurveyFeedback.Tone(this,"wrong");
+            if (rank >= 0) StartCoroutine(SurveyFeedback.Sweep(sections[choice].transform,false));
+            StartCoroutine(SurveyFeedback.Sweep(selected.transform,false));
             return;
         }
         if (choice!=next) // Equal measured concentrations may be selected in either order.
@@ -276,7 +279,7 @@ public class AirCompMinigame : Objective, IMinigame
     {
         for (int i = 0; i < buttons.Count; i++)
         {
-            legends[i].text = KeyLabel(i);
+            legends[i].text = KeyLabel(i) + (measured && abundance[i]>0 && abundance[i]*8.2f<55 ? "  TRACE" : "");
             legends[i].color = SurveyInstrumentPanel.Ink;
             if (rankLights[i]) rankLights[i].color = SurveyInstrumentPanel.Face;
         }
@@ -286,12 +289,15 @@ public class AirCompMinigame : Objective, IMinigame
     {
         if (collider.name != "Player Body") return;
         if (IsComplete || !IsRunning) return;
-        minigameManager.StartMinigame(this);
+        playerMovement=collider.GetComponentInParent<PlayerMovement>();
+        if (!playerMovement) return;
+        camera=playerMovement.GetComponentInChildren<Camera>().gameObject;
+        minigameManager.EnterSite(this, collider);
     }
 
     void OnTriggerExit(Collider collider)
     {
         if (collider.name != "Player Body") return;
-        minigameManager.EndIfActive(this);
+        minigameManager.ExitSite(this);
     }
 }

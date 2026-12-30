@@ -6,6 +6,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using Object = UnityEngine.Object;
 
 namespace SilentSuns.Menu.Tests
@@ -61,6 +63,12 @@ namespace SilentSuns.Menu.Tests
             Assert.That(lamp.enabled, Is.True);
             Object.Destroy(CaptureGameplay("01-logs-lamp"));
             yield return AwaitStation(() => !TerminalPause.BlocksGameplayInput, "World controls restored");
+            // The operator starts at the telescope. Move within reach before opening the master.
+            var operatorBody = Camera.main.GetComponentInParent<Rigidbody>();
+            var screen = computer.Screen.transform;
+            operatorBody.position += screen.position - screen.forward * 2.35f - Camera.main.transform.position;
+            Physics.SyncTransforms();
+            yield return new WaitForFixedUpdate();
             Call(StationComponent("MasterComputerStation"), "Interact", Camera.main.gameObject);
             yield return AwaitStation(() => computer.UI.Ready && computer.UI.InUse, "Master computer startup");
             TerminalButton FindButton(string name) =>
@@ -133,8 +141,10 @@ namespace SilentSuns.Menu.Tests
             finally { Time.captureDeltaTime = oldFrameTime; }
             var lander = StationComponent("Lander");
             yield return null;
+            var panel = (LanderReadout)ReadMember(lander, "console");
+            Assert.That(panel, Is.Not.Null, "The lander should have a working flight display");
             Debug.Log("Survey destination: " + ReadMember(target, "surfaceScene") + ", " +
-                ((TMP_Text)ReadMember(lander, "statusText")).text);
+                ((TMP_Text)ReadMember(panel, "state")).text);
             // Move the fixture's player to the lander console before activating it from within reach.
             var playerBody = Camera.main.GetComponentInParent<Rigidbody>();
             Assert.That(playerBody, Is.Not.Null);
@@ -146,7 +156,25 @@ namespace SilentSuns.Menu.Tests
             yield return new WaitForFixedUpdate();
             yield return TapPanel(lander, "landerButton");
             string sceneName = (string)ReadMember(target, "surfaceScene");
-            yield return AwaitStation(() => SceneManager.GetSceneByName(sceneName).isLoaded, "Lander enters " + sceneName);
+            var stop = Time.realtimeSinceStartup + 65;
+            try
+            {
+                while (!(bool)GameplayType("SceneSwap").GetProperty("OnSurface").GetValue(null)
+                       && Time.realtimeSinceStartup < stop)
+                {
+                    if (panel.Course is LandingCourse path)
+                    {
+                        Assert.That(path.Aborted, Is.False, "Descent aborted");
+                        InputSystem.QueueStateEvent(gamepad, new GamepadState {
+                            leftStick = Vector2.ClampMagnitude((path.Target - path.Ship) * 4, 1)
+                        });
+                    }
+                    yield return null;
+                }
+            }
+            finally { InputSystem.QueueStateEvent(gamepad, new GamepadState()); }
+            Assert.That((bool)GameplayType("SceneSwap").GetProperty("OnSurface").GetValue(null), Is.True, "Touchdown");
+            Assert.That(SceneManager.GetSceneByName(sceneName).isLoaded, Is.True, sceneName);
             var scene = SceneManager.GetSceneByName(sceneName);
             var objectives = scene.GetRootGameObjects().SelectMany(root =>
                 root.GetComponentsInChildren(GameplayType("Objective"), true)).ToArray();

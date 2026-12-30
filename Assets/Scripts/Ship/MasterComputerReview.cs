@@ -14,24 +14,6 @@ public class MasterComputerReview : MonoBehaviour
 
     private void Awake() { Ready = false; }
     private void OnDestroy() { Ready = false; }
-    private void Update()
-    {
-        if (Station == null || InputHandler.instance == null) return;
-        if (!InputHandler.instance.interactPressed) return;
-
-        Debug.Log("INTERACT pressed (via InputHandler)");
-
-        var cam = Camera.main.transform;
-        if (Physics.Raycast(cam.position, cam.forward, out var hit, 10f, ~0, QueryTriggerInteraction.Collide))
-            Debug.Log($"RAY HIT: {hit.collider.name} | layer {LayerMask.LayerToName(hit.collider.gameObject.layer)} | trigger {hit.collider.isTrigger} | dist {hit.distance:F2} | station in parents: {hit.collider.GetComponentInParent<MasterComputerStation>() != null}");
-        else
-            Debug.Log("RAY HIT: nothing");
-
-        Debug.Log($"UI null? {Station.UI == null} | Initialized? {Station.UI?.Initialized} | Data null? {Station.UI?.Data == null} | Ready? {Station.UI?.Ready} | InUse? {Station.UI?.InUse}");
-        Debug.Log($"Camera dist to station: {Vector3.Distance(cam.position, Station.transform.position):F2}");
-
-        Station.Interact(Camera.main.gameObject); // force it, bypassing the player's interactor
-    }
     private IEnumerator Start()
     {
         yield return null; // let the current scene's Awake/Start finish
@@ -40,10 +22,15 @@ public class MasterComputerReview : MonoBehaviour
         if (player == null)
         {
             // Only load another scene if this one has no player (e.g. a standalone review scene)
-            yield return SceneManager.LoadSceneAsync("SampleScene", LoadSceneMode.Additive);
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene, LoadSceneMode.Additive);
             yield return null;
             player = FindFirstObjectByType<PlayerMovement>();
         }
+
+        // The live bridge now has its own master. Only the isolated bench should
+        // consume input or provide the test display during this review.
+        foreach (var existing in FindObjectsByType<MasterComputerDisplay>(FindObjectsSortMode.None))
+            if (existing.gameObject.scene.name==TerminalShipIntro.ShipScene) existing.gameObject.SetActive(false);
 
         var camera = Camera.main;
         if (player == null || camera == null)

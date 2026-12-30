@@ -13,7 +13,8 @@ namespace SilentSuns.Menu
         public sealed class Contact
         {
             public string Name, Atmosphere, Surface;
-            public bool WaveformFiled, CompositionFiled;
+            public bool ImageFiled, WaveformFiled, CompositionFiled;
+            public Vector3? RecordedWave;
             public string LocalName;
             public int SystemNumber;
             public bool AcidSprings, AirAnalyzed, TerrainAnalyzed;
@@ -34,6 +35,7 @@ namespace SilentSuns.Menu
         }
 
         private static readonly List<Contact> archive = new();
+        internal static IReadOnlyList<Contact> FiledContacts => archive;
         private static bool filed;
         public static void Clear() { archive.Clear(); filed = false; }
         public static void Record(int number, IEnumerable<Contact> entries)
@@ -199,7 +201,7 @@ namespace SilentSuns.Menu
             }
 
             var contact = archive[index];
-            Sky(page, contact);
+            if (contact.ImageFiled) Sky(page, contact);
             TerminalUI.Panel("Archive title", page, .038f,.052f,.924f,.087f,TerminalUI.Ink);
             var navy = TerminalUI.Blue;
             // Magnetic disk glyph, set into the reverse video title strip.
@@ -218,7 +220,7 @@ namespace SilentSuns.Menu
             Rule(page, .038f, .831f, .924f);
             string label = string.IsNullOrWhiteSpace(contact.LocalName) ? contact.Name : $"{contact.Name} / {contact.LocalName}";
             var nameplate = Ink(page, label, .043f, .716f, .383f, .065f, 31, Paper);
-            Ink(page, "ORBITAL MODEL", .05f, .776f, .37f, .04f, 19, Dim).alignment = TextAlignmentOptions.Center;
+            Ink(page, contact.ImageFiled ? "ORBITAL MODEL" : "NO PHOTOGRAPH FILED", .05f, .776f, .37f, .04f, 19, Dim).alignment = TextAlignmentOptions.Center;
             nameplate.alignment = TextAlignmentOptions.Center;
             nameplate.enableAutoSizing = true;
             nameplate.fontSizeMin = 18;

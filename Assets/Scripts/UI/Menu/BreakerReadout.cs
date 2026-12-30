@@ -37,13 +37,13 @@ namespace SilentSuns.Menu
             string circuit=panel.Name.ToUpperInvariant()+"  "+panel.Rating+" A";
             (state.text,prompt.text)=panel.State switch
             {
-                Phase.Tripped=>(circuit+"   FUSE BLOWN","Switch MAIN off to isolate power."),
-                Phase.Isolated=>(circuit+"   POWER OFF","Pull the burnt fuse from "+panel.Name+"."),
+                Phase.Tripped=>(circuit+"   FUSE BLOWN","Switch MAIN off."),
+                Phase.Isolated=>(circuit+"   POWER OFF","Pull the blown fuse."),
                 Phase.Empty=>(circuit+"   FUSE MISSING","Take the "+panel.Rating+" A spare."),
-                Phase.Holding=>(circuit+"   SPARE READY","Fit the spare in the empty socket."),
-                Phase.Fitted=>("New fuse seated","Switch MAIN back on."),
-                Phase.Testing=>("Testing connections...","Checking all three circuits."),
-                _=>(commissioned?"Power restored":"Power online","All three circuits are working.")
+                Phase.Holding=>(circuit+"   SPARE READY","Fit the spare."),
+                Phase.Fitted=>("FUSE FITTED","Switch MAIN on."),
+                Phase.Testing=>("TESTING CIRCUITS",""),
+                _=>(commissioned?"POWER RESTORED":"ONLINE","")
             };
             if (hint!=null) prompt.text=hint;
         }

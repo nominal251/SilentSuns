@@ -93,12 +93,17 @@ namespace SilentSuns.Menu
 
         public static TMP_InputField Search(Transform parent, UnityAction<string> changed)
         {
-            var face = Panel("Settings search", parent, .04f, .14f, .65f, .07f, Dark);
+            var face = Panel("Settings search", parent, .28f, .023f, .684f, .079f, Dark);
+            Text("Prompt",face.transform,">",.024f,0,.04f,1,32);
             var input = face.gameObject.AddComponent<TMP_InputField>();
-            var label = Text("Text", face.transform, "", .025f, 0, .95f, 1);
+            var label = Text("Text", face.transform, "", .061f, 0, .92f, 1, 32);
+            input.customCaretColor = true;
+            input.caretColor = Ink;
+            input.caretWidth = 5;
+            input.selectionColor = new Color32(126,170,232,118);
             input.textViewport = face.rectTransform;
             input.textComponent = (TextMeshProUGUI)label;
-            input.placeholder = Text("Placeholder", face.transform, "> SEARCH SETTINGS", .025f, 0, .95f, 1);
+            input.placeholder = Text("Placeholder", face.transform, "Search settings", .061f, 0, .92f, 1, 32);
             input.characterLimit = 48;
             input.onValueChanged.AddListener(changed);
             return input;

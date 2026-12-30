@@ -73,6 +73,20 @@ namespace SilentSuns.Menu
         {
             instance = this;
             pausePanel.SetActive(false);
+            var manual = Instantiate(settingsButton, settingsButton.transform.parent, false);
+            manual.name = "Player Manual";
+            manual.transform.SetSiblingIndex(settingsButton.transform.GetSiblingIndex()+1);
+            var command = manual.GetComponent<TerminalButton>();
+            command.onClick = new UnityEngine.UI.Button.ButtonClickedEvent();
+            command.onClick.AddListener(() => ReadBook(false));
+            foreach (var label in manual.GetComponentsInChildren<TMP_Text>(true))
+                if (label.text.ToUpperInvariant().Contains("SETTINGS")) label.text = "PLAYER MANUAL";
+            int row = 0;
+            foreach (var button in pausePanel.GetComponentsInChildren<TerminalButton>(true))
+            {
+                var box = (RectTransform)button.transform;
+                box.anchoredPosition = new Vector2(box.anchoredPosition.x, -275 - 80*row++);
+            }
             confirmationPanel.SetActive(false);
             settingsPanel.SetActive(false);
             visibility.alpha = 0f;
@@ -101,6 +115,12 @@ namespace SilentSuns.Menu
                 return;
             Keyboard keyboard = Keyboard.current;
             Gamepad gamepad = Gamepad.current;
+            if(!paused && !BlocksGameplayInput && !TerminalToolInput.BlocksInput && !DerelictShipEvent.PowerInterrupted &&
+               (keyboard?.jKey.wasPressedThisFrame==true || gamepad?.selectButton.wasPressedThisFrame==true))
+            {
+                ReadBook(true);
+                return;
+            }
             bool escape = keyboard != null && keyboard.escapeKey.wasPressedThisFrame;
             bool start = gamepad != null && gamepad.startButton.wasPressedThisFrame;
             bool back = gamepad != null && gamepad.buttonEast.wasPressedThisFrame;
@@ -176,6 +196,20 @@ namespace SilentSuns.Menu
             }
             EventSystem.current.SetSelectedGameObject(first);
             pendingNavigation = 0;
+        }
+
+        private void ReadBook(bool direct)
+        {
+            if(direct) Pause();
+            if(!paused) return;
+            pausePanel.SetActive(false);
+            FlightManual.Open();
+            TerminalModal.Current.closed += () =>
+            {
+                if (!this || !paused) return;
+                if (direct) Resume();
+                else pausePanel.SetActive(true);
+            };
         }
 
         public void Pause()

@@ -88,7 +88,7 @@ MonoBehaviour:
   groundMask:
     serializedVersion: 2
     m_Bits: 4294967295
-  oxygenRegenRate: 10
+  secondsPerOxygenPercent: 1
   maxTotalDistance: 900
 --- !u!1 &3494715530348123850
 GameObject:

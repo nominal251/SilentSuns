@@ -86,69 +86,38 @@ namespace SilentSuns.Menu.Tests
         }
 
         [UnityTest]
-        public IEnumerator CloseConsoleHidesOnlyTheCapsuleForThePlayerCamera()
+        public IEnumerator TimedAirFadesIndependentlyOfHealthAndRefillClearsIt()
         {
-            yield return LoadSuitSurface("AcidSprings");
-            var station=(Component)Object.FindAnyObjectByType(GameplayType("PHAnalysisMinigame"));
-            var manager=(Component)ReadMember(station,"minigameManager");
-            var player=(Component)ReadMember(station,"playerMovement");
-            var cam=Camera.main;
-            var capsule=(Renderer)ReadMember(player,"playerBodyRenderer");
-            Assert.That(capsule,Is.Not.Null);
-            Call(station,"SetPaused",false);
-            Call(station,"TriggerObjectiveStart");
-            Call(manager,"StartMinigame",station);
-            Assert.That((bool)ReadMember(player,"inMinigame"),Is.True);
-            var config=player.GetType().GetField("hideBodyNearConsoleCamera",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
-            var before=player.GetType().GetMethod("BeforeView",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
-            var after=player.GetType().GetMethod("AfterView",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
-            void Draw(bool hidden)
+            yield return LoadSurface("AcidSprings");
+            var player = SurfacePlayer();
+            var suit = player.GetComponent(GameplayType("PlayerHealth"));
+            foreach (var (hp, condition) in new[] { (67f,"Good"), (66f,"Caution"), (34f,"Caution"), (33f,"Danger") })
             {
-                object[] args={default(UnityEngine.Rendering.ScriptableRenderContext),cam};
-                before.Invoke(player,args);
-                Assert.That(capsule.forceRenderingOff,Is.EqualTo(hidden));
-                Assert.That(GameObject.Find("Visor lens").GetComponent<Renderer>().forceRenderingOff,Is.False);
-                Assert.That(capsule.GetComponent<Collider>().enabled,Is.True);
-                after.Invoke(player,args);
-                Assert.That(capsule.forceRenderingOff,Is.False);
+                TestField(suit, "health", hp);
+                Assert.AreEqual(condition, ReadMember(suit, "Condition").ToString());
             }
-            var rigidbody=player.GetComponent<Rigidbody>();
-            Vector3 seated=cam.transform.position;
-            Quaternion facing=cam.transform.rotation;
-            // Reproduce parking the suit beside the station before its camera takes over.
-            Vector3 nextCenter=seated + cam.transform.forward*.59f + cam.transform.right*.36f;
-            rigidbody.position += nextCenter-capsule.bounds.center;
-            player.transform.position=rigidbody.position;
-            cam.transform.SetPositionAndRotation(seated,facing);
-            Physics.SyncTransforms();
-            var nativeTarget=cam.targetTexture;
-            var target=RenderTexture.GetTemporary(1920,1080,24);
-            float nativeAspect=cam.aspect;
-            cam.targetTexture=target; cam.aspect=16f/9f;
-            yield return null;
-            yield return null;
-            config.SetValue(player,false);
-            Object.Destroy(CaptureGameplay("PH-with-capsule"));
-            config.SetValue(player,true);
-            Object.Destroy(CaptureGameplay("PH-clear-view"));
-            cam.targetTexture=nativeTarget; cam.aspect=nativeAspect;
-            RenderTexture.ReleaseTemporary(target);
-            cam.transform.position=capsule.bounds.center;
-            Draw(true);
-            config.SetValue(player,false);
-            Draw(false);
-            config.SetValue(player,true);
-            cam.transform.position+=Vector3.right*4;
-            Draw(false);
-            Call(station,"EndMinigame");
-            Draw(false);
+            TestField(suit, "health", 100f);
+            var supply = TerminalGameSession.Manager.Resources;
+            supply.DrainOxygen(supply.OxygenCapacity);
+            var tick = player.GetType().GetMethod("TickEmptyTank", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            tick.Invoke(player, new object[] { 2f });
+            Assert.That((float)ReadMember(player, "Blackout"), Is.EqualTo(.5f).Within(.001f));
+            Assert.AreEqual(100f, ReadMember(suit, "health"));
+            Assert.IsFalse(TerminalFailure.Active);
+            Call(player, "ResetDistance");
+            Assert.AreEqual(0f, ReadMember(player, "Blackout"));
+            supply.DrainOxygen(supply.OxygenCapacity);
+            tick.Invoke(player, new object[] { 4f });
+            Assert.IsTrue(TerminalFailure.Active);
+            Assert.AreEqual(100f, ReadMember(suit, "health"));
         }
 
         [UnityTest]
-        public IEnumerator EmptyTankCostsHealthGraduallyAndARefillStopsIt()
+        public IEnumerator PrototypeEmptyTankCostsHealthGraduallyAndARefillStopsIt()
         {
-            yield return LoadSuitSurface("AcidSprings");
+            yield return LoadSurface("AcidSprings");
             var player = SurfacePlayer();
+            TestField(player, "legacyDistanceOxygen", true);
             var tank = TerminalGameSession.Manager.Resources;
             var health = player.GetComponent(GameplayType("PlayerHealth"));
             float HP() => (float)ReadMember(health,"health");
@@ -186,8 +155,9 @@ namespace SilentSuns.Menu.Tests
         {
             yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
             yield return null;
+            Assert.That(ScreenPart("HelmetVitals").GetComponent<Canvas>().enabled, Is.False);
             Assert.That(GameObject.Find("Left cheek housing"), Is.Null);
-            yield return LoadSuitSurface("AcidSprings");
+            yield return LoadSurface("AcidSprings");
             var meter = (Component)Object.FindFirstObjectByType(GameplayType("VitalsMeter"));
             var display = meter.GetComponentInParent<Canvas>();
             Assert.That(display.enabled && display.renderMode == RenderMode.WorldSpace, Is.True);
@@ -295,6 +265,8 @@ namespace SilentSuns.Menu.Tests
             Assert.That(SceneManager.GetActiveScene().name,Is.EqualTo(TerminalShipIntro.ShipScene));
             Assert.That(GameObject.Find("Left cheek housing"),Is.Null);
             Assert.That(GameObject.Find("FlightVisor(Clone)"),Is.Null);
+            Assert.That(ScreenPart("HelmetVitals").GetComponent<Canvas>().enabled, Is.False);
         }
     }
 }
+

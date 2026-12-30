@@ -27,12 +27,27 @@ public class FlipSwitch : MonoBehaviour, Interactable
     public void Interact(GameObject interactionSource)
     {
         isOn = !isOn;
-        UpdateSwitch();
+        if (objectToToggle) objectToToggle.SetActive(isOn);
+        if (lever)
+        {
+            start = lever.localRotation;
+            elapsed = 0;
+        }
 
         if (audioSource != null && switchSound != null)
         {
             audioSource.PlayOneShot(switchSound);
         }
+    }
+
+    private Quaternion start;
+    private float elapsed = .26f;
+    private void Update()
+    {
+        if (!lever || elapsed >= .26f) return;
+        elapsed += Time.deltaTime;
+        lever.localRotation = Quaternion.Slerp(start, Quaternion.Euler(isOn ? onRotation : offRotation),
+            Mathf.SmoothStep(0,1,elapsed/.26f));
     }
 
     public void StopInteract()

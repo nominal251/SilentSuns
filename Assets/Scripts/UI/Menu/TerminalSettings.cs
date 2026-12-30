@@ -1,3 +1,4 @@
+using static SilentSuns.Menu.ControlLegend;
 using System;
 using System.Collections.Generic;
 using TMPro;
@@ -8,7 +9,7 @@ using UnityEngine.UI;
 
 namespace SilentSuns.Menu
 {
-    public class TerminalSettings : MonoBehaviour
+    public partial class TerminalSettings : MonoBehaviour
     {
         // Retained for the scene's existing UnityEvent connections.
         [SerializeField] private Slider fxSlider, musicSlider, sensitivitySlider;
@@ -84,12 +85,18 @@ namespace SilentSuns.Menu
                 nextStatusCheck = Time.unscaledTime + .15f;
                 conflict = TerminalBindings.ConflictWarning();
                 foreach (var refresh in refreshBindingLabels) refresh();
-                applyButton.interactable = HasChanges && CanApply;
-                changesLabel.text = conflict.Length > 0 ? conflict : HasChanges ?
-                    "UNAPPLIED CHANGES\nPreviewing your changes.\nAPPLY SETTINGS to save." : "SETTINGS UP TO DATE";
-                // Give conflicts the whole help panel instead of repeating help underneath them.
+                bool changed = HasChanges;
+                applyButton.interactable = changed && !TerminalBindings.Listening &&
+                    !TerminalDisplayOptions.Pending && conflict.Length == 0;
                 description.gameObject.SetActive(conflict.Length == 0);
-                changesLabel.rectTransform.anchorMax = new Vector2(.96f, conflict.Length > 0 ? .64f : .38f);
+                changesLabel.gameObject.SetActive(conflict.Length != 0);
+                if (conflict.Length != 0)
+                {
+                    var conflicts=conflict.Split(new[]{"\n\n"}, StringSplitOptions.RemoveEmptyEntries);
+                    changesLabel.text = "Key conflict   " + conflicts[1] + (conflicts.Length>2 ? $"   (+{conflicts.Length-2})" : "");
+                }
+                else changesLabel.text = "";
+                saveState.text = changed ? "Unsaved changes" : "";
             }
             changesLabel.color = conflict.Length > 0 ? TerminalUI.Conflict : TerminalUI.Ink;
         }
@@ -99,6 +106,7 @@ namespace SilentSuns.Menu
             TerminalBindings.ApplyEdits();
             TerminalDisplayOptions.ApplyEdits();
             GamePreferences.ApplyEdits();
+            if (description) description.text = "SETTINGS SAVED";
             nextStatusCheck = 0;
             return true;
         }
@@ -107,6 +115,7 @@ namespace SilentSuns.Menu
             TerminalBindings.DiscardEdits();
             TerminalDisplayOptions.DiscardEdits();
             GamePreferences.DiscardEdits();
+            if (description) description.text = "CHANGES DISCARDED";
             nextStatusCheck = 0;
         }
         public void RequestLeave(Action leave)
@@ -158,32 +167,53 @@ namespace SilentSuns.Menu
             TerminalUI.Panel("Settings border", transform, .023f, .106f, .954f, .798f, TerminalUI.Ink);
             var face = TerminalUI.Panel("Tabbed settings", transform, .025f, .11f, .95f, .79f, TerminalUI.Blue);
             settingsFace = face.rectTransform;
-            heading = TerminalUI.Text("Title", face.transform, "TERMINAL SETTINGS", .04f, .015f, .8f, .08f, 30);
-            search = TerminalUI.Search(face.transform, _ => Refresh());
-            string[] tabs = { "GENERAL", "VIDEO", "AUDIO", "KEYBINDS" };
+            var root = face.transform;
+            TerminalUI.Text("Menu title", root, "TERMINAL SETTINGS", .029f,.014f,.234f,.096f,40);
+            search = TerminalUI.Search(root, _ => Refresh());
+            Flat("Navigation", root, .029f,.14f,.217f,.73f,TerminalUI.Dark);
+            string[] tabs = { "GENERAL", "VIDEO", "AUDIO", "KEYBINDS", "ACCESSIBILITY" };
             for (int i = 0; i < tabs.Length; i++)
             {
                 string item = tabs[i];
-                var button = TerminalUI.Button(face.transform, item, .04f + i * .23f, .24f, .215f, .08f, () => ShowTab(item));
+                var button = TerminalUI.Button(root, item, .029f, .164f + i*.109f, .217f, .098f, () => ShowTab(item));
+                StyleButton(button, Category(item), 36, .09f,.86f);
+                Flat("Current page",button.transform,0,0,.024f,1,Mint);
                 tabsByName[item] = button.gameObject;
                 if (i == 0) first = button.gameObject;
             }
-            scrollArea = (RectTransform)TerminalUI.Scroll(face.transform, .04f, .35f, .62f, .53f, out content).transform;
-            bindingTabs = TerminalUI.Rect("Binding devices", face.transform, .04f, .35f, .62f, .08f);
-            keyboardTab = TerminalUI.Button(bindingTabs, "KEYBOARD / MOUSE", 0, 0, .49f, 1, () => ShowBindingDevice(false));
-            controllerTab = TerminalUI.Button(bindingTabs, "CONTROLLER", .51f, 0, .49f, 1, () => ShowBindingDevice(true));
-            foreach (var button in new[] { keyboardTab, controllerTab })
-                TerminalUI.Panel("Selected device", button.transform, 0, .94f, 1, .06f, TerminalUI.Ink).raycastTarget = false;
-            description = TerminalUI.Text("Setting description", face.transform, "Choose a setting. APPLY SETTINGS saves your changes.", .7f, .36f, .26f, .24f, 23);
-            description.alignment = TextAlignmentOptions.TopLeft;
-            changesLabel = TerminalUI.Text("Changes status", face.transform, "", .7f, .62f, .26f, .27f, 19);
-            changesLabel.alignment = TextAlignmentOptions.TopLeft;
-            changesLabel.enableAutoSizing = true;
-            changesLabel.fontSizeMin = 14;
-            changesLabel.fontSizeMax = 19;
-            TerminalUI.Button(face.transform, "BACK [ESC]", .04f, .91f, .25f, .075f, Back);
-            applyButton = TerminalUI.Button(face.transform, "APPLY SETTINGS", .32f, .91f, .34f, .075f, () => ApplyChanges());
-            resetLabel = TerminalUI.Button(face.transform, "RESET TAB", .7f, .91f, .26f, .075f, AskReset).transform.Find("Label").GetComponent<TMP_Text>();
+            heading = TerminalUI.Text("Title",root,"",.28f,.128f,.685f,.086f,38);
+            heading.color = Mint;
+            Flat("Section rule",root,.28f,.224f,.684f,.004f,Rule);
+            scrollArea = (RectTransform)TerminalUI.Scroll(root,.28f,.237f,.691f,.506f,out content).transform;
+            bindingTabs = TerminalUI.Rect("Binding devices",root,.28f,.12f,.684f,.09f);
+            keyboardTab = TerminalUI.Button(bindingTabs, "KEYBOARD / MOUSE", 0,0,.54f,1,()=>ShowBindingDevice(false));
+            controllerTab = TerminalUI.Button(bindingTabs, "CONTROLLER", .56f,0,.44f,1,()=>ShowBindingDevice(true));
+            StyleButton(keyboardTab,"Keyboard + mouse",34);
+            StyleButton(controllerTab,"Controller",34);
+            foreach (var button in new[]{ keyboardTab,controllerTab })
+                Flat("Selected device",button.transform,0,.93f,1,.07f,Mint);
+            Flat("Help strip",root,.28f,.763f,.684f,.112f,TerminalUI.Dark);
+            description = TerminalUI.Text("Setting description",root,"",.293f,.763f,.661f,.112f,29);
+            description.color = Mint;
+            changesLabel = TerminalUI.Text("Changes status",root,"",.293f,.763f,.661f,.112f,26);
+            saveState = TerminalUI.Text("Draft",root,"",.28f,.91f,.30f,.077f,26);
+            saveState.color = new Color32(253,209,124,255);
+            Flat("Footer rule",root,.029f,.897f,.935f,.003f,Rule);
+            backButton = TerminalUI.Button(root,"BACK [ESC]",.029f,.913f,.217f,.074f,Back);
+            StyleButton(backButton,"Back",30,.33f,.65f);
+            var backCap = Mark(backButton.transform, .03f,.064f,.25f,.87f);
+            backCap.kind = SettingsGlyph.Kind.Key;
+            var escape=TerminalUI.Text("Escape",backButton.transform,"Esc",.03f,.045f,.25f,.86f,24);
+            escape.alignment=TextAlignmentOptions.Midline;
+            backButton.FocusChanged = lit => backCap.color = escape.color = lit ? TerminalUI.Dark : TerminalUI.Ink;
+            applyButton = TerminalUI.Button(root,"APPLY SETTINGS",.788f,.913f,.176f,.074f,()=>ApplyChanges());
+            StyleButton(applyButton,"Apply",31).alignment=TextAlignmentOptions.Midline;
+            var applyColors = applyButton.colors;
+            applyColors.disabledColor = new Color32(34,43,96,255);
+            applyButton.colors = applyColors;
+            resetButton = TerminalUI.Button(root,"RESET TAB",.579f,.913f,.19f,.074f,AskReset);
+            resetLabel=StyleButton(resetButton,"Reset page",29);
+            resetLabel.alignment=TextAlignmentOptions.Midline;
             DefineRows();
         }
 
@@ -222,25 +252,34 @@ namespace SilentSuns.Menu
         {
             Add(area, name, help, row =>
             {
-                TerminalButton button = null;
-                button = TerminalUI.Button(row, name + "   " + (read() ? "[ON]" : "[OFF]"), 0, .08f, 1, .84f, () =>
-                {
+                TMP_Text value=null;
+                var button=TerminalUI.Button(row,name+" toggle",0,.035f,1,.93f,()=>{
                     save(!read());
-                    button.transform.Find("Label").GetComponent<TMP_Text>().text = name + "   " + (read() ? "[ON]" : "[OFF]");
+                    value.text=read()?"On":"Off";
                 });
+                value = ActionValue(button, Caption(name),read()?"On":"Off");
             });
         }
         private void ActionRow(string area, string name, string help, UnityEngine.Events.UnityAction action)
         {
-            Add(area, name, help, row => TerminalUI.Button(row, name + " >", 0, .08f, 1, .84f, action));
+            Add(area, name, help, row => ActionValue(TerminalUI.Button(row,name+" >",0,.035f,1,.93f,action),Caption(name),">"));
         }
 
         private void DefineRows()
         {
+            Flag("ACCESSIBILITY","SOUND CAPTIONS","Show ship sounds, suit alarms and nearby hazards as text, even when muted.",
+                () => GamePreferences.SoundCaptions, v => GamePreferences.SetOption("SoundCaptions", v ? 1 : 0));
+            Option("ACCESSIBILITY","CAPTION SIZE","Adjust sound captions independently of menu text.","CaptionScale",1,1,1.6f,"x");
+            Flag("ACCESSIBILITY","REDUCE FLASHES","Steady warning lamps and smooth power cuts without disabling normal movement. Reduced effects also enables this.",
+                () => GamePreferences.Read("SteadyLights",0,0,1)>0, v => GamePreferences.SetOption("SteadyLights", v ? 1 : 0));
+            Flag("ACCESSIBILITY","USE SYMBOLS","Number samples and slots, mark pH matches and add repair symbols.",
+                () => GamePreferences.PatternCues, v => GamePreferences.SetOption("PatternCues", v ? 1 : 0));
+
             Flag("GENERAL", "PLAY DIAGNOSTICS ON START", "Show the ship diagnostic log on the next startup. SPACE skips the current log.", () => GamePreferences.PlayBoot, SetBoot);
             Add("GENERAL", "MOUSE SENSITIVITY", "Changes mouse look speed during gameplay.", row => MakeSlider(row, "MOUSE SENSITIVITY", GamePreferences.MouseSensitivity, .1f, 3, SetSensitivity, "x"));
             Option("GENERAL", "CONTROLLER SENSITIVITY", "Changes right-stick look speed during gameplay.", "ControllerSensitivity", 1, .1f, 3, "x");
-            Flag("GENERAL", "INVERT LOOK", "Reverse vertical look for mouse and controller.", () => GamePreferences.InvertLook, v => GamePreferences.SetOption("InvertLook", v ? 1 : 0));
+            Flag("GENERAL", "INVERT LOOK X", "Reverse left and right when looking around with the mouse or right stick.", () => GamePreferences.InvertHorizontal, v => GamePreferences.SetOption("InvertHorizontal", v ? 1 : 0));
+            Flag("GENERAL", "INVERT LOOK Y", "Reverse up and down when looking around with the mouse or right stick.", () => GamePreferences.InvertLook, v => GamePreferences.SetOption("InvertLook", v ? 1 : 0));
             Option("GENERAL", "CONTROLLER DEAD ZONE", "Ignore small stick movements near the center. Increase this if your controller drifts.", "DeadZone", .15f, .05f, .45f);
             ActionRow("GENERAL", "CONTROLLER CALIBRATION", "Watch both sticks and adjust the dead zone. Stick centers should remain still when untouched.", () => OpenCalibration(TerminalCalibration.Controller));
             Option("GENERAL", "CURSOR SIZE", "Size of the pointer while using menus. Does not change the gameplay crosshair.", "CursorSize", 1, .75f, 2, "x");
@@ -251,6 +290,7 @@ namespace SilentSuns.Menu
             Option("VIDEO", "CONTRAST", "Adjust the difference between dark and light areas.", "Contrast", 1, .65f, 1.5f, "x");
             Option("VIDEO", "TEXT SIZE", "Enlarge menu text. Long settings lists scroll to keep controls accessible.", "TextScale", 1, 1, 1.25f, "x");
             Option("VIDEO", "CRT INTENSITY", "Adjust scanlines, phosphor texture, glow, and interference.", "CRTIntensity", 1, 0, 1.4f, "x");
+            Flag("VIDEO", "DISABLE MOTION BLUR", "Keep the view sharp during turns in scenes that use camera blur. Reduced effects also disables blur.", () => GamePreferences.DisableBlur, v => GamePreferences.SetOption("DisableBlur", v ? 1 : 0));
             Flag("VIDEO", "REDUCED EFFECTS", "Use smooth fades and suppress animated CRT faults and light flickers.", () => GamePreferences.ReducedMotion, SetMotion);
             ActionRow("VIDEO", "COMFORT PRESET", "Larger text, gentler CRT texture, and reduced effects. You can still adjust each setting.", () => { GamePreferences.ComfortPreset(true); Refresh(); });
             ActionRow("VIDEO", "ORIGINAL PRESET", "Restore the standard text size and full CRT presentation.", () => { GamePreferences.ComfortPreset(false); Refresh(); });
@@ -283,6 +323,7 @@ namespace SilentSuns.Menu
                     TerminalDropdown.Open(modeButton, settingsFace, new[] { "WINDOWED", "BORDERLESS", "FULLSCREEN" },
                         Array.IndexOf(modes, displayMode), i => ApplyDisplay(resolutionIndex, modes[i]));
                 });
+                ActionValue(modeButton,"Window mode",ModeName().Split(':')[1].Trim()+"  v");
             });
             Add("VIDEO", "RESOLUTION", "Choose from your display's supported resolutions. Applies immediately with a 15-second confirmation.", row =>
             {
@@ -292,6 +333,7 @@ namespace SilentSuns.Menu
                     TerminalDropdown.Open(resolutionButton, settingsFace, labels, resolutionIndex,
                         i => ApplyDisplay(i, displayMode));
                 });
+                ActionValue(resolutionButton,"Resolution",ResolutionName().Split(':')[1].Trim()+"  v");
             });
             Add("AUDIO", "GAMEPLAY SOUND EFFECTS", "Gameplay effects and instrument sounds. Menu sounds have their own slider.", row => MakeSlider(row, "GAMEPLAY SFX", GamePreferences.FX, 0, 1, SetFX, "%"));
             Add("AUDIO", "MUSIC", "Music volume, including the main-menu track.", row => MakeSlider(row, "MUSIC", GamePreferences.Music, 0, 1, SetMusic, "%"));
@@ -335,14 +377,18 @@ namespace SilentSuns.Menu
         }
         private void UpdateDisplayLabels()
         {
-            if (modeButton != null) modeButton.transform.Find("Label").GetComponent<TMP_Text>().text = ModeName() + " [v]";
-            if (resolutionButton != null) resolutionButton.transform.Find("Label").GetComponent<TMP_Text>().text = ResolutionName() + " [v]";
+            if (modeButton != null) modeButton.transform.Find("Setting value").GetComponent<TMP_Text>().text = ModeName().Split(':')[1].Trim()+"  v";
+            if (resolutionButton != null) resolutionButton.transform.Find("Setting value").GetComponent<TMP_Text>().text = ResolutionName().Split(':')[1].Trim()+"  v";
         }
+        private readonly List<Selectable> currentRows = new List<Selectable>();
         private void UpdateFrameLimit()
         {
-            if (frameSlider == null) return;
+            if (frameSlider == null || !frameSlider.gameObject.activeInHierarchy) return;
             bool vsync = GamePreferences.Read("VSync", 1, 0, 1) > 0;
+            bool skipChanged = frameSlider.interactable == vsync;
             frameSlider.interactable = !vsync;
+            if (skipChanged && currentRows.Contains(frameSlider))
+                WireNavigation(currentRows, bindingTabs.gameObject.activeSelf);
             frameRow.alpha = vsync ? .45f : 1;
             frameValue.text = vsync ? "VSYNC" : Mathf.RoundToInt(frameSlider.value) + " FPS";
         }
@@ -351,19 +397,24 @@ namespace SilentSuns.Menu
         {
             if (!built) return;
             var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            if (selected != null && selected.transform.IsChildOf(content)) EventSystem.current.SetSelectedGameObject(first);
+            if (selected != null && selected.transform.IsChildOf(content)) EventSystem.current.SetSelectedGameObject(FirstControl);
             foreach (Transform child in content) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
             refreshBindingLabels.Clear();
+            modeButtons.Clear();
             var visible = new List<Row>();
             int sectionCount = 0;
             string query = search.text.Trim();
             bool keybinds = tab == "KEYBINDS";
-            bindingTabs.gameObject.SetActive(keybinds);
-            keyboardTab.transform.Find("Selected device").gameObject.SetActive(!controllerBindings);
-            controllerTab.transform.Find("Selected device").gameObject.SetActive(controllerBindings);
-            scrollArea.anchorMax = new Vector2(.66f, keybinds ? .54f : .65f);
+            bool searching=query.Length>0;
+            bindingTabs.gameObject.SetActive(keybinds && !searching);
+            heading.gameObject.SetActive(!keybinds || searching);
+            foreach(var item in tabsByName)
+                SetCurrent(item.Value.GetComponent<TerminalButton>(),item.Key==tab && !searching,"Current page");
+            SetCurrent(keyboardTab,!controllerBindings,"Selected device");
+            SetCurrent(controllerTab,controllerBindings,"Selected device");
+            resetButton.gameObject.SetActive(!searching);
             foreach (var row in rows)
-                if (query.Length > 0 ? (row.name + " " + row.help + " " + row.tab).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 : row.tab == tab) visible.Add(row);
+                if (query.Length > 0 ? (row.name + " " + row.help + " " + row.tab + " " + Caption(row.name) + " " + Category(row.tab)).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 : row.tab == tab) visible.Add(row);
             if (tab == "KEYBINDS" || query.Length > 0)
             {
                 foreach (string section in new[] { "ON FOOT", "IN SHIP", "ON FOOT + IN SHIP" })
@@ -377,35 +428,16 @@ namespace SilentSuns.Menu
                         if (context.Length == 0) context = "ON FOOT + IN SHIP";
                         if (context != section) continue;
                         bool pad = TerminalBindings.IsController(action, index);
-                        if (keybinds && pad != controllerBindings) continue;
+                        if (!searching && pad != controllerBindings) continue;
                         string name = (pad ? "PAD / " : "KEY / ") + TerminalBindings.Label(action, index);
-                        if (query.Length > 0 && name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        string keywords = name + " " + action.GetBindingDisplayString(index) + " " + BindingTitle(action,index) + " " + (pad ? "controller" : "keyboard mouse");
+                        if (query.Length > 0 && keywords.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
                         sectionRows.Add(new Row
                         {
                             tab = "KEYBINDS",
                             name = name,
-                            help = context == "ON FOOT + IN SHIP" ?
-                                TerminalBindings.Description(action) :
-                                "Select to rebind. ESC cancels. Resolve conflicting actions before applying.",
-                            draw = row =>
-                            {
-                                var button = TerminalUI.Button(row, name + " : " + action.GetBindingDisplayString(index), 0, .08f, 1, .84f, () =>
-                                {
-                                    description.text = "PRESS A CONTROL...\nESC CANCELS / 10 SECOND TIMEOUT";
-                                    TerminalBindings.Rebind(action, index, message => { Refresh(); description.text = message; });
-                                });
-                                var label = button.transform.Find("Label").GetComponent<TMP_Text>();
-                                Action updateLabel = () =>
-                                {
-                                    string key = action.GetBindingDisplayString(index);
-                                    if (TerminalBindings.Conflicts(action, index, action.bindings[index].effectivePath))
-                                        key = "<color=#" + ColorUtility.ToHtmlStringRGB(TerminalUI.Conflict) + ">" + key + "</color>";
-                                    // Only the key is red. Rich text keeps that color during hover and selection.
-                                    label.text = name + " : " + key;
-                                };
-                                refreshBindingLabels.Add(updateLabel);
-                                updateLabel();
-                            }
+                            help = TerminalBindings.Description(action),
+                            draw = row => DrawBinding(row,action,index,name)
                         });
                     }
                     if (sectionRows.Count == 0) continue;
@@ -415,44 +447,74 @@ namespace SilentSuns.Menu
                     visible.AddRange(sectionRows);
                 }
             }
-            float height = 82 * GamePreferences.TextScale;
-            content.sizeDelta = new Vector2(0, Mathf.Max(1, visible.Count * height));
+            float height = 71 * GamePreferences.TextScale;
+            float top=0;
+            currentRows.Clear();
             for (int i = 0; i < visible.Count; i++)
             {
                 var row = visible[i];
                 var rect = TerminalUI.Rect(row.name, content, 0, 0, 1, 1);
                 rect.anchorMin = new Vector2(0, 1); rect.anchorMax = Vector2.one; rect.pivot = new Vector2(.5f, 1);
-                rect.sizeDelta = new Vector2(0, height); rect.anchoredPosition = Vector2.down * i * height;
+                float h = row.help == null ? height*.55f : height;
+                rect.sizeDelta = new Vector2(0,h);
+                rect.anchoredPosition = Vector2.down * top;
+                top += h;
                 row.draw(rect);
+                if(row.help==null) continue;
+                Flat("Row rule",rect,0,.982f,1,.018f,Rule);
                 foreach (var selectable in rect.GetComponentsInChildren<Selectable>())
-                    selectable.gameObject.AddComponent<TerminalSettingHelp>().show = () => description.text = row.tab + " / " + row.name + "\n\n" + row.help;
+                {
+                    if (selectable.transform.parent != rect) continue;
+                    currentRows.Add(selectable);
+                    selectable.gameObject.AddComponent<TerminalSettingHelp>().show = () =>
+                    {
+                        if(!TerminalBindings.Listening) description.text = row.help;
+                    };
+                }
             }
+            content.sizeDelta = new Vector2(0,Mathf.Max(1,top));
             content.GetComponentInParent<TerminalScroll>().ResetPosition();
-            heading.text = query.Length > 0 ? "SEARCH RESULTS / " + (visible.Count - sectionCount) : "TERMINAL SETTINGS / " + tab;
-            resetLabel.text = keybinds ? "RESET " + (controllerBindings ? "CONTROLLER" : "KEYBOARD") : "RESET " + tab;
-            description.text = visible.Count == 0 ? "NO MATCHES\nTry a shorter word." :
-                keybinds ? "Controls are grouped by location.\nShared bindings appear once under ON FOOT + IN SHIP.\nReset affects only this device." :
-                "Choose a setting. Changes preview immediately.\nAPPLY SETTINGS saves all tabs.";
+            heading.text = searching ? "Search results / " + (visible.Count - sectionCount) : Category(tab);
+            resetLabel.text = keybinds ? (controllerBindings ? "Reset controller" : "Reset keyboard") : "Reset page";
+            description.text = visible.Count==0 ? "No matches. Try a shorter word." :
+                searching ? "Select a result to change it. Choose a category to clear search." :
+                keybinds ? "Select a key to rebind it. Select a boxed Tap or Hold to switch modes." :
+                "Select a setting for details. Apply saves your changes.";
+            WireNavigation(currentRows, keybinds && !searching);
         }
 
         private TerminalSlider MakeSlider(RectTransform row, string name, float value, float min, float max, Action<float> save, string suffix)
         {
-            var label = TerminalUI.Text("Label", row, name, 0, 0, .75f, .45f, 23);
-            var number = TerminalUI.Text("Value", row, "", .76f, 0, .24f, .45f, 23);
-            var track = TerminalUI.Panel("Track", row, .02f, .6f, .94f, .23f, TerminalUI.Dark);
-            var slider = track.gameObject.AddComponent<TerminalSlider>();
-            slider.SetDisplay(menu == null ? null : menu.GetComponentInChildren<TerminalDisplay>(true));
-            var handleArea = TerminalUI.Rect("Handle area", track.transform, .02f, -.5f, .96f, 2);
-            var handle = TerminalUI.Panel("Handle", handleArea, 0, 0, .03f, 1, TerminalUI.Ink);
-            handle.rectTransform.sizeDelta = new Vector2(16, 0);
-            slider.handleRect = handle.rectTransform;
-            slider.targetGraphic = handle;
-            slider.minValue = min; slider.maxValue = max;
+            var background = Flat("Row",row,0,0,1,.982f,TerminalUI.Blue);
+            var label = TerminalUI.Text("Label",row,Caption(name),.02f,0,.43f,1,34);
+            var number = TerminalUI.Text("Value",row,"",.824f,0,.16f,1,31);
+            number.alignment = TextAlignmentOptions.MidlineRight;
+            var track = TerminalUI.Panel("Track",row,.46f,.08f,.35f,.84f,Color.clear);
+            var strip = Mark(track.transform,0,.32f,1,.36f);
+            strip.kind=SettingsGlyph.Kind.Rail;
+            strip.color=TerminalUI.Ink;
+            var slider=track.gameObject.AddComponent<TerminalSlider>();
+            slider.SetDisplay(menu==null ? null : menu.GetComponentInChildren<TerminalDisplay>(true));
+            var area=TerminalUI.Rect("Handle area",track.transform,0,0,1,1);
+            var handle=Flat("Handle",area,0,.22f,0,.56f,TerminalUI.Ink);
+            handle.rectTransform.sizeDelta=new Vector2(6,0);
+            slider.handleRect=handle.rectTransform;
+            slider.FocusChanged = lit => {
+                background.color=lit ? TerminalUI.Ink : TerminalUI.Blue;
+                number.color=label.color=lit ? TerminalUI.Dark : TerminalUI.Ink;
+                handle.color=strip.color=lit ? TerminalUI.Blue : TerminalUI.Ink;
+            };
+            slider.minValue=min; slider.maxValue=max;
             slider.SetValueWithoutNotify(value);
-            Action<float> show = v => number.text = suffix == "%" ? Mathf.RoundToInt(v * 100) + "%" :
-                suffix == " FPS" ? Mathf.RoundToInt(v) + suffix : v.ToString("0.00") + suffix;
-            show(value);
-            slider.onValueChanged.AddListener(v => { save(v); show(v); });
+            void Show(float v)
+            {
+                strip.share=slider.normalizedValue;
+                strip.SetVerticesDirty();
+                number.text = suffix=="%" || name=="TEXT SIZE" || name=="CRT INTENSITY" || name=="CONTROLLER DEAD ZONE"
+                    ? Mathf.RoundToInt(v*100)+"%" : suffix==" FPS" ? Mathf.RoundToInt(v)+suffix : v.ToString("0.00")+suffix;
+            }
+            Show(value);
+            slider.onValueChanged.AddListener(v=>{save(v);Show(v);});
             return slider;
         }
 
@@ -482,8 +544,9 @@ namespace SilentSuns.Menu
         public static void ResetTab(string area)
         {
             if (area == "KEYBINDS") { TerminalBindings.Reset(); return; }
-            string[] keys = area == "GENERAL" ? new[] { "ControllerSensitivity", "DeadZone", "InvertLook", "CursorSize", "DarkCursor", "CursorOutline" } :
-                area == "VIDEO" ? new[] { "Brightness", "Contrast", "TextScale", "CRTIntensity", "SafeArea", "VSync", "FrameCap" } : new[] { "Interface", "MuteUnfocused" };
+            string[] keys = area == "ACCESSIBILITY" ? new[] { "SoundCaptions", "CaptionScale", "SteadyLights", "PatternCues" } :
+                area == "GENERAL" ? new[] { "ControllerSensitivity", "DeadZone", "InvertLook", "InvertHorizontal", "CursorSize", "DarkCursor", "CursorOutline" } :
+                area == "VIDEO" ? new[] { "Brightness", "Contrast", "TextScale", "CRTIntensity", "DisableBlur", "SafeArea", "VSync", "FrameCap" } : new[] { "Interface", "MuteUnfocused" };
             foreach (string key in keys) GamePreferences.SetOption(key, GamePreferences.DefaultOption(key));
             if (area == "GENERAL") { GamePreferences.SetMouseSensitivity(1); GamePreferences.SetPlayBoot(true); }
             if (area == "AUDIO") { GamePreferences.SetFX(.65f); GamePreferences.SetMusic(.65f); }

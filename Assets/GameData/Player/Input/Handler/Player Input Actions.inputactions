@@ -194,7 +194,7 @@
                 {
                     "name": "down",
                     "id": "7dc22413-acb1-479f-9363-af3e1a737c6e",
-                    "path": "<Keyboard>/ctrl",
+                    "path": "<Keyboard>/c",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -370,7 +370,7 @@
                 {
                     "name": "up",
                     "id": "c2ac5d9d-577c-5bbf-bb56-0d4308e1f547",
-                    "path": "<Gamepad>/rightShoulder",
+                    "path": "<Gamepad>/buttonSouth",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -381,7 +381,7 @@
                 {
                     "name": "down",
                     "id": "b08baa18-696a-57ba-a9c0-5832422effc6",
-                    "path": "<Gamepad>/leftShoulder",
+                    "path": "<Gamepad>/buttonEast",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -425,7 +425,7 @@
                 {
                     "name": "negative",
                     "id": "4fa47e6c-0dd5-5ee0-a84e-94b87a3be982",
-                    "path": "<Gamepad>/leftTrigger",
+                    "path": "<Gamepad>/rightShoulder",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -436,13 +436,24 @@
                 {
                     "name": "positive",
                     "id": "dfe46a3d-e651-5cc9-b1ac-ab7898486c69",
-                    "path": "<Gamepad>/rightTrigger",
+                    "path": "<Gamepad>/leftShoulder",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
                     "action": "Roll",
                     "isComposite": false,
                     "isPartOfComposite": true
+                },
+                {
+                    "name": "",
+                    "id": "0cf22f01-a98c-4538-91fa-5f4ec98661af",
+                    "path": "<Keyboard>/f",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Interact",
+                    "isComposite": false,
+                    "isPartOfComposite": false
                 },
                 {
                     "name": "",
@@ -458,7 +469,7 @@
                 {
                     "name": "",
                     "id": "b01cc22c-59e0-506d-b87d-8a38b757ee20",
-                    "path": "<Gamepad>/buttonSouth",
+                    "path": "<Gamepad>/rightTrigger",
                     "interactions": "",
                     "processors": "",
                     "groups": "",
@@ -635,6 +646,17 @@
                     "name": "",
                     "id": "5b799ea0-7e98-4c9e-ae1c-71882a1208c1",
                     "path": "<Keyboard>/e",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Collect",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "77795f53-1e51-4a48-97e4-007e2ed28d6b",
+                    "path": "<Gamepad>/leftTrigger",
                     "interactions": "",
                     "processors": "",
                     "groups": "",

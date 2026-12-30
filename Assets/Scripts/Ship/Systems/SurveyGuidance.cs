@@ -6,15 +6,29 @@ public static class SurveyGuidance
         if (!planet.waveformComplete && !planet.compComplete) return "Run waveform and composition scans";
         if (!planet.waveformComplete) return "Record the waveform";
         if (!planet.compComplete) return "Run the composition scan";
+        if (!planet.imageComplete) return "Hold orbit for telescope";
         return null;
     }
+
+    public static bool HasCryoCharge => SilentSuns.Menu.TerminalGameSession.Manager?.Resources?.NitrogenCanisters > 0;
+
+    public static bool GearDamaged
+    {
+        get
+        {
+            var session = SilentSuns.Menu.TerminalGameSession.Manager;
+            return session && session.Resources && session.Resources.SectionDamaged(ResourceManager.HullSection.LandingGear);
+        }
+    }
+
+    public static bool Filed(Planet planet, bool surfaceComplete) =>
+        MissingScan(planet) == null && (!planet.isLandable || surfaceComplete);
 
     public static bool SystemComplete(PlanetManager manager)
     {
         if (!manager || manager.planets.Count == 0) return false;
         foreach (var p in manager.planets)
-            if (!p || !p.gameObject.activeInHierarchy || MissingScan(p) != null ||
-                (p.isLandable && !manager.currentSystemLanderComplete)) return false;
+            if (!p || !p.gameObject.activeInHierarchy || !Filed(p, manager.currentSystemLanderComplete)) return false;
         return true;
     }
 
@@ -45,12 +59,12 @@ public static class SurveyGuidance
         {
             if (MissingScan(current) is string here) return here.ToUpperInvariant();
             if (current.isLandable && !manager.currentSystemLanderComplete)
-                return current.landingReady ? "DEPLOY LANDER" : "PREPARING LANDER";
+                return GearDamaged ? "REPAIR LANDING GEAR" : current.landingReady ? "DEPLOY LANDER" : "PREPARING LANDER";
         }
         foreach (var p in manager.planets)
-            if (p && p.gameObject.activeInHierarchy && (MissingScan(p) != null ||
-                (p.isLandable && !manager.currentSystemLanderComplete)))
+            if (p && p.gameObject.activeInHierarchy && !Filed(p, manager.currentSystemLanderComplete))
                 return "ORBIT " + SurveyReceiptData.DisplayName(p);
-        return SystemComplete(manager) ? "USE CRYOCHAMBER" : "WIDE-FIELD SCANNER";
+        if (!SystemComplete(manager)) return "WIDE-FIELD SCANNER";
+        return HasCryoCharge ? "USE CRYOCHAMBER" : "NITROGEN REQUIRED";
     }
 }

@@ -44,7 +44,7 @@ public sealed class AuditorDamageZone : MonoBehaviour
         float elapsed = (float)(nextTick - began);
         float rate = Mathf.Lerp(initialDamagePerSecond, peakDamagePerSecond, elapsed / rampSeconds);
         nextTick += TickSeconds;
-        health.TakeDamage(Mathf.Min(health.health, rate * TickSeconds));
+        ((IDamageable)health).TakeDamage(Mathf.Min(health.health, rate * TickSeconds), "Auditor contact");
     }
 
     private void OnTriggerExit(Collider other)

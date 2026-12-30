@@ -18,7 +18,33 @@ namespace SilentSuns.Menu
         private const string Key = "SilentSuns.Input.Bindings";
         private static bool editing;
         private static string beforeEdit;
-        public static bool HasChanges => editing && Controls != null && beforeEdit != Controls.SaveBindingOverridesAsJson();
+        // Stable bit positions per device. Rebinding a key preserves its action's behavior.
+        private const string ModeKey = "SilentSuns.Input.PressModes";
+        private static int modes, savedModes;
+        public const float HoldSeconds = .35f;
+        private static int ModeBit(string action, bool pad)
+        {
+            int bit = action switch {
+                "Sprint" => 1, "Crouch" => 2, "Physics Interact" => 4, "Physics Rotate" => 8,
+                "Jump" => 16, "Collect" => 32, _ => 0
+            };
+            return pad ? bit << 8 : bit;
+        }
+        public static bool CanChangeMode(string action) => ModeBit(action, false) != 0;
+        public static bool OneShot(string action) => action == "Jump" || action == "Collect";
+        public static bool UsesTap(string action, bool pad) =>
+            OneShot(action) ^ ((modes & ModeBit(action, pad)) != 0);
+        public static void ChangeMode(string action, bool pad)
+        {
+            if (editing) modes ^= ModeBit(action, pad);
+        }
+        private static void SaveModes()
+        {
+            savedModes = modes;
+            PlayerPrefs.SetInt(ModeKey, modes);
+        }
+        public static bool HasChanges => editing && Controls != null &&
+            (modes != savedModes || beforeEdit != Controls.SaveBindingOverridesAsJson());
 
         public static void BeginEdit()
         {
@@ -33,6 +59,7 @@ namespace SilentSuns.Menu
             {
                 beforeEdit = Controls.SaveBindingOverridesAsJson();
                 PlayerPrefs.SetString(Key, beforeEdit);
+                SaveModes();
                 PlayerPrefs.Save();
             }
             return true;
@@ -40,6 +67,7 @@ namespace SilentSuns.Menu
         public static void DiscardEdits()
         {
             Cancel();
+            if (editing) modes = savedModes;
             if (editing && Controls != null && beforeEdit != null)
                 Controls.LoadBindingOverridesFromJson(beforeEdit);
         }
@@ -73,12 +101,31 @@ namespace SilentSuns.Menu
             if (Controls != null)
                 return Controls;
             Controls = UnityEngine.Object.Instantiate(original);
+            // On a fresh profile right-click latches the object until the next click (TDD 3.3).
+            modes = savedModes = PlayerPrefs.GetInt(ModeKey, ModeBit("Physics Interact", false));
             string saved = PlayerPrefs.GetString(Key, "");
             if (!string.IsNullOrEmpty(saved))
             {
                 try
                 {
                     Controls.LoadBindingOverridesFromJson(saved);
+                    // Leave keys used by older profiles alone. Unset only newly introduced
+                    // defaults when a player's existing custom binding already uses that key.
+                    foreach (var slot in Editable())
+                    {
+                        var binding = slot.action.bindings[slot.index];
+                        if (binding.overridePath != null ||
+                            (binding.path != "<Keyboard>/f" && binding.path != "<Keyboard>/c" &&
+                             !IsController(slot.action,slot.index))) continue;
+                        foreach (var existing in Editable())
+                        {
+                            var user = existing.action.bindings[existing.index];
+                            if (user.overridePath == null || Normalize(user.overridePath) != Normalize(binding.path)
+                                || !ContextsOverlap(slot.action,slot.index,existing.action,existing.index)) continue;
+                            slot.action.ApplyBindingOverride(slot.index, "");
+                            break;
+                        }
+                    }
                 }
                 catch (Exception) { Debug.LogWarning("Saved controls could not be read. Using defaults."); }
             }
@@ -102,6 +149,7 @@ namespace SilentSuns.Menu
 
         public static string Label(InputAction action, int index)
         {
+            if (action.name == "Interact" && action.bindings[index].path == "<Mouse>/leftButton") return "INTERACT (ALTERNATE)";
             if (action.name == "Collect") return "COLLECT SAMPLE / CARRY DRILL";
             if (action.name == "Physics Interact") return "PICK UP / DROP";
             if (action.name == "Physics Rotate") return "ROTATE HELD OBJECT";
@@ -116,18 +164,20 @@ namespace SilentSuns.Menu
         {
             switch (action.name)
             {
-                case "Physics Interact": return "Pick up the object you are looking at. Press again to drop it.";
-                case "Collect": return "Take a surface sample or pick up the excavator. Press again to put the excavator down.";
-                case "Physics Rotate": return "Hold and move the mouse or right stick to turn the held object. The camera stays still.";
+                case "Physics Interact": return "Carry a loose object. Choose Hold or Tap to change how you drop it.";
+                case "Collect": return "Pick up samples or the drill. Set it down inside the yellow stakes to drill. Dock the loaded drill on the round pad and pull the red lever.";
+                case "Physics Rotate": return "Move the mouse or right stick to turn the held object. The camera stays still.";
                 case "Physics Extend": return "Move the held object closer or farther. Scroll for small steps, or hold a key or controller button.";
-                default: return "This binding applies both on foot and in ship. ESC cancels rebinding.";
+                case "Interact": return "Use a switch, enter a station or start a field test.";
+                case "Crouch": return "Crouch on foot. This key can also control descent in zero gravity.";
+                default: return "Select to rebind. ESC cancels. Resolve conflicting actions before applying.";
             }
         }
 
         public static string MovementContext(InputAction action, int index)
         {
             // PlayerMovement ignores vertical movement on foot and sprint in zero gravity.
-            if (action.name == "Collect" || action.name == "Sprint" || action.name == "Jump") return "ON FOOT";
+            if (action.name == "Collect" || action.name == "Sprint" || action.name == "Jump" || action.name == "Crouch") return "ON FOOT";
             if (action.name == "Roll" || action.name == "Reorient") return "IN SHIP";
             if (action.name == "Move")
                 return action.bindings[index].name == "up" || action.bindings[index].name == "down" ?
@@ -148,10 +198,13 @@ namespace SilentSuns.Menu
             switch (Normalize(path))
             {
                 case "<keyboard>/escape": case "<gamepad>/start": return "PAUSE MENU";
-                case "<gamepad>/buttoneast": return "MENU BACK";
+                // B is descend in free flight. Modal focus already consumes it as Back.
                 case "<keyboard>/f12": return "SCREENSHOT";
                 case "<keyboard>/f1": return "DEBUG GRAVITY TOGGLE";
-                case "<keyboard>/m": return "TRACKER MODE";
+                case "<keyboard>/j":
+                case "<gamepad>/select": return "PLAYER MANUAL";
+                case "<keyboard>/n": case "<gamepad>/dpad/left": return "FIELD MAP";
+                case "<keyboard>/m": case "<gamepad>/dpad/right": return "CHOOSE TASK";
                 default: return "";
             }
         }
@@ -221,7 +274,8 @@ namespace SilentSuns.Menu
         {
             Cancel();
             Controls?.RemoveAllBindingOverrides();
-            if (!editing) { PlayerPrefs.DeleteKey(Key); PlayerPrefs.Save(); }
+            modes = 0;
+            if (!editing) { SaveModes(); PlayerPrefs.DeleteKey(Key); PlayerPrefs.Save(); }
         }
 
         public static void ResetDevice(bool controller)
@@ -231,8 +285,11 @@ namespace SilentSuns.Menu
             foreach (var pair in Editable())
                 if (IsController(pair.action, pair.index) == controller)
                     pair.action.RemoveBindingOverride(pair.index);
+            modes &= controller ? 0xff : 0xff00;
+            if (!controller) modes |= ModeBit("Physics Interact", false);
             if (!editing)
             {
+                SaveModes();
                 PlayerPrefs.SetString(Key, Controls.SaveBindingOverridesAsJson());
                 PlayerPrefs.Save();
             }
@@ -242,6 +299,7 @@ namespace SilentSuns.Menu
         private static void ResetRuntime()
         {
             Controls = null;
+            modes = savedModes = 0;
             operation = null;
             ConsumedFrame = -1;
             editing = false;

@@ -32,9 +32,10 @@ public sealed class AcidExposure : MonoBehaviour
         surfaceY = surfaceHeight;
         lastContact = now;
         intensity = Mathf.Clamp01((float)(now - began) / 6f);
+        suit.SplashLens(.55f + .45f * intensity);
         if (now < nextTick) return;
         nextTick += Tick;
-        suit.TakeDamage(baseRate * (1 + 4 * intensity) * Tick);
+        ((IDamageable)suit).TakeDamage(baseRate * (1 + 4 * intensity) * Tick, "Acid exposure");
     }
 
     private void Update()

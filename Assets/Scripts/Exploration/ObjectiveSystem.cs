@@ -26,8 +26,9 @@ public class ObjectiveSystem : MonoBehaviour
         if (collectOnAwake) suspended = true;
         if (collectOnAwake)
             foreach (Objective objective in FindObjectsByType<Objective>())
-                Register(objective);
-                
+                if (objective.gameObject.scene == gameObject.scene)
+                    Register(objective);
+
     }
 
     private void Start()

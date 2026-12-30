@@ -40,7 +40,7 @@ public class MasterComputerSelector : MonoBehaviour, Interactable
         if (!station.UI.Ready) return;
         // An unread warning must be checked before returning to the other pages.
         station.SetScreen(station.UI.AlertBlocking ? 3 : ((int)station.UI.Page + 1) % 4);
-        rotarySwitch.SetState((int)station.UI.Page);
+        rotarySwitch.TurnByHand((int)station.UI.Page);
     }
 
     public void StopInteract() { }

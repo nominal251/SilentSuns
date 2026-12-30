@@ -31,20 +31,20 @@ public sealed class CabinBreaker
         {
             if (State == Phase.Tripped) State = Phase.Isolated;
             else if (State == Phase.Fitted) { State = Phase.Testing; remaining = .85f; }
-            else error = "Fit the replacement before switching on.";
+            else error = "Fit the new fuse first.";
         }
-        else if (!Isolated) error = "Live circuit. Switch MAIN off first.";
-        else if (State == Phase.Fitted) error = "Fuse fitted. Switch MAIN on.";
+        else if (!Isolated) error = "Live circuit. Switch MAIN off.";
+        else if (State == Phase.Fitted) error = "Switch MAIN on.";
         else if (part >= 1 && part <= 3)
         {
-            if (part != Circuit + 1) error = "That fuse is intact. Check " + Name + ".";
+            if (part != Circuit + 1) error = "Use the " + Name + " socket.";
             else if (State == Phase.Isolated) State = Phase.Empty;
             else if (State == Phase.Holding) State = Phase.Fitted;
             else error = "Take the " + Rating + " A spare first.";
         }
-        else if (State == Phase.Isolated) error = "Pull the burnt fuse first.";
-        else if (State == Phase.Holding) error = "Fit the spare in the empty socket.";
-        else if (part != (Rating == 5 ? 4 : 5)) error = "Wrong size. Use the " + Rating + " A spare.";
+        else if (State == Phase.Isolated) error = "Pull the blown fuse first.";
+        else if (State == Phase.Holding) error = "Fit the spare.";
+        else if (part != (Rating == 5 ? 4 : 5)) error = "Use the " + Rating + " A spare.";
         else State = Phase.Holding;
         Hint = error;
         return error == null;

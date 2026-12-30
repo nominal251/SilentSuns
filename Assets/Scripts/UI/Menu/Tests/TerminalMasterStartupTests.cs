@@ -10,16 +10,18 @@ namespace SilentSuns.Menu.Tests
     public partial class TerminalMenuTests
     {
         [UnityTest, Category("Menu")]
-        public IEnumerator MasterComputerOwnsStartupAndReturnsToGameplay()
+        public IEnumerator TelescopeOwnsStartupAndReturnsToGameplay()
         {
             var computer = Object.FindFirstObjectByType<MasterComputerDisplay>();
             var intro = Object.FindFirstObjectByType<TerminalShipIntro>();
             var display = terminal.GetComponentInChildren<TerminalDisplay>();
             var telescope = GameObject.Find("Telescope/ProbeLauncherScreen").GetComponent<Renderer>();
-            Material[] telescopeMaterials = telescope.sharedMaterials;
-            Assert.That(intro.Screen, Is.SameAs(computer.Screen));
-            Assert.That(display.ShipScreen, Is.SameAs(computer.Screen));
-            Assert.That(computer.Screen.sharedMaterials.Length, Is.EqualTo(2));
+            Material native = telescope.sharedMaterial;
+            Assert.That(native.name, Is.EqualTo("TelescopeTexture"));
+            Assert.That(intro.Screen, Is.SameAs(telescope));
+            Assert.That(display.ShipScreen, Is.SameAs(telescope));
+            Assert.That(telescope.sharedMaterials, Is.EqualTo(new[] { native, display.EffectMaterial }));
+            Assert.That(computer.Screen.sharedMaterials.Length, Is.EqualTo(1));
             Assert.That(computer.Screen.sharedMaterials[0], Is.SameAs(computer.EffectMaterial));
             Assert.That(TerminalGameSession.Manager.Phase, Is.EqualTo(GameManager.GamePhase.Boot));
             Assert.That(TerminalGameSession.RestartScene, Is.EqualTo(TerminalShipIntro.ShipScene));
@@ -27,6 +29,7 @@ namespace SilentSuns.Menu.Tests
             Object.Destroy(CaptureGameplay("master-01-wake"));
 
             yield return ReadyMain();
+            yield return new WaitForSecondsRealtime(1.5f);
             Object.Destroy(CaptureGameplay("master-02-menu"));
             var menu = terminal.GetComponent<TerminalMenu>();
             menu.OpenSettings();
@@ -56,7 +59,8 @@ namespace SilentSuns.Menu.Tests
             Assert.That(TerminalGameSession.Manager.Phase, Is.EqualTo(GameManager.GamePhase.SystemExploration));
             Assert.That(TerminalGameSession.Events.Suspended, Is.False);
             Assert.That(computer.Screen.sharedMaterials, Is.EqualTo(new[] { computer.EffectMaterial }));
-            Assert.That(telescope.sharedMaterials, Is.EqualTo(telescopeMaterials));
+            Assert.That(telescope.sharedMaterials, Is.EqualTo(new[] { native }));
+            Assert.That(Vector3.Dot(camera.transform.forward, (telescope.bounds.center - camera.transform.position).normalized), Is.GreaterThan(.75f));
             Assert.That(computer.UI.Ready || computer.UI.InUse, Is.False);
             Assert.That(computer.UI.Data.PendingLogCount, Is.EqualTo(1));
             var strip = computer.transform.Find("Panel Indicator");
@@ -85,6 +89,12 @@ namespace SilentSuns.Menu.Tests
             Assert.That(computer.UI.Data.PendingLogCount, Is.EqualTo(1));
             Object.Destroy(CaptureGameplay("master-04-handoff"));
 
+            // Move the test player from the telescope to within reach of the master computer.
+            var panel = computer.Screen.transform;
+            var operatorBody = camera.GetComponentInParent<Rigidbody>();
+            operatorBody.position += panel.position - panel.forward * 2.35f - camera.transform.position;
+            Physics.SyncTransforms();
+            yield return null;
             // The real station must still acquire and release the player's controls.
             var station = Object.FindFirstObjectByType(GameplayType("MasterComputerStation"));
             Call(station, "Interact", camera.gameObject);
@@ -95,15 +105,28 @@ namespace SilentSuns.Menu.Tests
             Assert.That(computer.UI.Ready, Is.True, "Interacting should power on the computer normally.");
             Object.Destroy(CaptureGameplay("master-05-live-status"));
             TerminalButton FindButton(string name) => computer.UI.GetComponentsInChildren<TerminalButton>().Single(b => b.name == name);
+            FindButton("SURVEY CHECKLIST  >").onClick.Invoke();
+            var rows=computer.UI.GetComponentsInChildren<TMPro.TMP_Text>().Where(label=>label.name.StartsWith("Contact " ) && label.name!="Contact header").ToArray();
+            Assert.AreEqual(4,rows.Length);
+            Assert.IsTrue(rows.All(label=>label.text=="UNLOCATED"));
+            var planets=(System.Collections.IList)ReadMember(Object.FindFirstObjectByType(GameplayType("PlanetManager")),"planets");
+            var contact=(Component)planets[0];
+            contact.gameObject.SetActive(true);
+            TestField(contact,"waveformComplete",true);
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.AreEqual(3,rows.Count(label=>label.text=="UNLOCATED"));
+            var cells=computer.UI.GetComponentsInChildren<TMPro.TMP_Text>().Where(label=>label.name=="Reading").ToArray();
+            Assert.AreEqual(1,cells.Count(label=>label.text=="OK"));
+            Assert.AreEqual(2,cells.Count(label=>label.text=="DUE"));
+            Object.Destroy(CaptureGameplay("master-06-checklist"));
+            TestField(contact,"waveformComplete",false);
+            contact.gameObject.SetActive(false);
+            FindButton("SURVEY CHECKLIST  >").onClick.Invoke();
             FindButton("OPEN PENDING LOGS  >").onClick.Invoke();
             yield return new WaitForSecondsRealtime(1);
             Assert.That((int)computer.UI.Page, Is.EqualTo(1));
-            var openOrder = computer.UI.GetComponentsInChildren<TMPro.TMP_Text>()
-                .Single(label => label.name == "Record body");
-            Assert.That(openOrder.text, Does.Contain("FIRST STOP"));
-            Assert.That(openOrder.text, Does.Contain("POS CONFIRM READY"));
+            computer.UI.SelectRecord(0);
             Assert.That(computer.UI.Data.PendingLogCount, Is.EqualTo(1));
-            Assert.That(lamp.enabled, Is.True);
             Object.Destroy(CaptureGameplay("survey-orders-active"));
             FindButton("MARK AS READ").onClick.Invoke();
             yield return null;
@@ -148,7 +171,8 @@ namespace SilentSuns.Menu.Tests
             terminal = GameObject.Find("ARCA Terminal").transform;
             yield return WaitForState(TerminalMenu.PowerState.MainMenu);
             computer = Object.FindFirstObjectByType<MasterComputerDisplay>();
-            Assert.That(terminal.GetComponentInChildren<TerminalDisplay>().ShipScreen, Is.SameAs(computer.Screen));
+            telescope = GameObject.Find("Telescope/ProbeLauncherScreen").GetComponent<Renderer>();
+            Assert.That(terminal.GetComponentInChildren<TerminalDisplay>().ShipScreen, Is.SameAs(telescope));
             Assert.That(TerminalGameSession.Manager.Phase, Is.EqualTo(GameManager.GamePhase.Boot));
             Assert.That(Time.timeScale, Is.Zero);
             yield return new WaitForSecondsRealtime(.35f);

@@ -36,7 +36,11 @@ public class Planet : MonoBehaviour
     public string surfaceScene;
     [Tooltip("Local name alongside this planet's orbital designation.")]
     public string surveyName;
+
+    [Header("Water test")]
+    [Tooltip("Actual pH filed in the survey. Acheron's springs are strongly acidic.")]
     [Range(0, 14)] public int waterPH = 2;
+    [Tooltip("Number of divisions accepted either side of the sample on the 1–100 test strip.")]
     [Range(0, 10)] public int waterTestTolerance = 2;
 
     // These observations belong to this visit, never to the planet prefab.
@@ -65,7 +69,7 @@ public class Planet : MonoBehaviour
     [Header("Objective Completion Trackers")]
     // OBJECTIVE COMPLETION TRACKERS
     public bool waveformComplete = false;
-    //public bool imageComplete = false;
+    public bool imageComplete;
     public bool compComplete = false;
     //public bool probeComplete = false;
 
@@ -77,15 +81,11 @@ public class Planet : MonoBehaviour
 
     private void Update()
     {
-        if (isAnomaly && waveformComplete && compComplete)
-        {
+        // Early contact must not establish a site before its three records are available.
+        bool surveyed = imageComplete && waveformComplete && compComplete;
+        landingReady = surveyed && isLandable;
+        if (isAnomaly && surveyed && enemy && !enemy.activeSelf)
             enemy.SetActive(true);
-        }
-
-        if (waveformComplete && compComplete)
-        {
-            landingReady = true;
-        }
     }
 
     public float Radius

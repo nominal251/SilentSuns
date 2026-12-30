@@ -41,7 +41,8 @@ namespace SilentSuns.Menu
         public int PendingLogCount => logs.Count - corruptedLogs.Count;
         public IReadOnlyList<MasterComputerRecord> Tools => tools;
         public bool CatalogReady => game != null && game.Phase == GameManager.GamePhase.SystemComplete && !game.CatalogSubmitted;
-        public bool NeedsRepair => RadiatorFault || (game && game.Resources && game.Resources.Breaker.Fault);
+        public bool GearFault => game && game.Resources && game.Resources.SectionDamaged(ResourceManager.HullSection.LandingGear);
+        public bool NeedsRepair => GearFault || RadiatorFault || (game && game.Resources && game.Resources.Breaker.Fault);
         public bool RadiatorFault => game && game.Resources && game.Resources.SectionDamaged(ResourceManager.HullSection.Radiators);
         public bool NeedsAttention(MasterComputerUI.ScreenPage page)
         {
@@ -175,6 +176,7 @@ namespace SilentSuns.Menu
             game.RunStarted += ResetRun;
             game.PhaseChanged += PhaseChanged;
             game.SystemSubmitted += CatalogSubmitted;
+            game.CryosleepEntered += ResolveTravelAlerts;
             game.Resources.ResourcesChanged += ResourcesChanged;
             game.Resources.HullChanged += HullChanged;
             HullChanged(game.Resources.HullPips, game.Resources.MaxHullPips);
@@ -265,6 +267,13 @@ namespace SilentSuns.Menu
             RaiseAlert("cryo-" + system, "CRYOCHAMBER AVAILABLE", "CATALOG ACCEPTED. USE THE CRYOCHAMBER TO CONTINUE TO THE NEXT SYSTEM. ONE NITROGEN CANISTER IS REQUIRED.");
         }
 
+        private void ResolveTravelAlerts(int system)
+        {
+            // These two prompts were actionable only before the chamber closed.
+            alerts.RemoveAll(a => a.id == "survey-" + system || a.id == "cryo-" + system);
+            Changed?.Invoke();
+        }
+
         private void ResetRun()
         {
             EndCorruption(corruptionOwner);
@@ -279,6 +288,7 @@ namespace SilentSuns.Menu
             game.RunStarted -= ResetRun;
             game.PhaseChanged -= PhaseChanged;
             game.SystemSubmitted -= CatalogSubmitted;
+            game.CryosleepEntered -= ResolveTravelAlerts;
             if (game.Resources != null)
             {
                 game.Resources.ResourcesChanged -= ResourcesChanged;

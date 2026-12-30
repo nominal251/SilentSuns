@@ -120,7 +120,7 @@ public class ExcavationDrillObjective : Objective
     {
         var key = TerminalBindings.Controls?.FindAction("Collect");
         var label = key != null && key.bindings.Count > 0 ? key.GetBindingDisplayString(0) : "E";
-        return label;
+        return (TerminalBindings.UsesTap("Collect", false) ? "" : "Hold ") + label;
     }
 
     public override string GetProgressText()

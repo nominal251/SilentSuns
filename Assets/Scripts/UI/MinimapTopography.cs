@@ -8,6 +8,9 @@ public sealed class MinimapTopography
     private const int GridSize = 81;
     private const int ImageSize = 320;
     private const int SamplesPerFrame = 256;
+    private static readonly Color32 MinorContour = new Color32(85, 137, 154, 138);
+    private static readonly Color32 MajorContour = new Color32(117, 176, 187, 190);
+    private static readonly Color32 SteepEdge = new Color32(177, 146, 106, 202);
     private readonly float radius, halfWidth, step, contourSpacing, scanHeight;
     private readonly int layers;
     private readonly RawImage image;
@@ -23,8 +26,8 @@ public sealed class MinimapTopography
     private bool hasMap;
     private Collider[] nearbyColliders;
 
-    public MinimapTopography(RectTransform parent, Sprite circle, Vector2 center, float plotRadius,
-        float worldRadius, LayerMask groundLayers, float heightInterval, float heightRange)
+    public MinimapTopography(RectTransform parent, Vector2 center, float plotRadius,
+        float worldRadius, LayerMask groundLayers, float heightInterval, float heightRange, Sprite maskSprite = null)
     {
         radius = Mathf.Max(1, worldRadius);
         halfWidth = radius * 1.5f;
@@ -33,7 +36,7 @@ public sealed class MinimapTopography
         scanHeight = Mathf.Max(10, heightRange);
         layers = groundLayers & ~LayerMask.GetMask("UI", "2DScreen", "Ignore Raycast");
 
-        // The square height image rotates inside a circular window, just like the markers.
+        // The terrain turns under a fixed chart frame as the player changes heading.
         var window = new GameObject("Topography window", typeof(RectTransform), typeof(Image), typeof(Mask));
         window.transform.SetParent(parent, false);
         window.layer = parent.gameObject.layer;
@@ -42,7 +45,7 @@ public sealed class MinimapTopography
         rect.anchoredPosition = center;
         rect.sizeDelta = Vector2.one * plotRadius * 2;
         var maskImage = window.GetComponent<Image>();
-        maskImage.sprite = circle;
+        maskImage.sprite = maskSprite;
         maskImage.raycastTarget = false;
         window.GetComponent<Mask>().showMaskGraphic = false;
         image = new GameObject("Ground contours", typeof(RawImage)).GetComponent<RawImage>();
@@ -50,6 +53,7 @@ public sealed class MinimapTopography
         image.gameObject.layer = parent.gameObject.layer;
         image.rectTransform.sizeDelta = Vector2.one * plotRadius * 3;
         image.raycastTarget = false;
+        image.enabled = false;
         texture = new Texture2D(ImageSize, ImageSize, TextureFormat.RGBA32, false)
         {
             name = "Local ground heights", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
@@ -61,15 +65,15 @@ public sealed class MinimapTopography
 
     public void Update(Vector3 position, float heading)
     {
-        if (nextSample < 0 && (!hasMap || Time.unscaledTime >= nextRefresh ||
-            Vector3.Distance(position, drawnCenter) > radius * .1f))
-            BeginScan(position);
-        // Do not leave an old patch visible after teleporting to another part of the level.
-        if (Vector3.Distance(position, hasMap ? drawnCenter : scanCenter) > radius * 2)
+        float displacement = Vector3.Distance(position, hasMap ? drawnCenter : scanCenter);
+        // After a teleport, follow the new scan instead of restarting it against stale ground every frame.
+        if (displacement > radius * 2)
         {
-            image.enabled = false;
+            hasMap = image.enabled = false;
             BeginScan(position);
         }
+        else if (nextSample < 0 && (!hasMap || Time.unscaledTime >= nextRefresh || displacement > radius * .1f))
+            BeginScan(position);
         if (nextSample >= 0)
         {
             // Spread physics checks over several frames. Turning only rotates the cached picture.
@@ -163,11 +167,11 @@ public sealed class MinimapTopography
                 Mathf.Max(Mathf.Abs(c - d), Mathf.Abs(d - a))) / step;
             bool steep = slope > 1f;
             Vector2 origin = new Vector2(x, z) * pixelStep - Vector2.one * .5f;
-            // A faint fill separates height bands; amber edges call out sharp changes in ground height.
+            // Keep the shaded bands faint on the dark tube so the compass and markers stay clear.
             byte shade = (byte)(18 + Mathf.PingPong(Mathf.Floor((a + b + c + d) / 4 / contourSpacing), 4) * 3);
             for (int py = Mathf.Max(0, Mathf.CeilToInt(origin.y)); py <= Mathf.Min(ImageSize - 1, Mathf.FloorToInt(origin.y + pixelStep)); py++)
             for (int px = Mathf.Max(0, Mathf.CeilToInt(origin.x)); px <= Mathf.Min(ImageSize - 1, Mathf.FloorToInt(origin.x + pixelStep)); px++)
-                if (pixels[py * ImageSize + px].a == 0) pixels[py * ImageSize + px] = new Color32(130, 142, 120, shade);
+                if (pixels[py * ImageSize + px].a == 0) pixels[py * ImageSize + px] = new Color32(48, 90, 113, shade);
 
             // Joining a block's roof to the ground makes rounded, nested "hill" lines.
             // Draw that block from its collider below instead of inventing a slope between samples.
@@ -175,9 +179,11 @@ public sealed class MinimapTopography
                 boxesAtSamples[(z + 1) * GridSize + x] != null || boxesAtSamples[(z + 1) * GridSize + x + 1] != null)
                 continue;
 
-            float first = Mathf.Ceil(low / contourSpacing) * contourSpacing;
+            // AddCrossing assigns samples exactly on a contour to the upper band.
+            // Include the high edge so a line on a grid boundary doesn't disappear.
+            float first = (Mathf.Floor(low / contourSpacing) + 1) * contourSpacing;
             float interval = Mathf.Max(contourSpacing, Mathf.Ceil((high - low) / (32 * contourSpacing)) * contourSpacing);
-            for (float height = first; height < high; height += interval)
+            for (float height = first; height <= high; height += interval)
             {
                 int count = 0;
                 AddCrossing(a, b, height, origin, origin + Vector2.right * pixelStep, ref count);
@@ -185,7 +191,14 @@ public sealed class MinimapTopography
                 AddCrossing(c, d, height, origin + Vector2.one * pixelStep, origin + Vector2.up * pixelStep, ref count);
                 AddCrossing(d, a, height, origin + Vector2.up * pixelStep, origin, ref count);
                 bool major = Mathf.RoundToInt(height / contourSpacing) % 5 == 0;
-                Color32 color = steep ? new Color32(186, 143, 75, 190) : new Color32(166, 175, 139, (byte)(major ? 160 : 95));
+                Color32 color = steep ? SteepEdge : major ? MajorContour : MinorContour;
+                // In a saddle, use the measured heights to decide which opposite corners connect.
+                if (count == 4 && (a - height) * (c - height) < (b - height) * (d - height))
+                {
+                    DrawLine(crossings[0], crossings[3], color);
+                    DrawLine(crossings[1], crossings[2], color);
+                    continue;
+                }
                 for (int i = 0; i + 1 < count; i += 2) DrawLine(crossings[i], crossings[i + 1], color);
             }
         }
@@ -225,7 +238,7 @@ public sealed class MinimapTopography
                     // Look just inside the edge. Hidden blocks should not show through a roof above them.
                     Vector3 inward = new Vector3(center.x - point.x, 0, center.z - point.z).normalized * .01f;
                     SampleSurface(point + inward, out var visibleBox);
-                    if (visibleBox == box) DrawLine(pixel, pixel, new Color32(186, 143, 75, 190));
+                    if (visibleBox == box) DrawLine(pixel, pixel, SteepEdge);
                 }
             }
         }

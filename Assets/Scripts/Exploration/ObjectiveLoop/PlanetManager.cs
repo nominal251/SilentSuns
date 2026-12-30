@@ -1,12 +1,19 @@
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
+using SilentSuns.Menu;
 
 public class PlanetManager : MonoBehaviour
 {
     public int currentSystem = 1;
 
     public bool currentSystemLanderComplete = false;
+
+    [Header("Telescope")]
+    [SerializeField, Min(.5f)] private float _exposureSeconds = 5f;
+    private float _exposure;
+    public float ImageProgress => CurrentPlanet && CurrentPlanet.imageComplete ? 1f : _exposure;
+    public event System.Action<Planet> ImageFiled;
 
     public bool debugMode = false;
     public GameObject debugText;
@@ -44,6 +51,31 @@ public class PlanetManager : MonoBehaviour
         }
     }
 
+    private IEnumerable<SurveyReceipt.Contact> Discoveries() => SurveyReceiptData.Read(currentSystem, planets);
+
+    private bool HasDrill() => SceneSwap.OnSurface && FindAnyObjectByType<CoreReturnStation>()!=null;
+
+    private string Location()
+    {
+        if (!SceneSwap.OnSurface) return "Arcadia";
+        var planet = Planet.ForSurface(SceneSwap.SurfaceScene.name);
+        return planet ? SurveyReceiptData.DisplayName(planet) : "Surface";
+    }
+
+    private void OnEnable()
+    {
+        FlightManual.LiveContacts = Discoveries;
+        FlightManual.DrillAvailable = HasDrill;
+        TerminalFailure.SiteName = Location;
+    }
+
+    private void OnDisable()
+    {
+        if (FlightManual.DrillAvailable == HasDrill) FlightManual.DrillAvailable = null;
+        if (FlightManual.LiveContacts == Discoveries) FlightManual.LiveContacts = null;
+        if (TerminalFailure.SiteName == Location) TerminalFailure.SiteName = null;
+    }
+
     void Awake()
     {
         allPlanets.Clear();
@@ -76,9 +108,24 @@ public class PlanetManager : MonoBehaviour
 
     void Update()
     {
+        if (TerminalPause.BlocksGameplayInput || TerminalShipIntro.IsActive || !SceneSwap.IsIdle) return;
+        ExposeImage(Time.deltaTime);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         var keyboard = UnityEngine.InputSystem.Keyboard.current;
         if (keyboard != null && keyboard.f10Key.wasPressedThisFrame)
             DebugCompleteSystem();
+#endif
+    }
+
+    // Acquiring orbit opens the shutter. Leaving orbit discards just the unfinished exposure.
+    private void ExposeImage(float seconds)
+    {
+        var planet = CurrentPlanet;
+        if (!planet || !planet.gameObject.activeInHierarchy || planet.imageComplete) return;
+        _exposure = Mathf.MoveTowards(_exposure, 1f, seconds / Mathf.Max(.5f, _exposureSeconds));
+        if (_exposure < 1f) return;
+        planet.imageComplete = true;
+        ImageFiled?.Invoke(planet);
     }
 
     // Refill the public list with only the current system's planets
@@ -105,6 +152,7 @@ public class PlanetManager : MonoBehaviour
         {
             planet.waveformComplete = false;
             planet.compComplete = false;
+            planet.imageComplete = false;
             planet.landingReady = false;
 
             if (planet.enemy != null)
@@ -122,6 +170,7 @@ public class PlanetManager : MonoBehaviour
 
     public void SetCurrentPlanet(Planet planet)
     {
+        if (CurrentPlanet != planet) _exposure = 0;
         CurrentPlanet = planet;
 
         objText.GetComponent<TMP_Text>().text = "ORBT: " + planet.name;
@@ -141,6 +190,7 @@ public class PlanetManager : MonoBehaviour
 
     public void ClearCurrentPlanet()
     {
+        _exposure = 0;
         CurrentPlanet = null;
 
         objText.GetComponent<TMP_Text>().text = "ORBT: N/A";
@@ -153,13 +203,17 @@ public class PlanetManager : MonoBehaviour
         }
     }
 
+    public bool DebugSurveyUsed { get; private set; }
+
     public void DebugCompleteSystem()
     {
+        DebugSurveyUsed = true;
         foreach (Planet planet in planets)
         {
             planet.gameObject.SetActive(true);   // discover planet
             planet.waveformComplete = true;
             planet.compComplete = true;
+            planet.imageComplete = true;
         }
 
         currentSystemLanderComplete = true;

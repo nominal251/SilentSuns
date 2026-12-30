@@ -13,6 +13,10 @@ namespace SilentSuns.Menu
         public static float Music => Mathf.Clamp01(Value("SilentSuns.Audio.Music", .65f));
         public static float MouseSensitivity => Mathf.Clamp(Value("SilentSuns.Input.MouseSensitivity", 1), .1f, 3);
         public static bool ReducedMotion => Value("SilentSuns.Menu.ReduceMotion", 0, true) == 1;
+        public static bool SoundCaptions => Read("SoundCaptions",0,0,1) > 0;
+        public static float CaptionScale => Read("CaptionScale",1,1,1.6f);
+        public static bool PatternCues => Read("PatternCues",0,0,1) > 0;
+        public static bool SteadyLights => ReducedMotion || Read("SteadyLights",0,0,1) > 0;
         public static bool PlayBoot => Value("SilentSuns.Menu.PlayBoot", 1, true) == 1;
         public static float InterfaceVolume => Read("Interface", .65f, 0, 1);
         public static float Brightness => Read("Brightness", 0, -.6f, .6f);
@@ -25,6 +29,8 @@ namespace SilentSuns.Menu
         public static float CursorSize => Read("CursorSize", 1, .75f, 2);
         public static bool DarkCursor => Read("DarkCursor", 0, 0, 1) > 0;
         public static bool CursorOutline => Read("CursorOutline", 1, 0, 1) > 0;
+        public static bool DisableBlur => Read("DisableBlur", 0, 0, 1) > 0;
+        public static bool InvertHorizontal => Read("InvertHorizontal", 0, 0, 1) > 0;
         public static bool InvertLook => Read("InvertLook", 0, 0, 1) > 0;
         public static bool MuteUnfocused => Read("MuteUnfocused", 0, 0, 1) > 0;
         public static event System.Action Changed;
@@ -63,7 +69,7 @@ namespace SilentSuns.Menu
                 case "SafeArea": return .03f;
                 case "FrameCap": return 120;
                 case "Contrast": case "TextScale": case "CRTIntensity": case "ControllerSensitivity":
-                case "CursorSize": case "CursorOutline": case "VSync": return 1;
+                case "CaptionScale": case "CursorSize": case "CursorOutline": case "VSync": return 1;
                 default: return 0;
             }
         }

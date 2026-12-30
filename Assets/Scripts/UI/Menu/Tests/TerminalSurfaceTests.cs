@@ -14,6 +14,7 @@ namespace SilentSuns.Menu.Tests
     {
         private static Component SurfacePlayer() => (Component)Object.FindFirstObjectByType(GameplayType("PlayerMovement"));
         private static Component SurfaceMap() => (Component)Object.FindFirstObjectByType(GameplayType("Minimap"));
+        private static GameObject ChartRoot(Component map) => (GameObject)ReadMember(map, "displayRoot");
         private static float SuitRange(Component player) => (float)ReadMember(player, "OxygenRemaining");
         private static void HoldPlayer(Component player)
         {
@@ -53,6 +54,192 @@ namespace SilentSuns.Menu.Tests
             HoldPlayer(SurfacePlayer());
         }
 
+        [UnityTest]
+        public IEnumerator CloseConsoleHidesOnlyTheCapsuleForThePlayerCamera()
+        {
+            yield return LoadSurface("AcidSprings");
+            var station=(Component)Object.FindAnyObjectByType(GameplayType("PHAnalysisMinigame"));
+            var manager=(Component)ReadMember(station,"minigameManager");
+            var player=(Component)ReadMember(station,"playerMovement");
+            var cam=Camera.main;
+            var capsule=(Renderer)ReadMember(player,"playerBodyRenderer");
+            Assert.That(capsule,Is.Not.Null);
+            Call(station,"SetPaused",false);
+            Call(station,"TriggerObjectiveStart");
+            Call(manager,"StartMinigame",station);
+            Assert.That((bool)ReadMember(player,"inMinigame"),Is.True);
+            var config=player.GetType().GetField("hideBodyNearConsoleCamera",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            var before=player.GetType().GetMethod("BeforeView",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            var after=player.GetType().GetMethod("AfterView",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance);
+            void Draw(bool hidden)
+            {
+                object[] args={default(UnityEngine.Rendering.ScriptableRenderContext),cam};
+                before.Invoke(player,args);
+                Assert.That(capsule.forceRenderingOff,Is.EqualTo(hidden));
+                Assert.That(GameObject.Find("Visor lens").GetComponent<Renderer>().forceRenderingOff,Is.False);
+                Assert.That(capsule.GetComponent<Collider>().enabled,Is.True);
+                after.Invoke(player,args);
+                Assert.That(capsule.forceRenderingOff,Is.False);
+            }
+            var rigidbody=player.GetComponent<Rigidbody>();
+            Vector3 seated=cam.transform.position;
+            Quaternion facing=cam.transform.rotation;
+            // Reproduce parking the suit beside the station before its camera takes over.
+            Vector3 nextCenter=seated + cam.transform.forward*.59f + cam.transform.right*.36f;
+            rigidbody.position += nextCenter-capsule.bounds.center;
+            player.transform.position=rigidbody.position;
+            cam.transform.SetPositionAndRotation(seated,facing);
+            Physics.SyncTransforms();
+            var nativeTarget=cam.targetTexture;
+            var target=RenderTexture.GetTemporary(1920,1080,24);
+            float nativeAspect=cam.aspect;
+            cam.targetTexture=target; cam.aspect=16f/9f;
+            yield return null;
+            yield return null;
+            config.SetValue(player,false);
+            Object.Destroy(CaptureGameplay("PH-with-capsule"));
+            config.SetValue(player,true);
+            Object.Destroy(CaptureGameplay("PH-clear-view"));
+            cam.targetTexture=nativeTarget; cam.aspect=nativeAspect;
+            RenderTexture.ReleaseTemporary(target);
+            cam.transform.position=capsule.bounds.center;
+            Draw(true);
+            config.SetValue(player,false);
+            Draw(false);
+            config.SetValue(player,true);
+            cam.transform.position+=Vector3.right*4;
+            Draw(false);
+            Call(station,"EndMinigame");
+            Draw(false);
+        }
+
+        [UnityTest, Category("Menu"), Category("Surface")]
+        public IEnumerator PHStationGivesRetryFeedbackAndReturnsControlOnMatch()
+        {
+            yield return LoadSurface("AcidSprings");
+            var station = (Component)Object.FindAnyObjectByType(GameplayType("PHAnalysisMinigame"));
+            var manager = (Component)ReadMember(station, "minigameManager");
+            var player = (Component)ReadMember(station, "playerMovement");
+            var view = ((GameObject)ReadMember(station, "camera")).transform;
+            var start = view.localPosition;
+            var rotation = view.localRotation;
+            Call(station, "SetPaused", false);
+            Call(station, "TriggerObjectiveStart");
+            Call(manager, "StartMinigame", station);
+            yield return null;
+            var bar = (GameObject)ReadMember(station, "phBar");
+            var scale = bar.GetComponentInChildren<Slider>();
+            var submit = bar.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.name == "Record reading");
+            Assert.That(scale.minValue, Is.EqualTo(1));
+            Assert.That(scale.maxValue, Is.EqualTo(100));
+            Assert.That(scale.wholeNumbers, Is.True);
+            Assert.That((int)ReadMember(station, "color"), Is.EqualTo(2));
+            Assert.That((int)ReadMember(station, "target"), Is.EqualTo(15));
+            MoveTestStrip(scale, 12, Camera.main);
+            TapInstrumentKey(submit);
+            Assert.That(((TMP_Text)ReadMember(station, "reading")).text, Is.EqualTo("TRY A HIGHER pH"));
+            Assert.That((bool)ReadMember(station, "IsComplete"), Is.False);
+            MoveTestStrip(scale, 18, Camera.main);
+            TapInstrumentKey(submit);
+            Assert.That(((TMP_Text)ReadMember(station, "reading")).text, Is.EqualTo("TRY A LOWER pH"));
+            Assert.That((bool)ReadMember(station, "IsComplete"), Is.False);
+            MoveTestStrip(scale, 17, Camera.main);
+            TapInstrumentKey(submit);
+            Assert.That((bool)ReadMember(station, "IsComplete"), Is.True);
+            Assert.That((bool)ReadMember(player, "inMinigame"), Is.True);
+            Object.Destroy(CaptureGameplay("Acidity-filed"));
+            yield return new WaitForSecondsRealtime(.9f);
+            Assert.That((bool)ReadMember(player, "inMinigame"), Is.False);
+            Assert.That(view.localPosition, Is.EqualTo(start));
+            Assert.That(Quaternion.Angle(view.localRotation, rotation), Is.LessThan(.01f));
+        }
+
+        [UnityTest, Category("Menu"), Category("Surface")]
+        public IEnumerator PHStripContainsEveryPlanetSample()
+        {
+            yield return LoadSurface("AcidSprings");
+            var station = ScreenPart("PHAnalysisMinigame");
+            var manager = ReadMember(station, "minigameManager");
+            Call(station, "SetPaused", false);
+            Call(station, "TriggerObjectiveStart");
+            Call(manager, "StartMinigame", station);
+            var planet = (Component)ReadMember(station, "planet");
+            var water = planet.GetType().GetField("waterPH");
+            var initial = water.GetValue(planet);
+            var bar = (GameObject)ReadMember(station, "phBar");
+            var scale = bar.GetComponentInChildren<Slider>();
+            var strip = (Texture2D)ReadMember(station, "spectrum");
+            var sample = (Image)ReadMember(station, "colorImage");
+            var preview = (Image)ReadMember(station, "preview");
+            try
+            {
+                for (int ph = 0; ph <= 14; ++ph)
+                {
+                    Call(manager, "EndCurrentMinigame");
+                    water.SetValue(planet, ph);
+                    Call(manager, "StartMinigame", station);
+                    var target = (int)ReadMember(station, "target");
+                    Assert.That(target, Is.InRange(1,100));
+                    scale.value = target;
+                    yield return null;
+                    Assert.AreEqual(ph, ReadMember(station, "color"));
+                    Assert.AreEqual((Color32)sample.color, (Color32)strip.GetPixel(target - 1, 0), $"pH {ph}");
+                    Assert.AreEqual((Color32)sample.color, (Color32)preview.color, $"Preview at pH {ph}");
+                    if (ph == 2) Object.Destroy(CaptureGameplay("Acidity-match"));
+                }
+
+                // At the lower edge of Acheron's tolerance, file the reference pH,
+                // just as the companion retry test does at the upper edge.
+                Call(manager, "EndCurrentMinigame");
+                water.SetValue(planet, 2);
+                Call(manager, "StartMinigame", station);
+                yield return null;
+                Assert.AreEqual(100, scale.value);
+                MoveTestStrip(scale, 1, Camera.main);
+                MoveTestStrip(scale, 13, Camera.main);
+                TapInstrumentKey(bar.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.name == "Record reading"));
+                Assert.IsTrue((bool)ReadMember(station, "IsComplete"));
+                Assert.AreEqual(2, ReadMember(planet, "measuredWaterPH"));
+                yield return new WaitForSecondsRealtime(.9f);
+            }
+            finally
+            {
+                water.SetValue(planet, initial);
+                Call(manager, "EndCurrentMinigame");
+            }
+        }
+
+        [UnityTest, Category("Menu"), Category("Surface")]
+        public IEnumerator PHStationHonorsPlanetCalibration()
+        {
+            yield return LoadSurface("AcidSprings");
+            var station = ScreenPart("PHAnalysisMinigame");
+            var manager = ReadMember(station, "minigameManager");
+            Call(station, "SetPaused", false);
+            Call(station, "TriggerObjectiveStart");
+            Call(manager, "StartMinigame", station);
+            var planet = (Component)ReadMember(station, "planet");
+            Assert.That(planet, Is.Not.Null);
+            Call(manager, "EndCurrentMinigame");
+            planet.GetType().GetField("waterPH").SetValue(planet, 12);
+            planet.GetType().GetField("waterTestTolerance").SetValue(planet, 1);
+            Call(manager, "StartMinigame", station);
+            yield return null;
+            var bar = (GameObject)ReadMember(station, "phBar");
+            var scale = bar.GetComponentInChildren<Slider>();
+            var record = bar.GetComponentsInChildren<UnityEngine.UI.Button>().Single(b => b.name == "Record reading");
+            Assert.That((int)ReadMember(station, "target"), Is.EqualTo(86));
+            scale.value = 84;
+            TapInstrumentKey(record);
+            Assert.That((bool)ReadMember(station, "IsComplete"), Is.False);
+            Assert.That(ReadMember(planet, "measuredWaterPH"), Is.Null);
+            scale.value = 85;
+            TapInstrumentKey(record);
+            Assert.That((bool)ReadMember(station, "IsComplete"), Is.True);
+            Assert.That(ReadMember(planet, "measuredWaterPH"), Is.EqualTo(12));
+            yield return new WaitForSecondsRealtime(.9f);
+        }
+
         [UnityTest, Category("Menu"), Category("Surface")]
         public IEnumerator MinimapStaysOutOfBootAndShipMenus()
         {
@@ -87,10 +274,26 @@ namespace SilentSuns.Menu.Tests
             GamePreferences.SetOption("SafeArea", .12f);
             yield return null;
             var image = (RawImage)ReadMember(map, "mapImage");
-            Assert.That(image.texture, Is.Null, "Ground contours use their own masked image, not an overhead camera.");
+            var canvas = map.GetComponent<Canvas>();
+            Assert.AreEqual(RenderMode.WorldSpace, canvas.renderMode);
+            Assert.AreSame(Camera.main, canvas.worldCamera);
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                Assert.IsInstanceOf<RenderTexture>(image.texture);
+                Assert.AreSame(image.texture, ((Camera)ReadMember(map, "feed")).targetTexture);
+            }
             var corners = new Vector3[4];
             image.rectTransform.GetWorldCorners(corners);
-            Assert.That(corners.All(c => c.x >= 0 && c.x <= Screen.width && c.y >= 0 && c.y <= Screen.height), Is.True);
+            Assert.IsTrue(corners.All(c => Camera.main.WorldToViewportPoint(c).y < .22f),
+                "The hand unit must sit below the sight line when looking ahead.");
+            TestField(SurfacePlayer(), "cameraXRotation", 38f);
+            Camera.main.transform.localRotation = Quaternion.Euler(38,0,0);
+            yield return null;
+            yield return null;
+            image.rectTransform.GetWorldCorners(corners);
+            var projected = corners.Select(c => Camera.main.WorldToViewportPoint(c));
+            Assert.IsTrue(projected.All(c => c.x >= .10f && c.x < .55f && c.y >= .17f && c.y < .82f &&
+                c.z > Camera.main.nearClipPlane), "The glass must clear the visor, reticle and near plane.");
             Object.Destroy(CaptureGameplay("surface-minimap"));
             var pause = Object.FindFirstObjectByType<TerminalPause>();
             pause.Pause();
@@ -104,6 +307,7 @@ namespace SilentSuns.Menu.Tests
             var slider = TerminalModal.Current.GetComponentsInChildren<Slider>().First();
             yield return DragModalSlider(slider);
             Assert.That(map.GetComponent<Canvas>().enabled, Is.False);
+            if (map.transform.Find("Field receiver")) Assert.IsFalse(map.transform.Find("Field receiver").gameObject.activeInHierarchy);
             Object.Destroy(CaptureGameplay("surface-calibration"));
             TerminalModal.Current.Close();
             Object.FindFirstObjectByType<TerminalSettings>().DiscardChanges();
@@ -111,6 +315,30 @@ namespace SilentSuns.Menu.Tests
             pause.Resume();
             yield return new WaitForSecondsRealtime(.4f);
             Assert.That(map.GetComponent<Canvas>().enabled, Is.True);
+        }
+
+        [UnityTest, Category("Menu"), Category("Surface")]
+        public IEnumerator FieldMapStowsAndWakesWithoutStealingMovement()
+        {
+            yield return LoadSurface();
+            var map = SurfaceMap();
+            yield return Press(UnityEngine.InputSystem.Key.N);
+            yield return new WaitForSeconds(.3f);
+            Assert.IsFalse((bool)ReadMember(map, "Raised"));
+            Assert.IsFalse(map.GetComponent<Canvas>().enabled);
+            var feed = (Camera)ReadMember(map, "feed");
+            if (feed) Assert.IsFalse(feed.enabled);
+            Assert.IsFalse(TerminalToolInput.BlocksInput);
+            yield return Press(UnityEngine.InputSystem.Key.M);
+            Assert.IsTrue((bool)ReadMember(map, "TrackerOpen"));
+            Assert.IsTrue((bool)ReadMember(map, "Raised"));
+            Call(map, "SetSignalLost", true);
+            yield return null;
+            Assert.IsFalse((bool)ReadMember(map, "TrackerOpen"));
+            Assert.IsFalse(ChartRoot(map).activeSelf);
+            Call(map, "SetSignalLost", false);
+            yield return null;
+            Assert.IsTrue(ChartRoot(map).activeSelf);
         }
 
         [UnityTest, Category("Menu"), Category("Surface")]
@@ -123,6 +351,12 @@ namespace SilentSuns.Menu.Tests
             player.transform.rotation = Quaternion.identity;
             var system = (Component)Object.FindFirstObjectByType(GameplayType("ObjectiveSystem"));
             var objectives = SurveyObjectives(system);
+            foreach (var objective in objectives)
+            {
+                var body = objective.GetComponent<Rigidbody>();
+                if (body != null) body.isKinematic = true;
+                objective.transform.position = player.transform.position + Vector3.back * 80;
+            }
             objectives[0].transform.position = player.transform.position + new Vector3(100, 0, 100);
             objectives[1].transform.position = player.transform.position + Vector3.forward * 12;
             var map = SurfaceMap();
@@ -131,8 +365,8 @@ namespace SilentSuns.Menu.Tests
             Call(map, "SetSources", player, system, destination.transform);
             yield return null;
             yield return null;
-            var markers = map.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("ObjectiveIcon_")).ToArray();
-            Assert.That(markers.Length, Is.EqualTo(2));
+            var markers = ChartRoot(map).GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("ObjectiveIcon_")).ToArray();
+            Assert.That(markers.Length, Is.EqualTo(objectives.Length));
             Assert.That(markers.All(i => Vector2.Distance(i.rectTransform.anchoredPosition, new Vector2(0, 10)) <= 164.01f), Is.True);
             var far = markers.OrderByDescending(i => i.rectTransform.anchoredPosition.x).First();
             Assert.That(far.rectTransform.anchoredPosition.x, Is.GreaterThan(40));
@@ -141,13 +375,14 @@ namespace SilentSuns.Menu.Tests
             Assert.That(returnDistance.text, Is.EqualTo("REFILL 90M"));
             Assert.That(returnDistance.transform.parent, Is.SameAs(((Image)ReadMember(map, "returnImage")).transform.parent));
             var firstDistancePosition = returnDistance.rectTransform.anchoredPosition;
-            foreach (var compass in map.GetComponentsInChildren<TMP_Text>().Where(t => t.name.StartsWith("Compass ")))
+            foreach (var compass in ChartRoot(map).GetComponentsInChildren<TMP_Text>().Where(t => t.name.StartsWith("Compass ")))
             {
                 compass.ForceMeshUpdate();
                 var glyph = compass.textInfo.characterInfo[0];
                 Vector3 visibleCenter = (glyph.vertex_BL.position + glyph.vertex_TR.position) * .5f;
                 Assert.That(visibleCenter.magnitude, Is.LessThan(.1f), compass.name + " must center the visible letter on its bearing.");
             }
+            Assert.AreEqual("HDG 000 N", ((TMP_Text)ReadMember(map,"bearingReadout")).text);
             Object.Destroy(CaptureGameplay("navigation-north-aligned"));
             player.transform.rotation = Quaternion.Euler(0, 90, 0);
             yield return new WaitForSecondsRealtime(.7f);
@@ -155,9 +390,10 @@ namespace SilentSuns.Menu.Tests
             Assert.That(Vector2.Distance(returnDistance.rectTransform.anchoredPosition, firstDistancePosition), Is.GreaterThan(20),
                 "The refill distance should follow its map marker when turning.");
             Assert.That(Vector2.Distance(returnDistance.rectTransform.anchoredPosition, new Vector2(0, 10)), Is.LessThan(180));
-            var north = map.GetComponentsInChildren<TMP_Text>().First(t => t.name == "Compass N");
+            var north = ChartRoot(map).GetComponentsInChildren<TMP_Text>().First(t => t.name == "Compass N");
             Assert.That(north.rectTransform.anchoredPosition.x, Is.LessThan(-160));
             Assert.That(objectives.All(o => !(bool)ReadMember(o, "IsComplete")), Is.True);
+            Assert.AreEqual("HDG 090 E", ((TMP_Text)ReadMember(map,"bearingReadout")).text);
             Object.Destroy(CaptureGameplay("navigation-objectives"));
             Object.Destroy(destination);
         }
@@ -186,7 +422,7 @@ namespace SilentSuns.Menu.Tests
             }
             yield return null;
             yield return null;
-            var markers = map.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("ObjectiveIcon_")).ToArray();
+            var markers = ChartRoot(map).GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("ObjectiveIcon_")).ToArray();
             Assert.That(markers.Any(i => i.sprite == (Sprite)ReadMember(map, "diamond") && i.color.r > .8f && i.color.g < .3f), Is.True);
             Assert.That(markers.Any(i => i.sprite == (Sprite)ReadMember(map, "signal")), Is.True);
             Assert.That(objectives.All(o => !(bool)ReadMember(o, "IsComplete")), Is.True);
@@ -195,14 +431,14 @@ namespace SilentSuns.Menu.Tests
             yield return null;
             var star = (Sprite)ReadMember(map, "star");
             Assert.That(markers.All(i => i.sprite == star && i.color.g > .6f), Is.True);
-            Assert.That(map.GetComponentsInChildren<Image>().Any(i => i.name.StartsWith("Legend ")), Is.False);
-            Assert.That(map.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "OBJECTIVE"), Is.True,
+            Assert.That(ChartRoot(map).GetComponentsInChildren<Image>().Any(i => i.name.StartsWith("Legend ")), Is.False);
+            Assert.That(ChartRoot(map).GetComponentsInChildren<TMP_Text>().Any(t => t.text == "OBJECTIVE"), Is.True,
                 "Identify the nearest marker directly without a permanent legend.");
             Object.Destroy(CaptureGameplay("navigation-objective-stars"));
         }
 
         [UnityTest, Category("Menu"), Category("Surface")]
-        public IEnumerator NearbyNavigationSymbolsStaySeparateAndPointToTheirRealPositions()
+        public IEnumerator NearbyNavigationSymbolsKeepTheirWorldPositions()
         {
             yield return LoadSurface();
             var player = SurfacePlayer();
@@ -210,28 +446,29 @@ namespace SilentSuns.Menu.Tests
             player.transform.rotation = Quaternion.identity;
             var system = (Component)Object.FindFirstObjectByType(GameplayType("ObjectiveSystem"));
             var objectives = SurveyObjectives(system);
-            foreach (var objective in objectives) objective.transform.position = player.transform.position;
+            foreach (var objective in objectives)
+            {
+                var body = objective.GetComponent<Rigidbody>();
+                if (body != null) body.isKinematic = true;
+                objective.transform.position = player.transform.position;
+            }
             var destination = new GameObject("Shared objective and refill location");
             destination.transform.position = player.transform.position;
             var map = SurfaceMap();
             Call(map, "SetSources", player, system, destination.transform);
             yield return new WaitForSecondsRealtime(.7f);
-            var icons = map.GetComponentsInChildren<Image>().Where(i => i.name.StartsWith("ObjectiveIcon_") ||
-                i.name == "Return marker" || i.name == "Player marker").ToArray();
-            for (int a = 0; a < icons.Length; a++)
-            for (int b = a + 1; b < icons.Length; b++)
-                Assert.That(Vector2.Distance(icons[a].rectTransform.anchoredPosition, icons[b].rectTransform.anchoredPosition),
-                    Is.GreaterThan(26), "Nearby symbols must not combine into an unreadable icon.");
-            var lines = map.GetComponentsInChildren<Image>().Where(i => i.name.EndsWith("position line")).ToArray();
-            Assert.That(lines.Length, Is.EqualTo(3));
-            foreach (var line in lines)
+            var markers = ((System.Collections.IEnumerable)ReadMember(map, "objectiveIcons")).Cast<object>().ToArray();
+            Assert.That(markers.Length, Is.GreaterThanOrEqualTo(2));
+            foreach (var marker in markers)
             {
-                var rect = line.rectTransform;
-                Vector3 start = rect.anchoredPosition3D - rect.localRotation * Vector3.right * rect.sizeDelta.x / 2;
-                Assert.That(Vector2.Distance(start, new Vector2(0, 10)), Is.LessThan(.01f),
-                    "Separating symbols must still point back to their actual shared position.");
+                var plotted = (Vector2)ReadMember(marker, "point");
+                var icon = (Image)ReadMember(marker, "icon");
+                Assert.That(Vector2.Distance(icon.rectTransform.anchoredPosition, new Vector2(0, 10) + plotted),
+                    Is.LessThan(.01f), icon.name + " must stay on its actual map coordinate.");
             }
-            var text = map.GetComponentsInChildren<TMP_Text>();
+            var refill = (Image)ReadMember(map, "returnImage");
+            Assert.That(Vector2.Distance(refill.rectTransform.anchoredPosition, new Vector2(0, 10)), Is.LessThan(.01f));
+            var text = ChartRoot(map).GetComponentsInChildren<TMP_Text>();
             Assert.That(text.Any(t => t.text == "OBJECTIVE"), Is.True);
             Assert.That(text.Any(t => t.text == "REFILL 0M"), Is.True);
             foreach (var label in text)
@@ -258,14 +495,14 @@ namespace SilentSuns.Menu.Tests
             Call(player, "SetOxygenStation", new object[] { null });
             var map = SurfaceMap();
             var resources = TerminalGameSession.Manager.Resources;
-            var needle = (RectTransform)ReadMember(map, "oxygenNeedle");
+            var supplyRing = (Image)ReadMember(map, "oxygenRing");
             foreach (float fraction in new[] { 1f, .5f, .25f, .1f })
             {
                 resources.AddOxygen(resources.OxygenCapacity - resources.OxygenSeconds);
                 resources.DrainOxygen(resources.OxygenCapacity * (1 - fraction));
                 yield return null;
                 yield return null;
-                Assert.That(Mathf.DeltaAngle(needle.localEulerAngles.z, 135 - fraction * 270), Is.EqualTo(0).Within(.2f));
+                Assert.That(supplyRing.fillAmount * 360, Is.EqualTo(26 + 308 * fraction).Within(.2f));
                 Assert.That(((TMP_Text)ReadMember(map, "oxygenText")).text, Is.EqualTo($"{fraction * 100:0}%"));
                 Assert.That(((TMP_Text)ReadMember(map, "oxygenState")).text,
                     Is.EqualTo(fraction <= .15f ? "O2 CRITICAL\nFIND REFILL" : fraction <= .3f ? "LOW O2\nFIND REFILL" : "O2 OK"));
@@ -292,20 +529,21 @@ namespace SilentSuns.Menu.Tests
             var destination = new GameObject("Ship return test");
             Call(map, "SetSources", player, system, destination.transform);
             var mark = (RectTransform)ReadMember(map, "returnOxygenTick");
-            var needle = (RectTransform)ReadMember(map, "oxygenNeedle");
+            var supplyRing = (Image)ReadMember(map, "oxygenRing");
             var state = (TMP_Text)ReadMember(map, "oxygenState");
-            Assert.That(map.GetComponentsInChildren<TMP_Text>(true).Any(t => t.name == "Return oxygen percent"), Is.False);
-            Assert.That(map.GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Return oxygen needed"), Is.False,
+            Assert.That(ChartRoot(map).GetComponentsInChildren<TMP_Text>(true).Any(t => t.name == "Return oxygen percent"), Is.False);
+            Assert.That(ChartRoot(map).GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Return oxygen needed"), Is.False,
                 "Only one O2 status should be shown.");
             foreach (float distanceFraction in new[] { .25f, .47f, .6f, 1.2f, .1f })
             {
                 destination.transform.position = player.transform.position + Vector3.right * budget * distanceFraction;
                 yield return null;
                 yield return null;
-                Assert.That(mark.gameObject.activeSelf, Is.True);
                 float returnAt = Mathf.Max(.3f, distanceFraction + .05f);
-                Assert.That(Mathf.DeltaAngle(mark.localEulerAngles.z, 135 - Mathf.Clamp01(returnAt) * 270), Is.EqualTo(0).Within(.2f));
-                Assert.That(Mathf.DeltaAngle(needle.localEulerAngles.z, 0), Is.EqualTo(0).Within(.2f), "Moving the destination must not move the supply needle.");
+                Assert.That(mark.gameObject.activeSelf, Is.EqualTo(returnAt <= 1f));
+                if (returnAt <= 1)
+                    Assert.That(Mathf.DeltaAngle(mark.localEulerAngles.z, 154 - returnAt * 308), Is.EqualTo(0).Within(.2f));
+                Assert.That(supplyRing.fillAmount, Is.EqualTo(.5f).Within(.001f), "Moving the destination must not change the tank reading.");
                 Assert.That(resources.OxygenSeconds, Is.EqualTo(resources.OxygenCapacity * .5f).Within(.01f));
                 Assert.That(state.text, Is.EqualTo(distanceFraction > .5f ? "RETURN TOO FAR\nFIND REFILL" : distanceFraction >= .45f ? "RETURN NOW" : "RETURN WHEN O2\nREACHES 30%"));
                 state.ForceMeshUpdate();
@@ -383,23 +621,33 @@ namespace SilentSuns.Menu.Tests
             var map = SurfaceMap();
             var system = (Component)Object.FindFirstObjectByType(GameplayType("ObjectiveSystem"));
             var objectives = SurveyObjectives(system);
-            objectives[0].transform.position = player.transform.position + Vector3.left * 18;
-            objectives[1].transform.position = player.transform.position + Vector3.forward * 30;
+            // The fixture includes a loose drill as well as the two samples. Place
+            // every target so scene ordering and physics cannot change the nearest one.
+            for (int i = 0; i < objectives.Length; ++i)
+            {
+                var target = objectives[i];
+                if (target.TryGetComponent<Rigidbody>(out var body)) body.isKinematic = true;
+                var offset = i == 0 ? Vector3.left * 18 : Vector3.forward * (30 + 10 * (i - 1));
+                target.transform.position = player.transform.position + offset;
+            }
             yield return new WaitForSecondsRealtime(.7f);
+            Assert.AreEqual("18 M", ((TMP_Text)ReadMember(map, "targetDetail")).text);
             var direction = (RectTransform)ReadMember(map, "objectiveDirection");
             Assert.That(Mathf.DeltaAngle(direction.localEulerAngles.z, 90), Is.EqualTo(0).Within(.1f));
             var title = (TMP_Text)ReadMember(map, "targetText");
             var detail = (TMP_Text)ReadMember(map, "targetDetail");
             Assert.That(title.font, Is.SameAs(TerminalUIAssets.Current.font), "Use the same IBM font as the main menu.");
-            float titleRight = title.rectTransform.anchoredPosition.x + title.rectTransform.rect.width / 2;
-            float distanceLeft = detail.rectTransform.anchoredPosition.x - detail.rectTransform.rect.width / 2;
+            var titleSlot = (RectTransform)title.transform.parent;
+            var distanceSlot = (RectTransform)detail.transform.parent;
+            float titleRight = titleSlot.anchoredPosition.x + titleSlot.rect.width / 2;
+            float distanceLeft = distanceSlot.anchoredPosition.x - distanceSlot.rect.width / 2;
             Assert.That(distanceLeft - titleRight, Is.InRange(40, 50), "Keep the distance next to the title and direction arrow.");
-            Assert.That(Mathf.Abs(detail.rectTransform.anchoredPosition.y - title.rectTransform.anchoredPosition.y), Is.LessThan(.1f));
+            Assert.That(Mathf.Abs(distanceSlot.anchoredPosition.y - titleSlot.anchoredPosition.y), Is.LessThan(.1f));
             var image = (RawImage)ReadMember(map, "mapImage");
             var corners = new Vector3[4];
             image.rectTransform.GetWorldCorners(corners);
-            Assert.That((corners[2].x - corners[0].x) / Screen.width, Is.LessThan(.3f), "Keep navigation compact in the gameplay view.");
-            foreach (var label in map.GetComponentsInChildren<TMP_Text>().Where(t => t.name == "Objective heading" || t.name.StartsWith("Gauge number")))
+            Assert.That(Camera.main.WorldToViewportPoint(corners[2]).x - Camera.main.WorldToViewportPoint(corners[0]).x, Is.LessThan(.3f), "Keep navigation compact in the gameplay view.");
+            foreach (var label in ChartRoot(map).GetComponentsInChildren<TMP_Text>().Where(t => t.name == "Objective heading" || t.name.StartsWith("Gauge number")))
             {
                 label.ForceMeshUpdate();
                 Assert.That(label.isTextTruncated, Is.False, label.name + " must fit at the compact size.");
@@ -416,12 +664,58 @@ namespace SilentSuns.Menu.Tests
         }
 
         [UnityTest, Category("Menu"), Category("Surface")]
-        public IEnumerator TravelSpendsOxygenOnceAndPauseDoesNotCatchUp()
+        public IEnumerator OxygenRefillCannotExceedTankCapacity()
+        {
+            yield return LoadSurface();
+            var tank = TerminalGameSession.Manager.Resources;
+            float capacity = tank.OxygenCapacity;
+            Assert.Greater(capacity, 0);
+            tank.DrainOxygen(capacity * .5f);
+            tank.AddOxygen(capacity);
+            Assert.AreEqual(capacity, tank.OxygenSeconds, "Partial fill overflow");
+            tank.AddOxygen(capacity);
+            Assert.AreEqual(capacity, tank.OxygenSeconds, "Repeated refill overflow");
+            tank.DrainOxygen(capacity * .91f);
+            Assert.That((float)ReadMember(SurfacePlayer(), "OxygenFraction"), Is.EqualTo(.09f).Within(.001f));
+            tank.AddOxygen(capacity);
+        }
+
+        [UnityTest, Category("Menu"), Category("Surface")]
+        public IEnumerator SurfaceAirUsesTimeEvenWhenStationary()
+        {
+            yield return LoadSurface();
+            var player = SurfacePlayer();
+            var body = player.GetComponent<Rigidbody>();
+            body.detectCollisions = false;
+            body.position += Vector3.up * 10;
+            var supply = TerminalGameSession.Manager.Resources;
+            for (int i = 0; i < 3; i++) yield return new WaitForFixedUpdate();
+            float before = supply.OxygenSeconds;
+            double start = Time.fixedTimeAsDouble;
+            for (int i = 0; i < 12; i++) yield return new WaitForFixedUpdate();
+            Assert.That(before - supply.OxygenSeconds, Is.EqualTo(Time.fixedTimeAsDouble - start).Within(.002f));
+            body.position += Vector3.right * 60;
+            yield return new WaitForFixedUpdate();
+            Assert.That(before - supply.OxygenSeconds, Is.EqualTo(Time.fixedTimeAsDouble - start).Within(.002f));
+            var pause = Object.FindFirstObjectByType<TerminalPause>();
+            pause.Pause();
+            before = supply.OxygenSeconds;
+            yield return new WaitForSecondsRealtime(.3f);
+            Assert.AreEqual(before, supply.OxygenSeconds);
+            pause.Resume();
+            yield return new WaitForFixedUpdate();
+            Assert.That(before - supply.OxygenSeconds, Is.EqualTo(Time.fixedDeltaTime).Within(.002f));
+        }
+
+        [UnityTest, Category("Menu"), Category("Surface")]
+        public IEnumerator PrototypeTravelSpendsOxygenOnceAndPauseDoesNotCatchUp()
         {
             yield return LoadSurface();
             var player = SurfacePlayer();
             var body = player.GetComponent<Rigidbody>();
             var resources = TerminalGameSession.Manager.Resources;
+            TestField(player, "legacyDistanceOxygen", true);
+            resources.AddOxygen(resources.OxygenCapacity - resources.OxygenSeconds);
             // Keep this exact-distance check away from collision correction and refill triggers.
             body.detectCollisions = false;
             yield return new WaitForFixedUpdate();
@@ -474,9 +768,9 @@ namespace SilentSuns.Menu.Tests
             Assert.That(resources.OxygenSeconds, Is.GreaterThan(before).And.LessThanOrEqualTo(resources.OxygenCapacity));
             Assert.That(ReadMember(player, "CurrentOxygenStation"), Is.EqualTo(stations[0].transform));
             var map = SurfaceMap();
-            var needle = (RectTransform)ReadMember(map, "oxygenNeedle");
+            var supplyRing = (Image)ReadMember(map, "oxygenRing");
             float fraction = resources.OxygenSeconds / resources.OxygenCapacity;
-            Assert.That(Mathf.DeltaAngle(needle.localEulerAngles.z, 135 - fraction * 270), Is.EqualTo(0).Within(.2f));
+            Assert.That(supplyRing.fillAmount * 360, Is.EqualTo(26 + 308 * fraction).Within(.2f));
             Assert.That(((Image)ReadMember(map, "returnImage")).gameObject.activeSelf, Is.True);
             Call(player, "SetGravity", false);
             body.position = stations[1].GetComponent<Collider>().bounds.center;
@@ -506,22 +800,28 @@ namespace SilentSuns.Menu.Tests
             var map = SurfaceMap();
             var system = (Component)Object.FindFirstObjectByType(GameplayType("ObjectiveSystem"));
             var objectives = SurveyObjectives(system);
-            Assert.That(objectives.Length, Is.EqualTo(2), "Both example scripts must load, including the renamed one.");
-            for (int phase = 0; phase < 10 && !(bool)ReadMember(objectives[0], "IsComplete"); phase++)
-                Call(objectives[0], "AddProgress", 100);
-            Assert.That(ReadMember(objectives[0], "IsComplete"), Is.True);
+            Assert.That(objectives.Select(o => o.GetType().Name), Is.EquivalentTo(new[]
+                { "CollectItemsObjective", "CollectItemsObjective2", "ExcavationDrillObjective" }));
+            var collection = objectives.Single(o => o.GetType().Name == "CollectItemsObjective");
+            var other = objectives.Single(o => o.GetType().Name == "CollectItemsObjective2");
+            for (int phase = 0; phase < 10 && !(bool)ReadMember(collection, "IsComplete"); phase++)
+                Call(collection, "AddProgress", 100);
+            Assert.That(ReadMember(collection, "IsComplete"), Is.True);
             yield return null;
             yield return null;
-            Assert.That(map.GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("ObjectiveIcon_") && i.gameObject.activeInHierarchy), Is.EqualTo(2));
-            Assert.That(map.GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("ObjectiveIcon_") && i.color.a < .8f), Is.EqualTo(1));
-            Object.Destroy(objectives[1].gameObject);
+            Assert.That(ChartRoot(map).GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("ObjectiveIcon_") && i.gameObject.activeInHierarchy), Is.EqualTo(objectives.Length));
+            Assert.That(ChartRoot(map).GetComponentsInChildren<Image>().Count(i => i.name.StartsWith("ObjectiveIcon_") && i.color.a < .8f), Is.EqualTo(1));
+            Object.Destroy(other.gameObject);
             yield return null;
+            yield return null;
+            Assert.That(ChartRoot(map).GetComponentsInChildren<Image>(true).Count(i => i.name.StartsWith("ObjectiveIcon_")),
+                Is.EqualTo(objectives.Length - 1), "The removed objective must lose its marker before replacement.");
             var replacement = new GameObject("Replacement objective");
             var objective = replacement.AddComponent(GameplayType("CollectItemsObjective"));
             Call(system, "Register", objective);
             yield return null;
             yield return null;
-            Assert.That(map.GetComponentsInChildren<Image>(true).Count(i => i.name.StartsWith("ObjectiveIcon_")), Is.EqualTo(2));
+            Assert.That(ChartRoot(map).GetComponentsInChildren<Image>(true).Count(i => i.name.StartsWith("ObjectiveIcon_")), Is.EqualTo(objectives.Length));
             var oldFace = (Sprite)ReadMember(map, "disc");
             var oldTexture = oldFace.texture;
             Object.Destroy(SurfacePlayer().gameObject);
@@ -540,13 +840,9 @@ namespace SilentSuns.Menu.Tests
             yield return Press(UnityEngine.InputSystem.Key.M);
             Assert.That(TerminalToolInput.BlocksInput, Is.True);
             var player = SurfacePlayer();
-            player.GetComponent<Rigidbody>().position += Vector3.right * (SuitRange(player) + 1);
-            yield return new WaitForFixedUpdate();
-            yield return new WaitForFixedUpdate();
-            Assert.That(TerminalFailure.Active, Is.False);
-            Assert.That(TerminalGameSession.Manager.Resources.OxygenSeconds, Is.Zero);
-            RunEmptyTankToFailure(player);
-            float deadline = Time.realtimeSinceStartup + 10;
+            player.GetComponent<Rigidbody>().position += Vector3.up * 5;
+            TerminalGameSession.Manager.Resources.DrainOxygen(TerminalGameSession.Manager.Resources.OxygenCapacity);
+            float deadline = Time.realtimeSinceStartup + 20;
             while (SceneManager.GetActiveScene().name != "GameOverScene" && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("GameOverScene"));
             Assert.That(TerminalGameSession.Manager.Resources.OxygenSeconds, Is.Zero);
@@ -605,15 +901,20 @@ namespace SilentSuns.Menu.Tests
         [UnityTest, Category("Menu"), Category("Surface"), Category("Landing")]
         public IEnumerator AdditiveLandingKeepsShipProgressAndSelectsSurfaceObjectives()
         {
-            yield return LoadSurface("PlanetSurfaceTest");
-            var ship = SurveySystem(SurveyTracker());
+            yield return LoadSurface("AcidSprings");
+            var planets = (Component)Object.FindAnyObjectByType(GameplayType("PlanetManager"));
+            var ship = planets.gameObject.scene;
+            var catalog = (System.Collections.IList)ReadMember(planets, "planets");
+            var firstPlanet = (Component)catalog[0];
+            var waveform = firstPlanet.GetType().GetField("waveformComplete");
+            waveform.SetValue(firstPlanet, true);
             var map = SurfaceMap();
             var surface = (Component)ReadMember(map, "objectiveSystem");
-            Assert.That(SurveyObjectives(ship).Length, Is.EqualTo(4));
-            Assert.That(surface.gameObject.scene.name, Is.EqualTo("PlanetSurfaceTest"));
+            Assert.That(ship.name, Is.EqualTo(TerminalShipIntro.ShipScene));
+            Assert.That(surface.gameObject.scene.name, Is.EqualTo("AcidSprings"));
             Assert.That(SurveyObjectives(surface).Length, Is.GreaterThan(0));
             Assert.That(SurveyObjectives(surface).All(o => o.gameObject.scene == surface.gameObject.scene), Is.True);
-            Assert.That(TerminalGameSession.RestartScene, Is.EqualTo("SampleScene"));
+            Assert.That(TerminalGameSession.RestartScene, Is.EqualTo(TerminalShipIntro.ShipScene));
             Assert.That(map.GetComponent<Canvas>().enabled, Is.True);
             yield return Press(UnityEngine.InputSystem.Key.M);
             Assert.That((bool)ReadMember(map, "TrackerOpen"), Is.True);
@@ -629,10 +930,10 @@ namespace SilentSuns.Menu.Tests
             while ((bool)GameplayType("SceneSwap").GetProperty("IsBusy").GetValue(null) && Time.realtimeSinceStartup < deadline)
                 yield return null;
             yield return null;
-            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("SampleScene"));
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(TerminalShipIntro.ShipScene));
             Assert.That(TerminalGameSession.Manager.Phase, Is.EqualTo(GameManager.GamePhase.SystemExploration));
             Assert.That(TerminalGameSession.Manager.Resources.OxygenSeconds, Is.EqualTo(oxygen).Within(.1f));
-            Assert.That(SurveyObjectives(ship).Length, Is.EqualTo(4));
+            Assert.That((bool)waveform.GetValue(firstPlanet), Is.True, "The ship must retain its survey data.");
             Assert.That(map.GetComponent<Canvas>().enabled, Is.False);
             Assert.That((bool)GameplayType("SceneSwap").GetProperty("IsIdle").GetValue(null), Is.True);
         }

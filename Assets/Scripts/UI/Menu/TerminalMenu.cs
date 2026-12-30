@@ -472,7 +472,8 @@ namespace SilentSuns.Menu
         {
             if (State != PowerState.MainMenu || waitingForRelease) return;
             returnSelection = EventSystem.current.currentSelectedGameObject;
-            ShowScreen(guideScreen, guideBackButton);
+            var section = GetComponent<TerminalInputHints>().OpenGuide();
+            ShowScreen(guideScreen, section);
         }
 
         public void OpenQuit()

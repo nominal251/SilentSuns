@@ -10,6 +10,8 @@ public class ShipPlanetDetector : MonoBehaviour
 
         foreach (Planet planet in planetManager.planets)
         {
+            // The inactive planet markers have positions but are not known contacts.
+            if (!planet || !planet.gameObject.activeInHierarchy) continue;
             Vector2 shipPosition = transform.position;
             Vector2 planetPosition = planet.transform.position;
 

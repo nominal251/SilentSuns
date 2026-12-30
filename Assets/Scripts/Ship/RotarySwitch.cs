@@ -38,11 +38,26 @@ public class RotarySwitch : MonoBehaviour, Interactable
     public void Interact(GameObject interactionSource)
     {
         if (turn != null || stateRotations == null || stateRotations.Length == 0) return;
-        SetState((currentState + 1) % stateRotations.Length);
+        int next = (currentState + 1) % stateRotations.Length;
+        // A return across two detents needs a longer stroke than a single click.
+        if (dial) TurnByHand(next);
+        else ApplyState(next, 0);
     }
 
     // The master computer calls this when its page changes or it returns to Status.
-    public void SetState(int state)
+    public void SetState(int state) => ApplyState(state, animationDuration);
+
+    internal bool Turning => turn != null;
+
+    // The station calls this after contact. Allow longer for the three-stop return.
+    internal void TurnByHand(int state)
+    {
+        if (!dial || stateRotations == null || state < 0 || state >= stateRotations.Length) return;
+        float angle = Quaternion.Angle(dial.localRotation, Quaternion.Euler(stateRotations[state]));
+        ApplyState(state, Mathf.Max(animationDuration, .12f + angle / 300f), byHand: true);
+    }
+
+    private void ApplyState(int state, float duration, bool byHand = false)
     {
         if (stateRotations == null || stateRotations.Length == 0) return;
         state = Mathf.Clamp(state, 0, stateRotations.Length - 1);
@@ -50,24 +65,31 @@ public class RotarySwitch : MonoBehaviour, Interactable
         currentState = state;
         if (turn != null) { StopCoroutine(turn); turn = null; }
         UpdateStateObjects();
-        // Click once at the start of the turn, including an automatic return during pause.
-        if (audioSource != null && switchSound != null) audioSource.PlayOneShot(switchSound);
+        Click();
         if (dial == null) return;
-        if (animationDuration <= 0) dial.localRotation = Quaternion.Euler(stateRotations[currentState]);
-        else turn = StartCoroutine(AnimateSwitch());
+        if (duration <= 0) dial.localRotation = Quaternion.Euler(stateRotations[currentState]);
+        else turn = StartCoroutine(AnimateSwitch(duration, byHand));
+    }
+
+    private void Click()
+    {
+        if (audioSource && switchSound) audioSource.PlayOneShot(switchSound);
     }
 
     public void StopInteract() { }
 
-    private IEnumerator AnimateSwitch()
+    private IEnumerator AnimateSwitch(float duration, bool byHand)
     {
+        // The hand advances on gameplay time. Automatic returns also run while paused.
+        float Step() => useUnscaledTime && (!byHand || Time.timeScale == 0)
+            ? Time.unscaledDeltaTime : Time.deltaTime;
         Quaternion startRotation = dial.localRotation;
         Quaternion targetRotation = Quaternion.Euler(stateRotations[currentState]);
         float elapsedTime = 0;
-        while (elapsedTime < animationDuration)
+        while (elapsedTime < duration)
         {
-            elapsedTime += useUnscaledTime ? Time.unscaledDeltaTime : Time.deltaTime;
-            float progress = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsedTime / animationDuration));
+            elapsedTime += Step();
+            float progress = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsedTime / duration));
             dial.localRotation = Quaternion.Slerp(startRotation, targetRotation, progress);
             yield return null;
         }

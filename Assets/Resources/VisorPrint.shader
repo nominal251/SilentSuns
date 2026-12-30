@@ -11,6 +11,7 @@ Shader "Silent Suns/Visor Phosphor"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
+            #pragma multi_compile_local __ VISOR_RASTER
             #include "UnityCG.cginc"
             struct App { float4 position:POSITION; float2 uv:TEXCOORD0; float4 lens:TEXCOORD1; half4 ink:COLOR; };
             struct Vary { float4 position:SV_POSITION; float2 uv:TEXCOORD0; float4 lens:TEXCOORD1; half4 ink:COLOR; };
@@ -32,6 +33,7 @@ Shader "Silent Suns/Visor Phosphor"
             }
             half4 frag(Vary i):SV_Target
             {
+                #if !defined(VISOR_RASTER)
                 half4 ink = tex2D(_MainTex,i.uv)*i.ink;
                 // The molded housing is the only surface that receives scene light.
                 if (i.lens.z > 1.5 && i.lens.z < 2.5)
@@ -43,16 +45,19 @@ Shader "Silent Suns/Visor Phosphor"
                     float2 local = (i.lens.xy-.5)*float2(300,84);
                     float2 outside = max(abs(local)-float2(144,36),0);
                     float gap = max(length(outside)-6,0);
-                    float nearLip = exp2(-gap/5.5);
-                    float spillAcrossPanel = exp2(-gap/22);
-                    half3 phosphorBounce = half3(.022,.049,.145)*nearLip
-                                         + half3(.012,.032,.090)*spillAcrossPanel;
+                    float nearLip = exp2(-gap/3.4);
+                    float spillAcrossPanel = exp2(-gap/11);
+                    half3 phosphorBounce = half3(.006,.016,.046)*nearLip
+                                         + half3(.002,.006,.018)*spillAcrossPanel;
                     ink.rgb += incident * .075 + phosphorBounce;
                     return ink;
                 }
                 if (i.lens.z < .5) return ink;
 
                 float2 p = i.lens.xy;
+                #else
+                float2 p = i.uv;
+                #endif
                 float2 centered = (p-.5)*2;
                 float2 corner = abs((p-.5)*float2(300,84))-float2(144,36);
                 float glass = 1-smoothstep(5,6,length(max(corner,0)));
@@ -61,19 +66,24 @@ Shader "Silent Suns/Visor Phosphor"
                 float2 clearance = (1-abs(centered))*float2(150,42);
                 float inset = min(clearance.x, clearance.y * lerp(1.13,.78,p.y));
                 float recess = 1-smoothstep(0,8.5,inset);
-                if (i.lens.z > 2.5)
-                {
-                    // Fixed phosphor rows with a very slight tube bow. Filter
-                    // the pattern out as it approaches the pixel sampling limit.
-                    float row = (p.y+.007*centered.x*centered.x*centered.y)*30;
-                    float contrast = 1-smoothstep(.35,.85,fwidth(row));
-                    float trough = .5+.5*cos(row*6.2831853);
-                    return half4(.009,.017,.059, (.22*trough*contrast+.065*rim+.23*recess)*glass);
-                }
+                #if defined(VISOR_RASTER)
+                // Rows and phosphor columns are fixed in tube space. Fade out
+                // detail near the display's sampling limit to avoid shimmer.
+                float2 beam = p + .011*centered*centered.yx*centered.yx;
+                float row = beam.y*28;
+                float column = beam.x*86;
+                float rowVisibility = 1-smoothstep(.34,.57,fwidth(row));
+                float dotVisibility = 1-smoothstep(.30,.55,fwidth(column));
+                float scan = .5+.5*cos(6.2831853*row);
+                float slot = .5+.5*cos(6.2831853*column);
+                float shade = .39*scan*scan*rowVisibility + .052*slot*slot*dotVisibility;
+                return half4(.009,.014,.043,saturate(shade+.065*rim+.23*recess)*glass);
+                #else
                 // Emission stays steady in shadow, sunlight and passing lamps.
                 ink.rgb = (ink.rgb*(1.08-.21*rim) + half3(.016,.032,.088)*(1-.74*rim))*(1-.24*recess);
                 ink.a = glass;
                 return ink;
+                #endif
             }
             ENDHLSL
         }

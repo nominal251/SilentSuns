@@ -43,9 +43,8 @@ namespace SilentSuns.Menu
         }
         public static void ResetMode()
         {
-            // The project default is borderless at the display's native resolution.
-            Resolution native = Screen.currentResolution;
-            Apply(native.width, native.height, FullScreenMode.FullScreenWindow);
+            Vector2Int size = DefaultSize(Screen.currentResolution);
+            Apply(size.x, size.y, FullScreenMode.FullScreenWindow);
         }
         public static void Apply(int width, int height, FullScreenMode mode, System.Action<bool> finished = null)
         {
@@ -90,36 +89,34 @@ namespace SilentSuns.Menu
         {
             Pending = false;
             editing = false;
-            if (!Application.isEditor && !Application.isBatchMode)
-                RestoreDisplayMode();
+            if (!Application.isEditor && !Application.isBatchMode && !HasDisplayOverride())
+            {
+                Vector2Int size = DefaultSize(Screen.currentResolution);
+                int width = PlayerPrefs.GetInt("SilentSuns.Display.Width", size.x);
+                int height = PlayerPrefs.GetInt("SilentSuns.Display.Height", size.y);
+                int mode = PlayerPrefs.GetInt("SilentSuns.Display.Mode", (int)FullScreenMode.FullScreenWindow);
+                if (width <= 0 || height <= 0) { width = size.x; height = size.y; }
+                Screen.SetResolution(width, height, System.Enum.IsDefined(typeof(FullScreenMode), mode)
+                    ? (FullScreenMode)mode : FullScreenMode.FullScreenWindow);
+            }
             ApplyFrameRate();
         }
-        private static void RestoreDisplayMode()
+        private static Vector2Int DefaultSize(Resolution desktop)
+        {
+            if (desktop.width <= 0 || desktop.height <= 0) return new Vector2Int(1920, 1080);
+            float scale = Mathf.Min(1f, Mathf.Min(1920f / desktop.width, 1080f / desktop.height));
+            return new Vector2Int(Mathf.RoundToInt(desktop.width * scale), Mathf.RoundToInt(desktop.height * scale));
+        }
+
+        private static bool HasDisplayOverride()
         {
             foreach (string arg in System.Environment.GetCommandLineArgs())
-            {
                 switch (arg.ToLowerInvariant())
                 {
-                    case "-screen-width":
-                    case "-screen-height":
-                    case "-screen-fullscreen":
-                    case "-window-mode":
-                    case "-popupwindow":
-                    case "-monitor":
-                        return;
+                    case "-screen-width": case "-screen-height": case "-screen-fullscreen":
+                    case "-window-mode": case "-popupwindow": case "-monitor": return true;
                 }
-            }
-
-            int width = PlayerPrefs.GetInt("SilentSuns.Display.Width", 0);
-            int height = PlayerPrefs.GetInt("SilentSuns.Display.Height", 0);
-            int mode = PlayerPrefs.GetInt("SilentSuns.Display.Mode", -1);
-            if (width <= 0 || height <= 0 || !System.Enum.IsDefined(typeof(FullScreenMode), mode)) return;
-
-            // A saved mode may belong to a larger monitor that is no longer attached.
-            var monitor = Screen.mainWindowDisplayInfo;
-            if ((monitor.width > 0 && width > monitor.width) || (monitor.height > 0 && height > monitor.height)) return;
-            if (width != Screen.width || height != Screen.height || (FullScreenMode)mode != Screen.fullScreenMode)
-                Screen.SetResolution(width, height, (FullScreenMode)mode);
+            return false;
         }
 
         public static void ApplyFrameRate()

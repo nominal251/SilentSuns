@@ -89,10 +89,10 @@ namespace SilentSuns.Menu
         {
             if (source == null) return;
             Resize();
-            bool shown = visibility.alpha > 0;
+            bool shown = visibility.alpha > 0 && !TerminalModal.ReadingBook;
             source.enabled = shown;
             face.enabled = shown;
-            dimmer.color = new Color(0, 0, 0, visibility.alpha * .58f);
+            dimmer.color = new Color(0, 0, 0, shown ? visibility.alpha * .58f : 0f);
             bool reduced = GamePreferences.ReducedMotion;
             bool clear = TerminalSettings.EffectsSuspended;
             material.SetFloat("_ClearDisplay", clear ? 1 : 0);

@@ -12,6 +12,65 @@ namespace SilentSuns.Menu.Tests
     public partial class TerminalMenuTests
     {
         [UnityTest]
+        public IEnumerator RippleReachesAngledAndAftWindows()
+        {
+            yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
+            yield return null; yield return null;
+            var cam=Camera.main;
+            var player=SurfacePlayer();
+            var body=player.GetComponent<Rigidbody>();
+            var start=new Vector3(0,1.36f,10.35f);
+            body.position=start;
+            player.transform.SetPositionAndRotation(start,Quaternion.identity);
+            cam.transform.localRotation=Quaternion.identity;
+            TerminalGameSession.Events.ClearRunHistory();
+            var nav=Object.FindFirstObjectByType(GameplayType("NavScreen"));
+            var go=ReadMember(nav,"startButton");
+            Call(go,"Interact",player.gameObject);
+            yield return null; yield return null;
+            Call(go,"StopInteract");
+            var encounter=DerelictShipEvent.Active;
+            Assert.IsNotNull(encounter);
+            try
+            {
+                yield return new WaitForSeconds(5);
+                var ripple=encounter.GetComponent<DerelictRipple>();
+                var front=DerelictShipEvent.FindWindow(SceneManager.GetActiveScene()).bounds.center;
+                var port=new Vector3(-11.37f,1.35f,-12.32f);
+                var poses=new[]{start,new Vector3(1.65f,1.16f,10.81f),new Vector3(-8f,1.4f,-11.8f)};
+                var originalAspect=cam.aspect;
+                cam.aspect=16f/9f;
+                // Freeze the same ripple history and render each pose twice with only
+                // the refraction changed. One pose has the front hatch behind the camera.
+                ripple.SetAudioHistory(Enumerable.Repeat(new Vector4(.92f,.43f,0,0),96).ToArray());
+                for (int i=0;i<poses.Length;i++)
+                {
+                    var target=i==2?port:front;
+                    cam.transform.SetPositionAndRotation(poses[i],Quaternion.LookRotation(target-poses[i]));
+                    ripple.Tick(.34f,10,1,-1);
+                    var quad=(GameObject)ReadMember(ripple,"surface");
+                    Assert.IsTrue(quad.activeSelf);
+                    quad.SetActive(false);
+                    var before=CaptureGameplay("port-"+i+"-off");
+                    quad.SetActive(true);
+                    var after=CaptureGameplay("port-"+i+"-on");
+                    int changed=0;
+                    for(int y=225;y<855;y+=3)
+                        for(int x=610;x<1310;x+=3)
+                        {
+                            var diff=before.GetPixel(x,y)-after.GetPixel(x,y);
+                            if(Mathf.Abs(diff.r)+Mathf.Abs(diff.g)+Mathf.Abs(diff.b)>.015f)changed++;
+                        }
+                    Object.Destroy(before);Object.Destroy(after);
+                    Debug.Log($"WINDOW {i} {changed} refracted samples");
+                    Assert.Greater(changed,100);
+                }
+                cam.aspect=originalAspect;
+            }
+            finally { if(encounter)encounter.Finish(); }
+        }
+
+        [UnityTest]
         public IEnumerator BreakerCanMoveAndRotate()
         {
             yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);

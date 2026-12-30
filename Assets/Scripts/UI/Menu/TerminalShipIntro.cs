@@ -1,5 +1,4 @@
 using System.Collections;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -7,7 +6,7 @@ using UnityEngine.UI;
 
 namespace SilentSuns.Menu
 {
-    // Loads the ship, puts the startup UI on the master computer, then releases the player.
+    // Loads the ship, puts the startup UI on the telescope, then releases the player.
     public class TerminalShipIntro : MonoBehaviour
     {
         private static TerminalShipIntro active;
@@ -28,7 +27,7 @@ namespace SilentSuns.Menu
         private Vector3 cameraLocalPosition;
         private Quaternion cameraLocalRotation;
         private float cameraFov, cameraNear, previousTimeScale;
-        private Canvas hint;
+        public static float HintOpacity { get; private set; }
         private Canvas[] playerHud;
         private GameObject events;
         private GameObject gameplayEvents;
@@ -85,7 +84,7 @@ namespace SilentSuns.Menu
             }
             if (scene.name != "MainMenu") return;
             if (active != null) { active.gameObject.SetActive(false); Destroy(active.gameObject); }
-            var root = new GameObject("Master computer startup session");
+            var root = new GameObject("Telescope startup session");
             DontDestroyOnLoad(root);
             active = root.AddComponent<TerminalShipIntro>();
             active.StartCoroutine(active.LoadShipForIntro());
@@ -141,7 +140,18 @@ namespace SilentSuns.Menu
                 Destroy(gameObject);
                 return;
             }
-            Screen = computer.Screen;
+            // Several panels share the imported mesh name "ProbeLauncherScreen".
+            // Identify the live telescope feed so moving the console cannot break startup.
+            foreach (var panel in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (panel.gameObject.scene != SceneManager.GetActiveScene()) continue;
+                var feed = panel.sharedMaterial;
+                if (!feed || feed.name != "TelescopeTexture") continue;
+                Screen = panel;
+                break;
+            }
+            // Keep the menu usable in bridge blockouts without a telescope installed.
+            if (!Screen) Screen = computer.Screen;
             // Save the normal lighting before TerminalDisplay adds the screen glow.
             roomLighting = new TerminalRoomLighting(Screen, playerCamera);
             display.BindToShip(Screen, playerCamera);
@@ -157,11 +167,20 @@ namespace SilentSuns.Menu
             {
                 wasKinematic = body.isKinematic;
                 body.isKinematic = true;
-                // Keep the player's floor height while placing them in front of the console.
-                Vector3 position = Screen.bounds.center + normal * 2.35f;
-                position.y = body.position.y;
-                body.position = position;
-                body.rotation = Quaternion.Euler(0, facing.eulerAngles.y, 0);
+                // The telescope is mounted high and angled down. In zero G, pull
+                // straight back along the glass normal and keep the finder in view.
+                if (Screen != computer.Screen)
+                {
+                    body.rotation = facing * Quaternion.Inverse(cameraLocalRotation);
+                    body.position = Screen.bounds.center + normal * 2.35f - body.rotation * cameraLocalPosition;
+                }
+                else
+                {
+                    Vector3 position = Screen.bounds.center + normal * 2.35f;
+                    position.y = body.position.y;
+                    body.position = position;
+                    body.rotation = Quaternion.Euler(0, facing.eulerAngles.y, 0);
+                }
             }
             playerHud = System.Array.FindAll(FindObjectsByType<Canvas>(FindObjectsSortMode.None), IsGameplayHud);
             foreach (Canvas hud in playerHud) hud.enabled = false;
@@ -198,8 +217,9 @@ namespace SilentSuns.Menu
         {
             if (released) return;
             Time.timeScale = 0;
-            // The camera is a child of the player. Keep the glass framed after the rig updates.
-            FitCamera();
+            // The camera is parented to the player. Ship startup can move that parent
+            // after the first frame, even when the window and projection do not change.
+            if (ready && !handingOff) FitCamera();
         }
 
         public static void BeginSurvey()
@@ -212,7 +232,7 @@ namespace SilentSuns.Menu
         // TerminalMenu calls this after fading out the menu audio. The ship is already loaded.
         private IEnumerator HandOverToGameplay()
         {
-            // Fade back to the unpowered monitor. Its gameplay UI starts only on interaction.
+            // Fade back to the live finder. Survey orders still belong to the master computer.
             Vector3 start = playerCamera.transform.localPosition;
             Quaternion rotation = playerCamera.transform.localRotation;
             float fov = playerCamera.fieldOfView;
@@ -317,61 +337,24 @@ namespace SilentSuns.Menu
             SceneManager.MoveGameObjectToScene(gameObject, SceneManager.GetActiveScene());
         }
 
-        private void CreatePauseHint(TMP_FontAsset font)
-        {
-            hint = new GameObject("First survey ESC notice", typeof(Canvas), typeof(CanvasScaler), typeof(CanvasGroup)).GetComponent<Canvas>();
-            hint.renderMode = RenderMode.ScreenSpaceOverlay;
-            hint.sortingOrder = 90;
-            var scaler = hint.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1600, 900);
-            scaler.matchWidthOrHeight = .5f;
-            var panel = new GameObject("BIOS notice", typeof(RectTransform), typeof(Image));
-            panel.transform.SetParent(hint.transform, false);
-            var rect = (RectTransform)panel.transform;
-            rect.anchorMin = rect.anchorMax = new Vector2(1, 1);
-            rect.pivot = new Vector2(1, 1);
-            rect.anchoredPosition = new Vector2(-28, -28);
-            rect.sizeDelta = new Vector2(550, 108);
-            panel.GetComponent<Image>().color = new Color32(13, 19, 83, 248);
-            panel.GetComponent<Image>().raycastTarget = false;
-            var outline = panel.AddComponent<Outline>();
-            outline.effectColor = new Color32(156, 171, 224, 255);
-            outline.effectDistance = Vector2.one;
-            var label = new GameObject("Message", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            label.transform.SetParent(panel.transform, false);
-            label.rectTransform.anchorMin = Vector2.zero;
-            label.rectTransform.anchorMax = Vector2.one;
-            label.rectTransform.offsetMin = new Vector2(20, 14);
-            label.rectTransform.offsetMax = new Vector2(-20, -12);
-            label.font = font;
-            label.fontSize = 25;
-            label.color = new Color32(221, 229, 255, 255);
-            label.text = "<size=19>OPERATOR NOTICE / INPUT READY</size>\nYou can press ESC to access your pause menu at any time";
-            label.raycastTarget = false;
-        }
-
         private IEnumerator ShowHint()
         {
             var pauseMenu = FindFirstObjectByType<TerminalPause>();
             if (pauseMenu == null)
                 yield break;
 
-            // Use the same font as the pause menu so the notice matches it.
-            TMP_FontAsset font = pauseMenu.GetComponentInChildren<TMP_Text>(true).font;
-            CreatePauseHint(font);
+            // The telescope feed owns the hint so it stays on the instrument when the player turns away.
             HintVisible = true;
-            var group = hint.GetComponent<CanvasGroup>();
             // Pause hides the notice and stops its timer, so the instruction is readable after resuming.
             for (float t = 0; t < 6;)
             {
                 bool paused = pauseMenu != null && pauseMenu.IsPaused;
-                group.alpha = paused ? 0 : Mathf.Clamp01(Mathf.Min(t * 5, (6 - t) * 3));
+                HintOpacity = paused ? 0 : Mathf.Clamp01(Mathf.Min(t * 5, (6 - t) * 3));
                 if (!paused) t += Time.unscaledDeltaTime;
                 yield return null;
             }
             HintVisible = false;
-            Destroy(hint.gameObject);
+            HintOpacity = 0;
         }
 
         private void OnDestroy()
@@ -384,7 +367,7 @@ namespace SilentSuns.Menu
                 Time.timeScale = previousTimeScale;
                 if (active == this) active = null;
             }
-            if (hint != null) Destroy(hint.gameObject);
+            HintOpacity = 0;
             HintVisible = false;
         }
     }

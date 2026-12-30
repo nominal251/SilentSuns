@@ -10,11 +10,17 @@ namespace SilentSuns.Menu
         [SerializeField] private AudioClip ventilation, machinery;
         [SerializeField] private AudioClip driveIdle, fieldResonance, orbitalDrift;
         [SerializeField] private AudioClip[] hullSounds;
-        private const float VentGain = .27f, MachineGain = .18f, HullGain = .36f;
-        private const float DriveGain = .24f, FieldGain = .23f, DriftGain = .24f;
+        private const float VentGain = .15f, MachineGain = .10f, HullGain = .17f;
+        private const float DriveGain = .13f, FieldGain = .11f, DriftGain = .12f;
         private readonly System.Random random = new System.Random();
         private AudioSource vent, machine, hull, drive, field, drift;
         private AudioSource[] loops;
+        private AudioSource quarters, pump;
+        private Transform cabinet, radiator;
+        private readonly System.Collections.Generic.List<(Transform pipe, Vector3 rest)> pipes = new();
+        private Material fanBlades;
+        private float spin, phase;
+        private bool located;
         private MasterComputerDisplay computer;
         private bool running;
         private float nextHullSound;
@@ -54,7 +60,9 @@ namespace SilentSuns.Menu
                 drift.maxDistance = 13;
                 drift.spread = 75;
             }
-            loops = new[] { vent, machine, drive, field, drift };
+            quarters = LocalSource("Quarters fans", machinery, fx, 6);
+            pump = LocalSource("Return pump", driveIdle, fx, 7);
+            loops = new[] { vent, machine, drive, field, drift, quarters, pump };
             hull = CreateSource("Distant hull", null, fx);
         }
 
@@ -70,6 +78,75 @@ namespace SilentSuns.Menu
             source.dopplerLevel = 0;
             source.outputAudioMixerGroup = group;
             return source;
+        }
+
+        private AudioSource LocalSource(string label, AudioClip clip, AudioMixerGroup fx, float range)
+        {
+            var source = CreateSource(label, clip, fx);
+            source.spatialBlend = 1;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.maxDistance = range;
+            source.spread = 38;
+            return source;
+        }
+
+        // Stations create their displays at Start. Follow the equipment when a panel is relocated.
+        private void LocateStations()
+        {
+            located = true;
+            var breaker = FindFirstObjectByType<BreakerReadout>();
+            var cooling = FindFirstObjectByType<RadiatorReadout>();
+            if (breaker)
+            {
+                cabinet = breaker.transform;
+                var shader = Resources.Load<Shader>("CabinetFan");
+                if (shader)
+                {
+                    fanBlades = new Material(shader);
+                    foreach (var part in cabinet.GetComponentsInChildren<MeshRenderer>())
+                        if (part.name.StartsWith("Vent louver")) part.sharedMaterial = fanBlades;
+                }
+            }
+            if (cooling)
+            {
+                radiator = cooling.transform;
+                foreach (var part in radiator.GetComponentsInChildren<MeshRenderer>())
+                    if (part.name.StartsWith("Stainless return pipe"))
+                        pipes.Add((part.transform, part.transform.localPosition));
+            }
+        }
+
+        private void RunEquipment(ResourceManager resources, float power, float dt)
+        {
+            if (!located) LocateStations();
+            var breaker = resources ? resources.Breaker : null;
+            bool fansOff = breaker != null && (breaker.Isolated || breaker.Fault && breaker.Circuit == 1);
+            float fanPower = fansOff ? 0 : power;
+            spin = Mathf.MoveTowards(spin, fanPower, dt * 1.2f);
+            phase = Mathf.Repeat(phase + spin * dt * 15f, 2 * Mathf.PI);
+            if (cabinet)
+            {
+                quarters.transform.position = cabinet.position;
+                if (fanBlades)
+                {
+                    fanBlades.SetMatrix("_ToCabinet", cabinet.worldToLocalMatrix);
+                    fanBlades.SetFloat("_Light", power);
+                    fanBlades.SetFloat("_Phase", GamePreferences.ReducedMotion ? 0 : phase);
+                }
+            }
+            quarters.pitch = .48f + .37f * spin;
+            quarters.volume = cabinet ? .14f * spin : 0;
+            vent.pitch = .68f + .32f * spin;
+            vent.volume = Mathf.MoveTowards(vent.volume, VentGain * fanPower, dt * VentGain / (fanPower > 0 ? 2.1f : .65f));
+
+            bool leak = resources && resources.SectionDamaged(ResourceManager.HullSection.Radiators);
+            if (radiator) pump.transform.position = radiator.position;
+            float rumble = Mathf.Sin(Time.time * 38f) * .7f + Mathf.Sin(Time.time * 53f) * .3f;
+            pump.volume = Mathf.MoveTowards(pump.volume, radiator && !leak ? .13f * power : 0, dt * .32f);
+            pump.pitch = .79f + rumble * .02f;
+            float shift = GamePreferences.ReducedMotion ? 0 : rumble * pump.volume * .00032f;
+            foreach (var (pipe, rest) in pipes)
+                if (pipe) pipe.localPosition = rest + Vector3.right * shift;
         }
 
         private void Update()
@@ -89,7 +166,7 @@ namespace SilentSuns.Menu
             float dt = Time.unscaledDeltaTime;
             var encounter = DerelictShipEvent.Active;
             float power = !aboard ? 0 : encounter != null ? encounter.PowerLevel : 1;
-            vent.volume = Mathf.MoveTowards(vent.volume, VentGain * power, dt * VentGain / (power > 0 ? 1.4f : .65f));
+            RunEquipment(game ? game.Resources : null, power, dt);
             machine.volume = Mathf.MoveTowards(machine.volume, MachineGain * power, dt * MachineGain / (power > 0 ? .65f : .15f));
             drive.volume = Mathf.MoveTowards(drive.volume, DriveGain * power, dt * DriveGain / (aboard ? 1.5f : .65f));
             // The signal is still there when the ship loses power. Leave room for the roar.
@@ -121,6 +198,11 @@ namespace SilentSuns.Menu
 
         private void ScheduleHullSound() => nextHullSound = 45f + (float)random.NextDouble() * 50f;
 
+        private void OnDestroy()
+        {
+            if (fanBlades) Destroy(fanBlades);
+        }
+
         private void OnDisable()
         {
             if (running) StopAmbience();
@@ -128,6 +210,9 @@ namespace SilentSuns.Menu
 
         private void StopAmbience()
         {
+            foreach (var (pipe, rest) in pipes)
+                if (pipe) pipe.localPosition = rest;
+            spin = 0;
             foreach (var loop in loops)
             {
                 loop.Stop();

@@ -155,7 +155,7 @@ public class NavScreen : MonoBehaviour
         if (rightButton.activated && !isMoving)
             verticalLine.position += Vector3.right * reticleMoveSpeed * Time.deltaTime;
 
-        float pulse = .5f+.5f*Mathf.Cos(Time.time*5);
+        float pulse = GamePreferences.SteadyLights ? .8f : .5f+.5f*Mathf.Cos(Time.time*5);
         foreach(var tip in tips) if(tip)tip.color=Color.Lerp(new Color(.6f,.49f,.27f),new Color(1,.94f,.63f),pulse);
         // central dot position
         reticleCenter.position = new Vector3(

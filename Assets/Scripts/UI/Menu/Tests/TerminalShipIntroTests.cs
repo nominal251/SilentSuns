@@ -50,6 +50,19 @@ namespace SilentSuns.Menu.Tests
 
 
         [UnityTest, Category("Menu")]
+        public IEnumerator StartupMonitorKeepsItsFramingAfterThePlayerRigSettles()
+        {
+            var display = terminal.Find("CRT Display").GetComponent<TerminalDisplay>();
+            var camera = Camera.main;
+            Vector3 edge = display.ShipScreen.bounds.center + display.ScreenRight * .5f;
+            float before = camera.WorldToViewportPoint(edge).x;
+            camera.transform.position += camera.transform.forward * .15f;
+            yield return null;
+            yield return null;
+            Assert.That(camera.WorldToViewportPoint(edge).x, Is.EqualTo(before).Within(.001f));
+        }
+
+        [UnityTest, Category("Menu")]
         public IEnumerator ColdScreenWarmsBeforeInvitation()
         {
             var menu = terminal.GetComponent<TerminalMenu>();
@@ -86,10 +99,10 @@ namespace SilentSuns.Menu.Tests
         }
 
         [UnityTest, Category("Menu")]
-        public IEnumerator MasterPulseInvitesTouchOnShipScreen()
+        public IEnumerator TelescopePulseInvitesTouchOnShipScreen()
         {
             var display = terminal.Find("CRT Display").GetComponent<TerminalDisplay>();
-            var screen = Object.FindFirstObjectByType<MasterComputerDisplay>().Screen;
+            var screen = GameObject.Find("Telescope/ProbeLauncherScreen").GetComponent<Renderer>();
             Assert.That(display.ShipScreen, Is.SameAs(screen));
             foreach (var casing in screen.transform.parent.GetComponentsInChildren<MeshRenderer>())
                 if (casing != screen)
@@ -108,8 +121,10 @@ namespace SilentSuns.Menu.Tests
             var wake = terminal.Find("Standby/Wake screen").GetComponent<Image>().material;
             Assert.That(wake.shader.name, Is.EqualTo("Silent Suns/Wake Pulse"));
             Assert.That(Object.FindFirstObjectByType<TerminalShipIntro>().RoomLightLevel, Is.Zero);
+            // Service fixtures created after scene load retain their rated output even while switched off.
             foreach (Light lamp in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
-                if (lamp.gameObject.scene == SceneManager.GetActiveScene()) Assert.That(lamp.intensity, Is.Zero);
+                if (lamp.gameObject.scene == SceneManager.GetActiveScene() && lamp.isActiveAndEnabled)
+                    Assert.That(lamp.intensity, Is.Zero, lamp.name + " illuminates the bridge during startup");
             yield return new WaitForSecondsRealtime(2.2f);
             var dark = CaptureGameplay("01-hello-pulse");
             Assert.That(dark.GetPixel(100, 500).maxColorComponent, Is.LessThan(.025f), "The room around the monitor must be dark during the invitation.");
@@ -138,7 +153,7 @@ namespace SilentSuns.Menu.Tests
         {
             yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
             yield return null; yield return null;
-            var screen = Object.FindFirstObjectByType<MasterComputerDisplay>().Screen;
+            var screen = GameObject.Find("Telescope/ProbeLauncherScreen").GetComponent<Renderer>();
             Light[] lamps = Object.FindObjectsByType<Light>(FindObjectsSortMode.None);
             var levels = new float[lamps.Length];
             for (int i = 0; i < lamps.Length; i++) levels[i] = lamps[i].intensity;
@@ -169,7 +184,7 @@ namespace SilentSuns.Menu.Tests
         {
             var display = terminal.Find("CRT Display").GetComponent<TerminalDisplay>();
             Assert.That(display.ShipScreen.GetComponent<MeshFilter>().sharedMesh.subMeshCount, Is.EqualTo(1));
-            Assert.That(display.ShipScreen.sharedMaterials[0].name, Is.EqualTo("Master computer CRT (instance)"));
+            Assert.That(display.ShipScreen.sharedMaterials[0].name, Is.EqualTo("TelescopeTexture"));
             display.SetGameplayBlend(1);
             yield return null;
             var before = CaptureGameplay(null);
@@ -254,7 +269,7 @@ namespace SilentSuns.Menu.Tests
                 yield return null;
             }
             Assert.That(powerFailures, Is.GreaterThanOrEqualTo(3), "Room power must visibly fail with the screen recovery attempts.");
-            Assert.That(nativeWasInterrupted, Is.True, "Interference must persist as the actual master computer interface comes back.");
+            Assert.That(nativeWasInterrupted, Is.True, "Interference must persist as the actual telescope interface comes back.");
             Assert.That(monitor.RoomLightLevel, Is.EqualTo(1));
             Object.Destroy(CaptureGameplay("41-console-pullback"));
             yield return WaitForTransition();
@@ -265,14 +280,18 @@ namespace SilentSuns.Menu.Tests
             Assert.That(Time.timeScale, Is.EqualTo(1));
             Assert.That(Camera.main.GetComponentInParent<Rigidbody>().isKinematic, Is.False);
             Assert.That(monitor.Illumination, Is.Zero);
-            var original = Object.FindFirstObjectByType<MasterComputerDisplay>().Screen;
+            var original = GameObject.Find("Telescope/ProbeLauncherScreen").GetComponent<Renderer>();
             Assert.That(original.enabled, Is.True);
             Assert.That(monitor.Screen, Is.SameAs(original));
-            Assert.That(original.sharedMaterial.name, Is.EqualTo("Master computer CRT (instance)"));
+            Assert.That(original.sharedMaterial.name, Is.EqualTo("TelescopeTexture"));
             yield return new WaitForSecondsRealtime(.5f);
             Object.Destroy(CaptureGameplay("42-operator-notice"));
-            var notice = GameObject.Find("First survey ESC notice/BIOS notice/Message").GetComponent<TMP_Text>();
-            Assert.That(notice.text, Does.EndWith("You can press ESC to access your pause menu at any time"));
+            var notice = GameObject.Find("Operator keys").GetComponent<TMP_Text>();
+            Assert.That(notice.text, Does.Contain("PAUSE"));
+            Assert.That(notice.alpha, Is.GreaterThan(.8f));
+            Assert.AreEqual(RenderMode.WorldSpace,notice.GetComponentInParent<Canvas>().renderMode);
+            Assert.IsNotNull(notice.GetComponentInParent<Camera>().targetTexture);
+            Assert.IsNull(GameObject.Find("First survey ESC notice"));
             notice.ForceMeshUpdate();
             Assert.That(notice.isTextOverflowing, Is.False);
             pause.Pause();
@@ -288,20 +307,16 @@ namespace SilentSuns.Menu.Tests
             Assert.That(rgba.GetPixel(4, 4).a, Is.Zero.Within(.001f));
             Assert.That(rgba.GetPixel(rgba.width - 5, rgba.height - 5).a, Is.Zero.Within(.001f));
             Assert.That(rgba.GetPixel(rgba.width / 2, rgba.height / 2).a, Is.GreaterThan(.99f));
-
             Object.Destroy(rgba);
             var face = display.Presentation.GetComponentInChildren<RawImage>();
             Material effect = face.material;
             effect.SetFloat("_DisplayTime", 0);
             effect.SetFloat("_DiagnosticGlitch", 0);
             effect.SetFloat("_Disturbance", 0);
-            Texture2D calm = null;
-            var glitch = CaptureGameplay("43-pause-panel-glitch", baseline =>
-            {
-                calm = baseline;
-                effect.SetFloat("_DisplayTime", 300);
-                effect.SetFloat("_DiagnosticGlitch", 1);
-            });
+            var calm = CaptureGameplay(null);
+            effect.SetFloat("_DisplayTime", 300);
+            effect.SetFloat("_DiagnosticGlitch", 1);
+            var glitch = CaptureGameplay("43-pause-panel-glitch");
             float outside = 0, inside = 0;
             for (int y = 100; y < 950; y += 10)
                 for (int x = 100; x < 1800; x += 10)
@@ -316,7 +331,11 @@ namespace SilentSuns.Menu.Tests
             effect.SetFloat("_DiagnosticGlitch", 0);
             pause.OpenSettings();
             yield return null;
-            Assert.That(pause.transform.Find("Layout/Settings/Tabbed settings/BACK [ESC]/Label").GetComponent<TMP_Text>().text, Is.EqualTo("BACK [ESC]"));
+            var back=pause.transform.Find("Layout/Settings/Tabbed settings/BACK [ESC]");
+            Assert.That(back.Find("Label").GetComponent<TMP_Text>().text, Is.EqualTo("Back"));
+            var keycap=back.Find("Escape").GetComponent<TMP_Text>();
+            Assert.AreEqual("Esc",keycap.text);
+            Assert.IsTrue(keycap.isActiveAndEnabled);
             var slider = SettingsSlider("AUDIO", "GAMEPLAY SOUND EFFECTS", pause.GetComponentInChildren<TerminalSettings>());
             Canvas.ForceUpdateCanvases();
             var area = slider.handleRect.parent as RectTransform;
@@ -388,7 +407,7 @@ namespace SilentSuns.Menu.Tests
             finally { GamePreferences.EndEdit(); }
         }
 
-        private Texture2D CaptureGameplay(string name, System.Action<Texture2D> beforeComparison = null)
+        private Texture2D CaptureGameplay(string name)
         {
             Camera camera = Camera.main;
             var overlays = new List<Canvas>();
@@ -398,7 +417,7 @@ namespace SilentSuns.Menu.Tests
                     overlays.Add(canvas); canvas.renderMode = RenderMode.ScreenSpaceCamera;
                     canvas.worldCamera = camera; canvas.planeDistance = camera.nearClipPlane + .05f;
                 }
-            var oldTarget = camera.targetTexture;
+            var originalTarget = camera.targetTexture;
             float aspect = camera.aspect;
             camera.aspect = 16f / 9f;
             var failure = Object.FindFirstObjectByType<TerminalFailure>();
@@ -408,40 +427,23 @@ namespace SilentSuns.Menu.Tests
             Canvas.ForceUpdateCanvases();
             var pauseDisplay = Object.FindFirstObjectByType<TerminalPauseDisplay>();
             if (pauseDisplay != null && pauseDisplay.SourceCamera.enabled)
-                RenderPipeline.SubmitRenderRequest(pauseDisplay.SourceCamera, new UniversalRenderPipeline.SingleCameraRequest { destination = pauseDisplay.PanelTexture });
+                RenderPipeline.SubmitRenderRequest(pauseDisplay.SourceCamera, new UniversalRenderPipeline.SingleCameraRequest { destination = pauseDisplay.SourceCamera.targetTexture });
             // Include the team's instrument cameras, which feed the ship's real displays.
             foreach (Camera instrument in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
                 if (instrument != camera && instrument.enabled && instrument.targetTexture != null && instrument != pauseDisplay?.SourceCamera)
                     RenderPipeline.SubmitRenderRequest(instrument, new UniversalRenderPipeline.SingleCameraRequest { destination = instrument.targetTexture });
-            Texture2D ReadTarget()
-            {
-                var pixels = new Texture2D(target.width, target.height, TextureFormat.RGBA32, false);
-                var previous = RenderTexture.active;
-                RenderTexture.active = target;
-                pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
-                pixels.Apply();
-                RenderTexture.active = previous;
-                return pixels;
-            }
-            var request = new UniversalRenderPipeline.SingleCameraRequest { destination = target };
-            if (beforeComparison != null)
-            {
-                // Compare the shader in a single camera setup. Switching target aspect between
-                // samples also repositions camera-mounted graphics, including the vitals.
-                RenderPipeline.SubmitRenderRequest(camera, request);
-                Canvas.ForceUpdateCanvases();
-                RenderPipeline.SubmitRenderRequest(camera, request);
-                beforeComparison(ReadTarget());
-            }
-            RenderPipeline.SubmitRenderRequest(camera, request);
-            var image = ReadTarget();
+            RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = target });
+            var image = new Texture2D(1920, 1080, TextureFormat.RGBA32, false);
+            var previous = RenderTexture.active; RenderTexture.active = target;
+            image.ReadPixels(new Rect(0, 0, 1920, 1080), 0, 0); image.Apply();
+            RenderTexture.active = previous;
             string folder = System.Environment.GetEnvironmentVariable("SILENT_SUNS_MENU_CAPTURES");
             if (name != null && !string.IsNullOrEmpty(folder))
             {
                 Directory.CreateDirectory(folder);
                 File.WriteAllBytes(Path.Combine(folder, name + ".png"), image.EncodeToPNG());
             }
-            camera.targetTexture = oldTarget; camera.aspect = aspect;
+            camera.targetTexture = originalTarget; camera.aspect = aspect;
             foreach (Canvas canvas in overlays) canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             target.Release(); Object.Destroy(target);
             return image;

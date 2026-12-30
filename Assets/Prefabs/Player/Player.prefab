@@ -130,7 +130,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   playerCollider: {fileID: 2701412473977605090}
-  oxygenRegenRate: 10
+  secondsPerOxygenPercent: 1
   maxTotalDistance: 900
   distanceMoved: 0
 --- !u!114 &5373841226381726112
@@ -176,12 +176,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHealth
   health: 100
   globalVolume: {fileID: 0}
-  damageVignetteMaterial: {fileID: 0}
-  cautionBreakpoint: 0
-  dangerBreakpoint: 0
+  damageVignetteMaterial: {fileID: 2100000, guid: 72dc9d009ca949dbb4df1093ac030264, type: 2}
+  cautionBreakpoint: 60
+  dangerBreakpoint: 35
   goodIntensity: 0
-  cautionIntensity: 0
-  dangerIntensity: 0
+  cautionIntensity: 0.4
+  dangerIntensity: 0.7
 --- !u!114 &2982956634249377485
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -253,6 +253,13 @@ MonoBehaviour:
   - {fileID: 8300000, guid: e8bc00a1b314408ab77b2f45cc63d327, type: 3}
   - {fileID: 8300000, guid: a8e0693486d14fc8baa13a15959ec9f1, type: 3}
   - {fileID: 8300000, guid: d9c8c491ecf647b98d2c47bbee361cd1, type: 3}
+  stoneSteps:
+  - {fileID: 8300000, guid: bcf68f5295484df2962e7c51a96f1e21, type: 3}
+  - {fileID: 8300000, guid: be064b4b8af349018017636665be9182, type: 3}
+  - {fileID: 8300000, guid: 6822a60898264b6092f8909bf3de0094, type: 3}
+  - {fileID: 8300000, guid: 948b0133d8fc45238a7a7417c622ea89, type: 3}
+  stoneRelease: {fileID: 8300000, guid: 346e3f45b12d4c11a180ef30e7aa02a6, type: 3}
+  stoneLanding: {fileID: 8300000, guid: 2d4ee1a123fc4139b9533dd31ffc62b6, type: 3}
   deckSteps:
   - {fileID: 8300000, guid: b3b8040aff7f46d5bbeafbcbcfb0d55f, type: 3}
   - {fileID: 8300000, guid: ca74d466a7e14dae9c8d9685bb79b4ab, type: 3}
@@ -446,7 +453,7 @@ Camera:
     y: 0
     width: 1
     height: 1
-  near clip plane: 0.3
+  near clip plane: 0.15
   far clip plane: 1000
   field of view: 60
   orthographic: 0

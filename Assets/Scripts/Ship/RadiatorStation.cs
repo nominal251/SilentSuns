@@ -26,7 +26,9 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
     private CoolantLeak leak;
     private Light guide, workLight;
     private MaterialPropertyBlock lamp;
-    private float nextSpit, lift, fit;
+    private float nextSpit;
+    private PanelHands hands;
+    private bool tightening;
     private bool closing, solved, keyboardMode;
     private int selected;
     private readonly System.Random noise = new System.Random();
@@ -45,6 +47,7 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
 
     void Start()
     {
+        hands = new PanelHands(transform,UsePart);
         view = gameObject.AddComponent<MasterComputerView>();
         crt = gameObject.AddComponent<RadiatorReadout>();
         crt.LocationHint = locationHint;
@@ -84,9 +87,10 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
     {
         if(!NeedsService || service == null || TerminalToolInput.BlocksInput || TerminalPause.BlocksGameplayInput ||
            DerelictShipEvent.PowerInterrupted || !Camera.main) return;
+        hands.Begin();
         TerminalToolInput.Begin(this,EndUse,RequestExit,confine:true);
         view.Begin(transform.TransformPoint(0,0,-.117f),transform.forward,transform.up,
-            .8f*transform.lossyScale.x,.57f*transform.lossyScale.y,false);
+            .8f*transform.lossyScale.x,.476f*transform.lossyScale.y,false);
         keyboardMode = false;
         selected = -1;
     }
@@ -94,11 +98,13 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
     {
         if(closing) return;
         if (closing || !view.Active) return;
+        hands.Cancel();
         closing = true;
         view.Return(EndUse);
     }
     void EndUse()
     {
+        hands.Cancel();
         if(view && view.Active) view.Restore();
         if(guide) guide.enabled = false;
         if(workLight) { workLight.intensity = 0; workLight.enabled = false; }
@@ -137,14 +143,13 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
         service.Tick(Time.deltaTime);
         if(service.State != Phase.Online)
         {
-            if(solved) fit = 0;
             solved = false;
         }
         else if(before == Phase.Test)
         {
             solved = true;
             fx.PlayOneShot(passed,.55f);
-            
+            EquipmentCaption.Play("Pressure tone - coolant steady");
         }
         guide.enabled = false;
         float scale = transform.lossyScale.sqrMagnitude / 3;
@@ -156,7 +161,12 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
             // Leave the green result on the instrument long enough to read it.
             if (service.State != Phase.Online) releaseDelay = .95f;
             else if ((releaseDelay -= Time.deltaTime) <= 0) RequestExit();
-            if (view.Settled && !closing) Controls();
+            if (view.Settled && !closing)
+            {
+                Controls();
+                hands.Tick(Time.deltaTime);
+                if(hands.Busy) guide.enabled=false;
+            }
         }
         crt.Display(service,resources.HasRepairParts,solved);
         AnimateParts(Time.deltaTime);
@@ -202,8 +212,17 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
         guide.enabled = true;
         guide.transform.localPosition = points[selected]+Vector3.back*.086f;
         if(!press && !submit) return;
-        var part = (Part)selected;
-        if(!service.Use(part)) return;
+        hands.Request(selected,(Part)selected switch {
+            Part.Cover => .57f, Part.Spare => 1.32f, Part.Bleed => .15f,
+            Part.Left or Part.Right when service.State==Phase.Tighten => .20f, _ => .34f
+        });
+    }
+
+    void UsePart(int index)
+    {
+        var part=(Part)index;
+        tightening=service.State==Phase.Tighten;
+        if(!service.Use(part)) { hands.Cancel(); return; }
         fx.PlayOneShot(part switch {
             Part.Bleed=>hiss, Part.Cover=>clack, Part.Spare=>latch,
             Part.Inlet or Part.Outlet=>clack, _=>click
@@ -225,26 +244,73 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
         lens.SetPropertyBlock(lamp);
     }
 
+    private void AnimateService()
+    {
+        var part=(Part)hands.Active;
+        float t=hands.Busy ? hands.Travel : 0;
+        bool removing=part==Part.Cover && hands.Contact;
+        bool fitting=part==Part.Spare && hands.Contact;
+        bool fitted=service.State>=Phase.Tighten || solved;
+        bool clear=service.Empty && !removing;
+        float fit=fitting ? PanelHands.Ease(.04f,.48f,t) : fitted ? 1 : 0;
+        float lift=removing ? PanelHands.Ease(0,.97f,t) : fitting ? 1-PanelHands.Ease(.56f,1,t) : clear ? 1 : 0;
+        var away=new Vector3(-.105f,-.43f,0)*PanelHands.Ease(.28f,1,lift);
+        away.z=-.115f*PanelHands.Ease(0,.43f,lift);
+        cap.gameObject.SetActive(!clear);
+        damaged.gameObject.SetActive(!fitted && !clear);
+        var shift=cap.parent.InverseTransformVector(transform.TransformVector(away));
+        cap.localPosition=coverHome+shift;
+        damaged.localPosition=ringHome+shift;
+        var ring=Vector3.Lerp(spare.parent.TransformPoint(spareHome),damaged.parent.TransformPoint(ringHome),fit);
+        spare.position=ring-transform.TransformVector(Vector3.forward*.112f*Mathf.Sin(fit*Mathf.PI));
+        spare.localScale=Vector3.one*(1+.54f*PanelHands.Ease(.55f,1,fit));
+        float press=part==Part.Bleed && hands.Contact ? 1-PanelHands.Ease(.58f,1,t) : 0;
+        bleed.localPosition=bleedHome-Vector3.forward*(press*.0006f);
+
+        if (!hands.Busy) return;
+        bool left=part==Part.Inlet || part==Part.Left;
+        var point=points[hands.Active];
+        switch(part)
+        {
+            case Part.Inlet:
+            case Part.Outlet:
+                float angle=-Mathf.DeltaAngle(0,(left ? inlet : outlet).localEulerAngles.z);
+                point+=Quaternion.AngleAxis(angle,Vector3.forward)*new Vector3(left ? -.047f : .047f,0,.004f);
+                hands.Grip(point,left,angle+40);
+                break;
+            case Part.Left:
+            case Part.Right:
+                float twist=hands.Contact ? PanelHands.Ease(0,tightening ? .74f : .86f,t) : 0;
+                hands.Grip(point,left,(left ? 1 : -1)*(tightening ? 42 : -64)*(twist-.5f));
+                break;
+            case Part.Bleed:
+                hands.Press(transform.InverseTransformPoint(bleed.position)+Vector3.back*.010f);
+                break;
+            case Part.Cover:
+                hands.Grip(points[(int)Part.Cover]+away+Vector3.left*.028f,true,0,false,hands.Contact ? 1 : hands.Reach);
+                break;
+            case Part.Spare:
+                if (t<.54f)
+                {
+                    point=transform.InverseTransformPoint(spare.position)+new Vector3(.039f+.022f*fit,0,-.008f);
+                    hands.Grip(point,false,-15,true,hands.Contact ? 1-PanelHands.Ease(.44f,.54f,t) : hands.Reach);
+                }
+                else hands.Grip(points[(int)Part.Cover]+away+Vector3.left*.028f,true);
+                break;
+        }
+    }
+
     private void AnimateParts(float dt)
     {
         void Rotate(Transform part,float angle) =>
-            part.localRotation = Quaternion.RotateTowards(part.localRotation,Quaternion.Euler(0,0,angle),420*dt);
+            part.localRotation = Quaternion.RotateTowards(part.localRotation,Quaternion.Euler(0,0,angle),310*dt);
         Rotate(inlet,service.InClosed?90:0);
         Rotate(outlet,service.OutClosed?90:0);
         Rotate(leftClamp,service.L==0?85:0);
         Rotate(rightClamp,service.R==0?-85:0);
         Rotate(leftBolt,(3-service.L)*44);
         Rotate(rightBolt,(service.R-3)*44);
-        bool fitted = service.State >= Phase.Tighten || solved;
-        fit = Mathf.MoveTowards(fit,fitted?1:0,dt*3);
-        lift = Mathf.MoveTowards(lift,service.Empty || fitted && fit<.95f?1:0,dt*3.6f);
-        cap.localPosition = coverHome + Vector3.forward*(.006f*lift);
-        cap.localScale = Vector3.one*Mathf.Clamp01((1-lift)*2);
-        damaged.localPosition = ringHome + Vector3.forward*(.006f*lift);
-        damaged.localScale = fitted ? Vector3.zero : cap.localScale;
-        spare.localPosition = Vector3.Lerp(spareHome,ringHome,fit) + Vector3.forward*(.009f*Mathf.Sin(fit*Mathf.PI));
-        spare.localScale = Vector3.one * (1+.54f*fit);
-        bleed.localPosition = bleedHome - Vector3.forward*(service.State==Phase.Draining?.0006f:0);
+        AnimateService();
         if (service.State == Phase.Online)
         {
             blinkTime = 0;
@@ -254,7 +320,7 @@ public sealed class RadiatorStation : MonoBehaviour, Interactable
         {
             // Keep the fault visible until the pressure test actually passes.
             blinkTime = Mathf.Repeat(blinkTime + dt, 1.2f);
-            ShowLamp(GamePreferences.ReducedMotion || blinkTime < .67f ? LampState.Fault : LampState.Off);
+            ShowLamp(GamePreferences.SteadyLights || blinkTime < .67f ? LampState.Fault : LampState.Off);
         }
         bool burst = leak.Tick(dt, service.Broken ? service.Pressure : 0);
         if(burst && sealSpit && Time.time >= nextSpit && service.State == Phase.Isolate)

@@ -26,7 +26,7 @@ namespace SilentSuns.Menu.Tests
             yield return LoadSurface();
             var resources = TerminalGameSession.Manager.Resources;
             resources.DrainOxygen(resources.OxygenCapacity);
-            RunEmptyTankToFailure(SurfacePlayer());
+            resources.ApplyHullDamage(resources.HullPips);
             yield return null;
             yield return null;
             Assert.That(TerminalFailure.Active, Is.True);
@@ -72,7 +72,7 @@ namespace SilentSuns.Menu.Tests
             yield return new WaitForSecondsRealtime(1.6f);
             yield return WaitForFailureChoices();
             Assert.That(restart.IsInteractable(), Is.True);
-            Assert.That(resources.OxygenSeconds, Is.Zero, "Revealing the choices must not start a new run.");
+            Assert.That(resources.HullPips, Is.Zero, "Revealing the choices must not start a new run.");
             Object.Destroy(CaptureGameplay("death-07-choices"));
             Object.FindObjectsByType<TerminalButton>(FindObjectsSortMode.None).First(b => b.name.Contains("MAIN MENU")).onClick.Invoke();
             yield return WaitForTransition();
@@ -85,8 +85,8 @@ namespace SilentSuns.Menu.Tests
         {
             GamePreferences.SetReducedMotion(true);
             yield return LoadSurface();
-            TerminalGameSession.Manager.Resources.DrainOxygen(300);
-            RunEmptyTankToFailure(SurfacePlayer());
+            var resources = TerminalGameSession.Manager.Resources;
+            resources.ApplyHullDamage(resources.HullPips);
             yield return new WaitForSecondsRealtime(1);
             var transition = Object.FindFirstObjectByType<TerminalFailure>();
             var glitch = (Material)ReadMember(transition, "signal");

@@ -29,7 +29,7 @@ public class PlayerTemperature : MonoBehaviour
         }
         else if (coldStacks >= damageThreshold)
         {
-            healthScript.TakeDamage(coldDamagePerSecond * Time.deltaTime);
+            ((IDamageable)healthScript).TakeDamage(coldDamagePerSecond * Time.deltaTime, "Hypothermia");
             coldDamageTaken += (coldDamagePerSecond * Time.deltaTime);
         }
         else if (coldStacks <= regenThreshold)

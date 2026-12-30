@@ -30,7 +30,7 @@ namespace SilentSuns.Menu
             // Give the reveal its attack at the same volume cap, then soften the tail.
             if (source != null)
                 source.volume = .18f * Mathf.Clamp01((MasterComputerUI.IntrusionDuration - elapsed) / .35f);
-            if (GamePreferences.ReducedMotion) { RestoreLights(); return; }
+            if (GamePreferences.SteadyLights) { RestoreLights(); return; }
             if (Time.unscaledTime < nextFlicker) return;
             nextFlicker = Time.unscaledTime + Random.Range(.19f, .36f);
             float amount = Random.Range(.03f, .18f);
@@ -49,7 +49,7 @@ namespace SilentSuns.Menu
             }
             started = Time.unscaledTime;
             nextFlicker = started + .18f;
-            if (!GamePreferences.ReducedMotion)
+            if (!GamePreferences.SteadyLights)
             {
                 foreach (var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
                 {

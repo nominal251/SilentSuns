@@ -236,6 +236,7 @@ public class WideFieldScanner : MonoBehaviour
         if (contact != null && contact != lockedPlanet && lockClip != null)
         {
             panelAudio.PlayOneShot(lockClip);
+            SilentSuns.Menu.EquipmentCaption.Play("Scanner tone - contact locked");
         }
         lockedPlanet = contact;
         readyText = contact ? "LOCKED - PRESS CONFIRM" : confidence > 0f

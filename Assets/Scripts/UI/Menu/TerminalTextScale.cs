@@ -7,6 +7,12 @@ namespace SilentSuns.Menu
     {
         private TMP_Text label;
         private float original;
+        internal void SetBaseSize(float size)
+        {
+            original=size;
+            // Main-menu controls are built while the settings panel is inactive.
+            if (label) Apply();
+        }
         private void Awake()
         {
             label = GetComponent<TMP_Text>();

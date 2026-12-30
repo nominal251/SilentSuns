@@ -5,11 +5,13 @@ using Key = UnityEngine.UI.Button;
 
 internal static class SurveyInstrumentPanel
 {
-    internal static readonly Color Face = new Color32(37, 55, 69, 255);
-    internal static readonly Color Ink = new Color32(226, 236, 230, 255);
+    internal const float PanelWidth = 900, WorkHeight = 440, AirHeight = 62;
+
+    internal static readonly Color Face = new Color32(32, 48, 100, 255);
+    internal static readonly Color Ink = SilentSuns.Menu.TerminalUI.Ink;
     internal static readonly Color Signal = new Color32(117, 204, 182, 255);
     internal static readonly Color Amber = new Color32(246, 190, 114, 255);
-    internal static readonly Color Well = new Color32(14, 25, 33, 255);
+    internal static readonly Color Well = new Color32(6, 12, 58, 255);
 
     // Keep the plate and its station camera in charge of the instrument's size and orientation.
     internal static RectTransform Mount(GameObject plate, Camera view)
@@ -23,8 +25,8 @@ internal static class SurveyInstrumentPanel
         var rect = (RectTransform)panel.transform;
         var center = plate.transform.TransformPoint(bounds.center);
         rect.SetPositionAndRotation(center - view.transform.forward * width * .009f, view.transform.rotation);
-        rect.sizeDelta = new Vector2(900, 440);
-        rect.localScale = new Vector3(width / 900, height / 440, width / 900);
+        rect.sizeDelta = new Vector2(PanelWidth, WorkHeight);
+        rect.localScale = new Vector3(width / PanelWidth, height / WorkHeight, width / PanelWidth);
         rect.SetParent(plate.transform, true);
         var canvas = panel.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
@@ -35,6 +37,8 @@ internal static class SurveyInstrumentPanel
         block.SetColor("_BaseColor", Well);
         block.SetColor("_Color", Well);
         renderer.SetPropertyBlock(block);
+        if (view.GetComponentInParent<PlayerMovement>() is PlayerMovement pilot)
+            panel.AddComponent<SurveyAirReadout>().Bind(rect, pilot, rect.InverseTransformPoint(center).z);
         return rect;
     }
 
@@ -81,13 +85,14 @@ internal static class SurveyInstrumentPanel
         Plate(panel, "Header rule", 0, 142, 830, 2, accent);
     }
 
-    internal static void LeaveKey(RectTransform panel, float x, float y, UnityEngine.Events.UnityAction leave)
+    internal static TMP_Text LeaveKey(RectTransform panel, float x, float y, UnityEngine.Events.UnityAction leave)
     {
         var face = Plate(panel, "Leave instrument", x, y, 140, 40, Face);
         var key = face.gameObject.AddComponent<Key>();
         key.targetGraphic = face;
-        StyleKey(key, panel, x, y, 140, 40, "LEAVE", Signal);
+        var label = StyleKey(key, panel, x, y, 140, 40, "LEAVE", Signal);
         key.onClick.AddListener(leave);
+        return label;
     }
 
     internal static TMP_Text StyleKey(Key key, Transform panel, float x, float y, float w, float h,
@@ -103,7 +108,7 @@ internal static class SurveyInstrumentPanel
         key.transition = Selectable.Transition.ColorTint;
         var colors = ColorBlock.defaultColorBlock;
         colors.normalColor = Face;
-        colors.highlightedColor = new Color32(73, 102, 110, 255);
+        colors.highlightedColor = new Color32(55, 79, 154, 255);
         colors.selectedColor = colors.highlightedColor;
         colors.pressedColor = new Color32(18, 31, 40, 255);
         // Apply the current state immediately on mount, then fade subsequent pointer transitions.

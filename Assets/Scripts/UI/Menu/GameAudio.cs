@@ -7,6 +7,18 @@ namespace SilentSuns.Menu
     public class GameAudio : MonoBehaviour
     {
         private static AudioMixer mixer;
+        private static AudioMixerGroup effects;
+        public static AudioMixerGroup EffectsGroup
+        {
+            get
+            {
+                if (effects) return effects;
+                if (!mixer) mixer=Resources.Load<AudioMixer>("SilentSunsAudio");
+                if (!mixer) return null;
+                var groups=mixer.FindMatchingGroups("FX");
+                return effects=groups.Length>0 ? groups[0] : null;
+            }
+        }
         public static AudioMixerGroup InterfaceGroup
         {
             get

@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using SilentSuns.Menu;
 
 // Keeps the ship screen and buttons connected while ObjectiveSystem tracks the survey.
@@ -67,7 +66,8 @@ public class ObjectiveTracker : MonoBehaviour
         }
         leaving = true;
         if (!debugComplete) GameProgress.MarkCompleted();
-        SceneManager.LoadScene(victoryScene);
+        SurveyReceiptData.File(game != null ? game.CurrentSystemNumber : 1,new[]{planet1,planet2,planet3,planet4});
+        TerminalTransition.LoadScene(victoryScene);
     }
 
     private void SurveyComplete()

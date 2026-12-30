@@ -77,12 +77,13 @@ public class FlipSwitch2 : MonoBehaviour, Interactable
 
         float elapsedTime = 0f;
 
-        while (elapsedTime < animationDuration)
+        float duration = Mathf.Max(.26f, animationDuration);
+        while (elapsedTime < duration)
         {
             elapsedTime += Time.deltaTime;
 
             float progress = Mathf.Clamp01(
-                elapsedTime / animationDuration
+                elapsedTime / duration
             );
 
             progress = Mathf.SmoothStep(0f, 1f, progress);

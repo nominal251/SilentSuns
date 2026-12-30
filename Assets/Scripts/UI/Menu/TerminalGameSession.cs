@@ -82,7 +82,6 @@ namespace SilentSuns.Menu
             events = GetComponent<EventManager>();
             events.Suspended = true;
             game.SystemLoadRequested += LoadSystem;
-            game.Resources.OxygenDepleted += QueueFailure;
             game.Resources.HullChanged += HullChanged;
         }
 
@@ -100,6 +99,8 @@ namespace SilentSuns.Menu
             }
             else if (IsSurveyScene(scene.name))
             {
+                // An additive surface can be visible through the hull windows before landing.
+                if (mode == LoadSceneMode.Additive && scene.name != TerminalShipIntro.ShipScene) return;
                 var session = EnsureSession();
                 // MainMenu loads the ship early so it can use the master computer.
                 // That does not start the run. Begin Survey and the handoff do that.
@@ -119,7 +120,9 @@ namespace SilentSuns.Menu
                 else session.game.ReturnToSystemExploration();
             }
             else if (scene.name == "GameOverScene" || scene.name == "VictoryScene")
+            {
                 EndRun();
+            }
         }
 
         private static void ActiveSceneChanged(Scene previous, Scene next)
@@ -146,6 +149,16 @@ namespace SilentSuns.Menu
             // The intro already loaded the ship; restart already has a scene transition.
             if (waitingForIntro || sceneAlreadyLoading || TerminalTransition.IsActive) return;
             TerminalTransition.LoadScene(TerminalShipIntro.ShipScene);
+        }
+
+        // The live bridge reuses its scene and swaps the planet set behind the shutter.
+        public static void FinishInPlaceCryosleep()
+        {
+            if (!instance) return;
+            instance.sceneAlreadyLoading = true;
+            try { instance.game.FinishCryosleepTransition(); }
+            finally { instance.sceneAlreadyLoading = false; }
+            ShipReady();
         }
 
         public static void ShipReady()
@@ -181,13 +194,13 @@ namespace SilentSuns.Menu
         private void Update()
         {
             RefreshEventGate();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             CheckShipTestKeys();
+#endif
             if (!failurePending || events.Suspended) return;
             failurePending = false;
-            bool shipOxygenFailure = game.Resources.IsOxygenDepleted &&
-                game.Phase != GameManager.GamePhase.PlanetaryExploration;
-            if (shipOxygenFailure || game.Resources.HullPips == 0)
-                TerminalFailure.Begin("GameOverScene");
+            if (game.Resources.HullPips == 0)
+                TerminalFailure.Report("GameOverScene", "Hull breach");
         }
 
         private void OnDestroy()
@@ -195,7 +208,6 @@ namespace SilentSuns.Menu
             if (game != null && game.Resources != null)
             {
                 game.SystemLoadRequested -= LoadSystem;
-                game.Resources.OxygenDepleted -= QueueFailure;
                 game.Resources.HullChanged -= HullChanged;
             }
             if (instance == this) instance = null;

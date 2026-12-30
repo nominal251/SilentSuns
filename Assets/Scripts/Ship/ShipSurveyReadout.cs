@@ -13,10 +13,11 @@ public class ShipSurveyReadout : MonoBehaviour
     private TMP_Text title, status, detail, instruction;
     private TMP_Text[,] manifestCells;
     private SurveyScopeTrace trace;
-    private TMP_Text systemLabel, planetName, access, accessLabel;
+    private TMP_Text systemLabel, planetName, access, accessLabel, pauseHint;
     private RawImage globe;
     private Material planetMaterial;
     private Planet illustrated;
+    private float imageHeight;
     private Transform selectedRow;
     private static readonly Color Cyan = new Color32(125,222,222,255);
     private static readonly Color Gold = new Color32(245,205,122,255);
@@ -95,6 +96,8 @@ public class ShipSurveyReadout : MonoBehaviour
                 break;
             case Instrument.Telescope:
                 BuildInstrument("TELESCOPE",.034f,.187f,.754f);
+                pauseHint = Print("Operator keys","ESC / MENU    PAUSE",.622f,.85f,.34f,.082f,23,Paper);
+                pauseHint.alpha = 0;
                 trace = TerminalUI.Rect("Finder graticule",face,.035f,.16f,.57f,.76f).gameObject.AddComponent<SurveyScopeTrace>();
                 trace.ConfigureFinder(planets, FindFirstObjectByType<NavScreen>());
                 title = Print("Tracking plate","",.622f,.279f,.35f,.08f,24,Cyan);
@@ -144,6 +147,7 @@ public class ShipSurveyReadout : MonoBehaviour
         systemLabel = Print("System","",.51f,.045f,.43f,.102f,23,Navy);
         systemLabel.alignment = TextAlignmentOptions.MidlineRight;
         globe = TerminalUI.Rect("Orbital image",face,x,y,size*.75f,size).gameObject.AddComponent<RawImage>();
+        imageHeight = size;
         globe.raycastTarget = false;
         planetMaterial = new Material(Resources.Load<Shader>("ArcadiaSky"));
         planetMaterial.SetFloat("_PlanetOnly",1);
@@ -160,10 +164,22 @@ public class ShipSurveyReadout : MonoBehaviour
 
     private void ShowPlanet(Planet target)
     {
-        globe.enabled = target != null;
+        bool telescope = instrument == Instrument.Telescope;
+        float revealed = !target ? 0f : target.imageComplete ? 1f : telescope ? planets.ImageProgress : 0f;
+        globe.enabled = revealed > 0;
+        if (telescope)
+        {
+            // Uncover rows of the same orbital image, keeping the disc at its full scale.
+            var rect = globe.rectTransform;
+            rect.anchorMin = new Vector2(rect.anchorMin.x, rect.anchorMax.y - imageHeight * revealed);
+            globe.uvRect = new Rect(45f/640, (90f + 210f*(1f-revealed))/360, 210f/640, 210f*revealed/360);
+        }
+        planetName.text = !target ? "" : target.imageComplete ? SurveyReceiptData.DisplayName(target) :
+            telescope ? "" : "IMAGE PENDING";
+        // The catalog must not even bind unfiled planet art.
+        if (!telescope && revealed == 0) target = null;
         if (illustrated == target) return;
         illustrated = target;
-        planetName.text = target ? SurveyReceiptData.DisplayName(target) : "";
         if (!target) return;
         SurveyReceipt.SetPlanetArt(planetMaterial, new SurveyReceipt.Contact {
             Name = SurveyReceiptData.ContactName(target), SystemNumber = planets.currentSystem,
@@ -200,20 +216,18 @@ public class ShipSurveyReadout : MonoBehaviour
     private void Refresh()
     {
         if (!planets)return;
-        if(instrument==Instrument.Probe){
-           var orb=planets.CurrentPlanet;
-           title.text=orb? ContactName(orb)+"  /  "+SurveyReceiptData.DisplayName(orb):"NO CARRIER";
-           trace.Carrier=orb;
-           status.text=orb?"WAVEFORM .......... "+(orb.waveformComplete?"FILED":"OPEN")+"\nCOMPOSITION ....... "+(orb.compComplete?"FILED":composition&&composition.ActiveProgress>0?"SCANNING":"OPEN")+"\nLANDING SITE ...... "+(SurveyGuidance.MissingScan(orb)!=null?"STANDBY":orb.landingReady?"READY":"ORBIT ONLY"):"";
-           instruction.text=!orb?"Enter orbit to receive telemetry.":!orb.waveformComplete?"Isolate the waveform.":!orb.compComplete?"Run the composition scan.":orb.isLandable?"Site confirmed. Deploy lander.":"Orbital survey filed.";
-           return;
+        var current = SurveyGuidance.Orbit(planets);
+        if (instrument == Instrument.Probe)
+        {
+            ShowProbe(current);
+            return;
         }
         if (instrument == Instrument.Composition)
         {
-            var target = planets.CurrentPlanet;
+            var target = current;
             bool filed = target && target.compComplete;
             status.text = target ? ContactName(target) : "";
-            detail.text = filed ? "SCAN FILED" : composition.compText.text;
+            detail.text = !target ? "ENTER ORBIT" : filed ? "SCAN FILED" : composition.compText.text;
             plot.SetActive(filed || (target&&composition.ActiveProgress>0));
             if(!filed && target && composition.ActiveProgress>0){
                SetMedium(0,target.Atmosphere);SetMedium(3,target.Surface);
@@ -232,19 +246,22 @@ public class ShipSurveyReadout : MonoBehaviour
             plottedPlanet = filed ? target : null;
             return;
         }
-        var current = SurveyGuidance.Orbit(planets);
         systemLabel.text = SurveyGuidance.SystemLabel(planets);
         if (instrument == Instrument.Telescope)
         {
+            pauseHint.alpha = !current && TerminalShipIntro.HintVisible ? TerminalShipIntro.HintOpacity : 0;
             ShowPlanet(current);
             trace.gameObject.SetActive(!current);
             if (!current) trace.RefreshReturns();
-            title.text = current ? "IN ORBIT" : "FINDER";
+            title.text = !current ? "FINDER" : current.imageComplete ? "IMAGE FILED" :
+                $"IMAGING  {Mathf.FloorToInt(planets.ImageProgress * 100)}%";
             status.text = current ? ContactName(current) : "FREE";
-            if (!current || !current.isLandable) planetName.text = "";
+            if (current && !current.imageComplete) planetName.text = "HOLD ORBIT";
             accessLabel.text = current ? "SURFACE ACCESS" : "CHARTED CONTACTS";
-            access.text = !current ? "USE NAV" : !current.isLandable ? "ORBIT ONLY" :
-                planets.currentSystemLanderComplete ? "SURVEY FILED" : current.landingReady ? "LANDER READY" : "SCANS REQUIRED";
+            access.text = !current ? "USE NAV" : SurveyGuidance.MissingScan(current) != null ? "SCANS REQUIRED" :
+                !current.isLandable ? "ORBIT ONLY" :
+                planets.currentSystemLanderComplete ? "SURVEY FILED" : SurveyGuidance.GearDamaged ? "GEAR FAULT" :
+                current.landingReady ? "LANDER READY" : "STANDBY";
             return;
         }
 
@@ -280,10 +297,56 @@ public class ShipSurveyReadout : MonoBehaviour
         bool surfaceDue = focus && focus.isLandable && !planets.currentSystemLanderComplete;
         status.text = !focus ? "" : ready ? "SURVEY COMPLETE" : SurveyGuidance.MissingScan(focus) != null ?
             "ORBITAL SCANS DUE" : surfaceDue ? "SURFACE TESTS DUE" : "ORBITAL SCANS FILED";
-        access.text = ready ? "CRYO READY" : surfaceDue && focus == current && current.landingReady ? "LANDER READY" : "";
+        access.text = ready ? (SurveyGuidance.HasCryoCharge ? "CRYO READY" : "NO CRYO CHARGE") : surfaceDue && focus == current && current.landingReady ?
+            (SurveyGuidance.GearDamaged ? "GEAR FAULT" : "LANDER READY") : "";
         string next = SurveyGuidance.NextStep(planets);
         if (next == "DEPLOY LANDER") next += " AT " + SurveyReceiptData.DisplayName(current);
         instruction.text = (cryo && cryo.cryoButton && cryo.cryoButton.ShowingRejection ? "CRYO LOCKED   >  " : "NEXT   >  ") + next;
+    }
+
+    private void ShowProbe(Planet target)
+    {
+        trace.Carrier = target;
+        if (!target)
+        {
+            title.text = "NO CARRIER";
+            status.text = "";
+            instruction.text = "Enter orbit to receive telemetry.";
+            return;
+        }
+
+        string id = ContactName(target);
+        string alias = SurveyReceiptData.DisplayName(target);
+        title.text = target.imageComplete && alias != id ? id + "  /  " + alias : id;
+        string wave = target.waveformComplete ? "FILED" : "OPEN";
+        string sample = target.compComplete ? "FILED" :
+            composition && composition.ActiveProgress > 0 ? "SCANNING" : "OPEN";
+        string site = "STANDBY";
+        if (SurveyGuidance.MissingScan(target) != null)
+            instruction.text = !target.waveformComplete ? "Isolate the waveform." :
+                !target.compComplete ? "Run the composition scan." : "Hold orbit for telescope.";
+        else if (!target.isLandable)
+        {
+            site = "ORBIT ONLY";
+            instruction.text = "Orbital survey filed.";
+        }
+        else if (planets.currentSystemLanderComplete)
+        {
+            site = "FILED";
+            instruction.text = "Surface survey filed.";
+        }
+        else if (SurveyGuidance.GearDamaged)
+        {
+            site = "LOCKED";
+            instruction.text = "Repair landing gear.";
+        }
+        else if (target.landingReady)
+        {
+            site = "READY";
+            instruction.text = "Site confirmed. Deploy lander.";
+        }
+        else instruction.text = "Awaiting landing clearance.";
+        status.text = $"WAVEFORM .......... {wave}\nCOMPOSITION ....... {sample}\nLANDING SITE ...... {site}";
     }
 
     private void SetMedium(int first, string readings)

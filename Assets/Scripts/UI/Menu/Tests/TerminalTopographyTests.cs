@@ -69,7 +69,12 @@ namespace SilentSuns.Menu.Tests
             Assert.That(colors.Count(c => c.a >= 90 && c.g > c.r), Is.GreaterThan(50), "The slope must produce contour lines.");
             Assert.That(colors.Count(c => c.a > 170 && c.r > c.g), Is.GreaterThan(10), "The ledge must produce steep-ground edges.");
             var image = (RawImage)ReadMember(topo, "image");
-            Assert.That(image.GetComponentInParent<Mask>().showMaskGraphic, Is.False);
+            var mask = image.GetComponentInParent<Mask>();
+            Assert.That(mask.showMaskGraphic, Is.False);
+            var disc = (Sprite)ReadMember(map, "disc");
+            Assert.That(disc, Is.Not.Null);
+            Assert.That(mask.GetComponent<Image>().sprite, Is.SameAs(disc),
+                "The rotating ground must stay inside the circular compass.");
             Assert.That(image.raycastTarget, Is.False);
             var system = (Component)Object.FindFirstObjectByType(GameplayType("ObjectiveSystem"));
             var objectives = SurveyObjectives(system);
@@ -114,24 +119,33 @@ namespace SilentSuns.Menu.Tests
         [UnityTest, Category("Menu"), Category("Surface"), Category("Topography")]
         public IEnumerator TopographyMatchesExistingLevelGeometry()
         {
-            yield return LoadSurface("PlanetSurfaceTest");
+            yield return LoadSurface("AcidSprings");
             var player = SurfacePlayer();
             ((Behaviour)player).enabled = false;
-            var terrain = Object.FindFirstObjectByType<Terrain>();
             for (int i = 0; i < 35; i++) yield return null;
             var topo = ReadMember(SurfaceMap(), "topography");
+            Assert.That(ReadMember(topo, "hasMap"), Is.True);
             var heights = (float[])ReadMember(topo, "heights");
             Vector3 center = (Vector3)ReadMember(topo, "drawnCenter");
             float halfWidth = (float)ReadMember(topo, "halfWidth");
             float step = (float)ReadMember(topo, "step");
+            float scanHeight = (float)ReadMember(topo, "scanHeight");
+            int groundLayers = (int)ReadMember(topo, "layers");
+            Assert.That(Vector3.Distance(center, player.transform.position), Is.LessThanOrEqualTo(step));
             int checkedPoints = 0;
             float biggestError = 0;
             var rows = new System.Text.StringBuilder("world_x,world_z,contour_height,terrain_height,error_metres\n");
-            // Compare the cached map with the scene's existing TerrainData, without changing it.
+            // AcidSprings has multiple terrain tiles. Compare exposed ground to the tile directly
+            // under each sample, leaving roofs and other structure outlines to the blockout test.
             for (int z = 0; z < 81; z += 4)
             for (int x = 0; x < 81; x += 4)
             {
                 Vector3 point = center + new Vector3(x * step - halfWidth, 0, z * step - halfWidth);
+                if (!Physics.Raycast(point + Vector3.up * scanHeight, Vector3.down, out var hit,
+                    scanHeight * 2, groundLayers, QueryTriggerInteraction.Ignore) || !(hit.collider is TerrainCollider))
+                    continue;
+                var terrain = hit.collider.GetComponent<Terrain>();
+                Assert.That(terrain, Is.Not.Null);
                 float actual = heights[z * 81 + x];
                 float expected = terrain.SampleHeight(point) + terrain.transform.position.y;
                 Assert.That(float.IsNaN(actual), Is.False);
@@ -141,7 +155,8 @@ namespace SilentSuns.Menu.Tests
                 rows.AppendLine(System.FormattableString.Invariant($"{point.x:F3},{point.z:F3},{actual:F3},{expected:F3},{error:F4}"));
                 checkedPoints++;
             }
-            TestContext.WriteLine($"PlanetSurfaceTest: {checkedPoints} existing terrain samples; max height error: {biggestError:F4}m.");
+            Assert.That(checkedPoints, Is.GreaterThanOrEqualTo(400), "Check at least 400 of 441 exposed samples.");
+            TestContext.WriteLine($"AcidSprings: {checkedPoints} existing terrain samples; max height error: {biggestError:F4}m.");
             string folder = System.Environment.GetEnvironmentVariable("SILENT_SUNS_MENU_CAPTURES");
             if (!string.IsNullOrEmpty(folder))
             {
@@ -280,8 +295,15 @@ namespace SilentSuns.Menu.Tests
                 yield return null;
             }
             // A real teleport must still clear unrelated terrain while the destination is scanned.
-            update.Invoke(topo, new object[] { scanStart + Vector3.forward * 200, 90f });
+            Vector3 arrival = scanStart + Vector3.forward * 200;
+            update.Invoke(topo, new object[] { arrival, 90f });
             Assert.That(image.enabled, Is.False);
+            for (int frame = 0; frame < 30 && !image.enabled; frame++)
+                update.Invoke(topo, new object[] { arrival, 90f });
+            Assert.That(image.enabled, Is.True, "A teleport must let the new ground scan finish.");
+            Assert.That(Vector3.Distance((Vector3)ReadMember(topo, "drawnCenter"), arrival),
+                Is.LessThanOrEqualTo((float)ReadMember(topo, "step")),
+                "The restored patch must be centered on the destination's grid cell.");
         }
 
         private static float DistanceToBlockEdge(BoxCollider box, Vector3 point)
@@ -310,7 +332,12 @@ namespace SilentSuns.Menu.Tests
             ((Behaviour)player).enabled = false;
             var system = (Component)Object.FindFirstObjectByType(GameplayType("ObjectiveSystem"));
             var objectives = SurveyObjectives(system);
-            objectives[1].transform.position = player.transform.position + Vector3.forward * 300;
+            // Include the loose drill in the fixture, so a closer task cannot take focus.
+            for (int i = 0; i < objectives.Length; i++)
+            {
+                if (objectives[i].TryGetComponent<Rigidbody>(out var body)) body.isKinematic = true;
+                if (i != 0) objectives[i].transform.position = player.transform.position + Vector3.forward * 300;
+            }
             var map = SurfaceMap();
             foreach (float height in new[] { 12f, -8f, 0f })
             {
@@ -318,7 +345,7 @@ namespace SilentSuns.Menu.Tests
                 yield return null;
                 yield return null;
                 var detail = (TMP_Text)ReadMember(map, "targetDetail");
-                var marker = map.GetComponentsInChildren<Image>(true).First(i => i.name == "Objective height " + (string)ReadMember(objectives[0], "Title"));
+                var marker = ChartRoot(map).GetComponentsInChildren<Image>(true).First(i => i.name == "Objective height " + (string)ReadMember(objectives[0], "Title"));
                 Assert.That(marker.gameObject.activeSelf, Is.EqualTo(height != 0));
                 if (height != 0)
                 {

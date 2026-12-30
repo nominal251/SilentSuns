@@ -8,6 +8,8 @@ public class GeyserDamageZone : MonoBehaviour
     [SerializeField, Min(0)] private float numDamageOverTime = 5f;
     private enum Phase { Rest, Warning, Erupting }
     private Phase phase;
+    public bool Venting => phase == Phase.Erupting;
+    public bool BuildingPressure => phase == Phase.Warning;
     private float elapsed, nextHit;
     private Transform vent;
     private ParticleSystem steam, jet;
@@ -16,6 +18,7 @@ public class GeyserDamageZone : MonoBehaviour
     private float nextBurst;
     private readonly System.Random random = new();
     private AudioSource rumble, spray;
+    private bool warned;
     private readonly Collider[] hits = new Collider[8];
     private int playerMask;
 
@@ -76,6 +79,7 @@ public class GeyserDamageZone : MonoBehaviour
         {
             if (elapsed < 0) return;
             phase = Phase.Warning;
+            warned = false;
             elapsed = 0;
             nextBurst = 0;
             steam.Play(false);
@@ -86,6 +90,11 @@ public class GeyserDamageZone : MonoBehaviour
             if (elapsed >= nextBurst && Camera.main is Camera view &&
                 (vent.position - view.transform.position).sqrMagnitude < 42*42)
             {
+                if (!warned && (vent.position - view.transform.position).sqrMagnitude <= rumble.maxDistance * rumble.maxDistance)
+                {
+                    SilentSuns.Menu.EquipmentCaption.Warn("Geyser rumbling nearby");
+                    warned = true;
+                }
                 bubbles ??= new SurfacePuffs(vent, "Boiling vent", true);
                 float angle = (float)random.NextDouble() * Mathf.PI * 2;
                 Vector3 offset = new Vector3(Mathf.Sin(angle),0,Mathf.Cos(angle)) * .19f;
@@ -143,8 +152,8 @@ public class GeyserDamageZone : MonoBehaviour
             if (hits[i] is not CapsuleCollider) continue;
             var suit = hits[i].GetComponentInParent<PlayerHealth>();
             if (!suit || Lander.Shelters(suit.transform.position)) continue;
-
-            suit.TakeDamage(numDamageOverTime);
+            suit.SplashLens(1f);
+            ((IDamageable)suit).TakeDamage(numDamageOverTime, "Geyser eruption");
             break;
         }
     }

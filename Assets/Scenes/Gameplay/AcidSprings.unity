@@ -14,10 +14,10 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_Fog: 1
+  m_FogColor: {r: 0.82, g: 0.8, b: 0.66, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.01
+  m_FogDensity: 0.0085
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
@@ -407,11 +407,9 @@ MonoBehaviour:
   spawnableEnemies: []
   randomSpawnPoints: []
   setSpawnEnemies:
-  - {fileID: 11400000, guid: 61248bd191cb0c6428984867fe8f12f0, type: 2}
   - {fileID: 11400000, guid: 77e8a38c22031544cacfedf59fe97cc6, type: 2}
   - {fileID: 11400000, guid: 60e1151ca2cb21643a49a332c8d8d2ec, type: 2}
   setSpawnPoints:
-  - {fileID: 1809372785}
   - {fileID: 1558751258}
   - {fileID: 2104380154}
   enemiesToSpawn: []
@@ -1041,6 +1039,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 148899541}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030001}
   m_SourcePrefab: {fileID: 100100000, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
 --- !u!4 &59567025 stripped
 Transform:
@@ -1121,10 +1122,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &79921428
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -1251,10 +1249,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &91088267
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -2092,10 +2087,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &190468141
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -2384,11 +2376,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f873a779934b56c4082b085c3b943836, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoragePiece
+  specimen: {fileID: 2800000, guid: 7b622ddc76204af9a46c4686c862d597, type: 3}
   shape:
   - {x: 0, y: 0}
   - {x: 0, y: 1}
   - {x: 0, y: 2}
-  correctPosition: {x: 0, y: 0}
+  trayBounds: {serializedVersion: 2, x: 365, y: -35, width: 64, height: 174}
+  sidewaysSlotCenter: {x: 318, y: -15}
+  sidewaysSlotWidth: 155
+  correctPosition: {x: 1, y: 0}
+  correctQuarterTurns: 1
   pieceColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &222529830
 GameObject:
@@ -2992,10 +2989,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &238850993
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -3458,12 +3452,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f873a779934b56c4082b085c3b943836, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoragePiece
+  specimen: {fileID: 2800000, guid: ac79ac31639f4083aadc93388f63c43a, type: 3}
   shape:
   - {x: 0, y: 0}
   - {x: 1, y: 0}
   - {x: 1, y: 1}
   - {x: 2, y: 0}
-  correctPosition: {x: 0, y: 0}
+  trayBounds: {serializedVersion: 2, x: 205, y: -203, width: 224, height: 154}
+  correctPosition: {x: 0, y: 2}
+  correctQuarterTurns: 1
   pieceColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1001 &289774602
 PrefabInstance:
@@ -3902,10 +3899,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &325020274
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -3993,13 +3987,17 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2060438746}
     m_Modifications:
+    - target: {fileID: 4380150897775280601, guid: d8a56d4347354674dbc97b8f7f8337b6, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2939873337499729168, guid: d8a56d4347354674dbc97b8f7f8337b6, type: 3}
       propertyPath: m_LocalPosition.x
       value: 16.72
       objectReference: {fileID: 0}
     - target: {fileID: 2939873337499729168, guid: d8a56d4347354674dbc97b8f7f8337b6, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -5.73
+      value: -6.045
       objectReference: {fileID: 0}
     - target: {fileID: 2939873337499729168, guid: d8a56d4347354674dbc97b8f7f8337b6, type: 3}
       propertyPath: m_LocalPosition.z
@@ -4122,6 +4120,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1659203220}
+    - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030012}
   m_SourcePrefab: {fileID: 100100000, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
 --- !u!4 &330898372 stripped
 Transform:
@@ -4967,13 +4968,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f873a779934b56c4082b085c3b943836, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoragePiece
+  specimen: {fileID: 2800000, guid: 351d6359d58942129571fafe579f5645, type: 3}
   shape:
   - {x: 0, y: 0}
   - {x: 0, y: 1}
   - {x: 0, y: 2}
   - {x: -1, y: 2}
   - {x: -2, y: 2}
-  correctPosition: {x: 0, y: 0}
+  trayBounds: {serializedVersion: 2, x: -363, y: -27, width: 164, height: 164}
+  correctPosition: {x: 3, y: 1}
+  correctQuarterTurns: 0
   pieceColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &435328984
 GameObject:
@@ -5153,6 +5157,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1878014393}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030013}
   m_SourcePrefab: {fileID: 100100000, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
 --- !u!4 &438392364 stripped
 Transform:
@@ -5318,10 +5325,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &444139948
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -5653,6 +5657,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 784e7822adbf5544580cde5e08faafb4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MinigameManager
+  researchStation: {fileID: 919132149155446097, guid: 565f9562ff80d264a987ace27ec003cb, type: 3}
+  scanSeconds: 12
 --- !u!1001 &451765279
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -6450,10 +6456,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &552079015
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -6723,10 +6726,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &567798792
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -6899,20 +6899,20 @@ AudioSource:
   m_GameObject: {fileID: 582417384}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 8198602535400912438, guid: 6ba1912214dcc834da469f647167fc39, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 7f7712da77f56c44292273a47482aca8, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.36
   m_Pitch: 1
   Loop: 1
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 99
-  DopplerLevel: 1
-  MinDistance: 40
-  MaxDistance: 160
+  DopplerLevel: 0
+  MinDistance: 2
+  MaxDistance: 24
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0
@@ -7386,6 +7386,7 @@ GameObject:
   - component: {fileID: 625869872}
   - component: {fileID: 625869871}
   - component: {fileID: 625869870}
+  - component: {fileID: 2098020100}
   m_Layer: 0
   m_Name: lander placeholder
   m_TagString: Untagged
@@ -7439,7 +7440,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: d023ef9dc9d83f748a75e2763a4993f1, type: 2}
+  - {fileID: 2100000, guid: b4a0c219eb4271149a44ba9285153a73, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -7859,9 +7860,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f873a779934b56c4082b085c3b943836, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoragePiece
+  specimen: {fileID: 2800000, guid: 9fbe8c1a320746388c02effc45301703, type: 3}
   shape:
   - {x: 0, y: 0}
-  correctPosition: {x: 0, y: 0}
+  trayBounds: {serializedVersion: 2, x: -435, y: 0, width: 67, height: 67}
+  correctPosition: {x: 0, y: 3}
+  correctQuarterTurns: 0
   pieceColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &653054413
 GameObject:
@@ -8490,11 +8494,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f873a779934b56c4082b085c3b943836, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StoragePiece
+  specimen: {fileID: 2800000, guid: 9d934c0590f6467f9f171366d347e945, type: 3}
   shape:
   - {x: 0, y: 0}
   - {x: 0, y: 1}
   - {x: 1, y: 1}
-  correctPosition: {x: 0, y: 0}
+  trayBounds: {serializedVersion: 2, x: 208, y: 12, width: 132, height: 126}
+  correctPosition: {x: 1, y: 2}
+  correctQuarterTurns: 1
   pieceColor: {r: 1, g: 1, b: 1, a: 1}
 --- !u!1 &691975836
 GameObject:
@@ -8882,10 +8889,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &705887323
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -9987,20 +9991,20 @@ AudioSource:
   m_GameObject: {fileID: 812151564}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 8198602535400912438, guid: 6ba1912214dcc834da469f647167fc39, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: f52581a6dd85c2842a4d1465104ca656, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.32
   m_Pitch: 1
   Loop: 0
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 128
-  DopplerLevel: 1
-  MinDistance: 30
-  MaxDistance: 100
+  DopplerLevel: 0
+  MinDistance: 2
+  MaxDistance: 20
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0
@@ -10035,7 +10039,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 1
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -10185,6 +10189,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 814837357}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030005}
   m_SourcePrefab: {fileID: 100100000, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
 --- !u!4 &814837356 stripped
 Transform:
@@ -10712,10 +10719,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &871188751
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -10936,10 +10940,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &876317406
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -11066,10 +11067,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &906081222
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -11420,10 +11418,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &927085993
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -11663,10 +11658,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &944138803
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -11871,10 +11863,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &952138482
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -11980,8 +11969,8 @@ Transform:
   m_GameObject: {fileID: 956455520}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 15.709999, y: -5.2, z: 109.97002}
-  m_LocalScale: {x: 5, y: 1, z: 5}
+  m_LocalPosition: {x: 15.709999, y: -6.45, z: 109.97002}
+  m_LocalScale: {x: 1.5, y: 1, z: 1.5}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 2060438746}
@@ -12054,10 +12043,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &971293223
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -12163,7 +12149,7 @@ AudioListener:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 974535700}
-  m_Enabled: 1
+  m_Enabled: 0
 --- !u!20 &974535702
 Camera:
   m_ObjectHideFlags: 0
@@ -12481,6 +12467,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 990819713}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030006}
   m_SourcePrefab: {fileID: 100100000, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
 --- !u!4 &981770117 stripped
 Transform:
@@ -13255,10 +13244,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1044504779
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -13574,10 +13560,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1059545481
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -13958,10 +13941,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1068602773
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -14641,10 +14621,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1092133700
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -14802,6 +14779,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
       insertIndex: -1
       addedObject: {fileID: 265651230}
+    - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030002}
+    - targetCorrespondingSourceObject: {fileID: 5472297917081117236, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030007}
   m_SourcePrefab: {fileID: 100100000, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
 --- !u!4 &1098731731 stripped
 Transform:
@@ -15621,10 +15604,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1153607619
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -16808,6 +16788,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1343318434}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030008}
   m_SourcePrefab: {fileID: 100100000, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
 --- !u!4 &1283707766 stripped
 Transform:
@@ -17510,6 +17493,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1353207966}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030009}
   m_SourcePrefab: {fileID: 100100000, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
 --- !u!4 &1353207965 stripped
 Transform:
@@ -17549,6 +17535,7 @@ GameObject:
   - component: {fileID: 1355134589}
   - component: {fileID: 1355134588}
   - component: {fileID: 1355134587}
+  - component: {fileID: 2098020101}
   m_Layer: 0
   m_Name: Deposit Zone Visual
   m_TagString: Untagged
@@ -18561,10 +18548,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1426672117
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -18810,10 +18794,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1442648316
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19135,10 +19116,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1469174406
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19379,10 +19357,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1486365192
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19642,7 +19617,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &1516815586
 Transform:
   m_ObjectHideFlags: 0
@@ -19990,10 +19965,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1541963259
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20544,10 +20516,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1574692259
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20807,10 +20776,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1588134312
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21054,20 +21020,20 @@ AudioSource:
   m_GameObject: {fileID: 1607188184}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 8198602535400912438, guid: 6ba1912214dcc834da469f647167fc39, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: 5c6116062b08fda4cad8463410d20f31, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 1
+  m_Volume: 0.32
   m_Pitch: 1
   Loop: 0
   Mute: 0
   Spatialize: 0
   SpatializePostEffects: 0
   Priority: 128
-  DopplerLevel: 1
-  MinDistance: 30
-  MaxDistance: 90
+  DopplerLevel: 0
+  MinDistance: 2
+  MaxDistance: 20
   Pan2D: 0
   rolloffMode: 1
   BypassEffects: 0
@@ -21102,7 +21068,7 @@ AudioSource:
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 1
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -21204,10 +21170,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1613274403
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21385,6 +21348,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
       insertIndex: -1
       addedObject: {fileID: 368265751}
+    - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030003}
   m_SourcePrefab: {fileID: 100100000, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
 --- !u!4 &1631519092 stripped
 Transform:
@@ -21572,6 +21538,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1636507048}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030011}
   m_SourcePrefab: {fileID: 100100000, guid: 3a57e357889d42445b3d2dcf0705eb2b, type: 3}
 --- !u!4 &1636507047 stripped
 Transform:
@@ -22208,10 +22177,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1683600425
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -22421,10 +22387,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1722133835
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -22551,10 +22514,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1728043638
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -22681,10 +22641,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 0}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!65 &1738081095
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -23309,10 +23266,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1814528747
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -23921,10 +23875,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1858154982
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -24183,10 +24134,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1866175107
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -24790,10 +24738,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1900370926
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -25329,8 +25274,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -112.99936, y: -117.000015}
-  m_SizeDelta: {x: 100, y: 100}
+  m_AnchoredPosition: {x: 0, y: -30}
+  m_SizeDelta: {x: 351, y: 351}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1955663840
 MonoBehaviour:
@@ -25347,7 +25292,7 @@ MonoBehaviour:
   gridPanel: {fileID: 0}
   gridWidth: 4
   gridHeight: 4
-  cellSize: 70
+  cellSize: 84
   spacing: 5
   canvas: {fileID: 0}
   pieces:
@@ -25677,6 +25622,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1970284673}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030014}
   m_SourcePrefab: {fileID: 100100000, guid: 98dfc7d305625d44ea7827d3ccd0a3c8, type: 3}
 --- !u!4 &1970284672 stripped
 Transform:
@@ -25865,10 +25813,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &1975774396
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -26159,10 +26104,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &2014002256
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -26336,10 +26278,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 0}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!65 &2021109574
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -26480,10 +26419,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &2031473005
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -27032,7 +26968,6 @@ Transform:
   - {fileID: 660850604}
   - {fileID: 1516815586}
   - {fileID: 1098750911}
-  - {fileID: 600315954}
   - {fileID: 956455521}
   - {fileID: 2015765125}
   m_Father: {fileID: 0}
@@ -27564,10 +27499,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &2083276758
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -27694,10 +27626,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d6dc2e5cf7fc66c40bd2d902a2aba229, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::WaterPoolDamageZone
-  playerHealth: {fileID: 18718041}
-  numDamageOverTime: 0
-  inPool: 0
-  timer: 0
+  numDamageOverTime: 2
 --- !u!64 &2084962798
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -28062,6 +27991,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1397677975}
+    - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030010}
   m_SourcePrefab: {fileID: 100100000, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
 --- !u!4 &2096857894 stripped
 Transform:
@@ -28624,6 +28556,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
       insertIndex: -1
       addedObject: {fileID: 548424387}
+    - targetCorrespondingSourceObject: {fileID: 2006819830785852196, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2098030004}
   m_SourcePrefab: {fileID: 100100000, guid: 6735de9ea97d2274aae565ea0b047453, type: 3}
 --- !u!4 &2134752796 stripped
 Transform:
@@ -28891,6 +28826,214 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 59c9532218da91c4c8838b8c77fe86b1, type: 3}
+--- !u!114 &2098020100
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 625869869}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 0
+--- !u!114 &2098020101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1355134585}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 0
+--- !u!114 &2098030001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 148899540}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 265651226}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 368265747}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 548424383}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 536734068}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 990819712}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 926161912}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1343318433}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 593953136}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030010
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1397677971}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1290762515}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030012
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1659203216}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030013
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1878014392}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
+--- !u!114 &2098030014
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 330264055}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ac049d933be84ba08153cd57c5babc21, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  material: 4
 --- !u!1001 &7836101110547211000
 PrefabInstance:
   m_ObjectHideFlags: 0

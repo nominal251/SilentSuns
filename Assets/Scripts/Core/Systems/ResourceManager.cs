@@ -19,7 +19,7 @@ public class ResourceManager : MonoBehaviour
     public float OxygenCapacity => Mathf.Max(0, startingOxygenSeconds);
     public int ShipParts { get; private set; }
     public float ParanormalEnergy { get; private set; }
-    public enum HullSection { Unlocated, Navigation, Habitation, Cryo, Radiators, Reactor, Structure }
+    public enum HullSection { Unlocated, Navigation, Habitation, Cryo, Radiators, Reactor, Structure, LandingGear }
     private readonly List<HullSection> hullImpacts = new List<HullSection>();
     public bool SectionDamaged(HullSection section) => hullImpacts.Contains(section);
 
@@ -37,6 +37,10 @@ public class ResourceManager : MonoBehaviour
     [Tooltip("Chance of one cabin fuse blowing on a completed trip without a leak.")]
     [SerializeField, Range(0,1)] private float breakerChance = .12f;
     public CabinBreaker Breaker { get; private set; } = new CabinBreaker();
+    public bool ReadPlantArchive { get; private set; }
+    public bool ExaminedSpring { get; private set; }
+    public void FilePlantArchive() => ReadPlantArchive = true;
+    public void FileSpringSample() => ExaminedSpring = true;
 
     public bool TryTransitTrip(float distance, float roll, int circuit)
     {
@@ -54,6 +58,7 @@ public class ResourceManager : MonoBehaviour
 
     public void ResetForNewRun()
     {
+        ReadPlantArchive = ExaminedSpring = false;
         NitrogenCanisters = startingNitrogenCanisters;
         OxygenSeconds = Mathf.Max(0f, startingOxygenSeconds);
         ShipParts = startingShipParts;
@@ -169,18 +174,22 @@ public class ResourceManager : MonoBehaviour
     }
 
     //Call only after the repair minigame is a win
-    public bool TryRepairHullPip() => RepairAt(0);
+    public bool TryRepairHullPip() => RepairAt(hullImpacts.FindIndex(s => s != HullSection.LandingGear));
+
+    // Hydraulic pressure is restored at the hand pump, without consuming a spare part.
+    public bool RestoreLandingGear() => RepairAt(hullImpacts.IndexOf(HullSection.LandingGear), true);
 
     public bool HasRepairParts => ShipParts >= shipPartsPerHullPip;
 
     public bool TryRepairSection(HullSection section) => RepairAt(hullImpacts.IndexOf(section));
 
-    private bool RepairAt(int index)
+    private bool RepairAt(int index, bool hydraulic = false)
     {
-        if (index < 0 || index >= hullImpacts.Count || HullPips >= maxHullPips || !HasRepairParts)
+        if (index < 0 || index >= hullImpacts.Count || HullPips >= maxHullPips ||
+            hydraulic != (hullImpacts[index] == HullSection.LandingGear) || (!hydraulic && !HasRepairParts))
             return false;
 
-        ShipParts -= shipPartsPerHullPip;
+        if (!hydraulic) ShipParts -= shipPartsPerHullPip;
         hullImpacts.RemoveAt(index);
         HullPips = Mathf.Min(maxHullPips, HullPips + 1);
         NotifyResourcesChanged();
