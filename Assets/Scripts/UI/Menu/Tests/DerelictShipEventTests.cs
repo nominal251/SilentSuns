@@ -119,63 +119,67 @@ namespace SilentSuns.Menu.Tests
    right.SendMessage("Interact", camera.gameObject);
    yield return new WaitForSeconds(.6f);
    Assert.That(motor.isPlaying, Is.True);
-   Assert.That(motor.volume, Is.EqualTo(.85f).Within(.01f));
+   Assert.That(motor.volume, Is.EqualTo(.048f).Within(.001f));
    right.SendMessage("StopInteract");
    yield return new WaitForSeconds(.25f);
    Assert.That(motor.isPlaying, Is.False);
    Assert.That(motor.volume, Is.Zero);
   }
 
-  [UnityTest] public IEnumerator VitalsLeaveTheComputerViewAndRespondToShipPressure()
+  private static Canvas ShipVitals()
   {
-   var panel = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None).Single(t => t.name == "Condition display");
-   var hud = panel.GetComponentInParent<Canvas>();
-   Assert.That(hud.renderMode, Is.EqualTo(RenderMode.ScreenSpaceOverlay));
-   Rect viewport = camera.pixelRect;
-   float inset = Mathf.Round(Mathf.Max(.018f, GamePreferences.SafeArea) * Mathf.Min(viewport.height, viewport.width));
-   var corners = new Vector3[4];
-   panel.GetWorldCorners(corners);
-   var bottomLeft = RectTransformUtility.WorldToScreenPoint(null, corners[0]);
-   Vector2 safeCorner = Vector2.Max(viewport.min, Screen.safeArea.min);
-   Assert.That(bottomLeft.x - safeCorner.x, Is.EqualTo(inset).Within(1f));
-   Assert.That(bottomLeft.y - safeCorner.y, Is.EqualTo(inset).Within(1f));
-   var computer = Object.FindFirstObjectByType<MasterComputerDisplay>();
-   var station = computer.GetComponentsInChildren<MonoBehaviour>().First(b => b != null && b.GetType().Name == "MasterComputerStation");
-   Vector3 navPosition = camera.transform.position;
-   camera.transform.position = computer.Screen.bounds.center - computer.Screen.transform.forward;
-   station.GetType().GetMethod("Interact").Invoke(station, new object[]{camera.gameObject});
-   yield return null;
-   yield return null;
-   Assert.That(computer.UI.InUse, Is.True);
-   Assert.That(hud.enabled, Is.False);
-   Assert.That(TerminalToolInput.TryExitOnEscape(), Is.True);
-   yield return null;
-   Assert.That(hud.enabled, Is.False);
-   yield return new WaitForSecondsRealtime(.75f);
-   Assert.That(hud.enabled, Is.True);
-   camera.transform.position = navPosition;
-   var normalScale = panel.localScale;
-   var percent = panel.Find("Percentage").GetComponent<TMPro.TMP_Text>();
-   string initialReading = percent.text;
-   bool reduced = GamePreferences.ReducedMotion;
-   try
+   return Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None)
+       .Single(b => b && b.GetType().Name == "HelmetVitals").GetComponent<Canvas>();
+  }
+
+  [UnityTest] public IEnumerator EmpCoversInstrumentFramesAndRestoresTheDisplays()
+  {
+   var components = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+   var emp = components.First(b => b && b.GetType().Name == "LightsOutEvent");
+   var displays = components.Where(b => b && b.GetType().Name == "ShipInstrumentStation").Select(b => b.GetComponent<Renderer>())
+       .Append(GameObject.Find("WideFieldReadout").GetComponent<Renderer>())
+       .Append(GameObject.Find("SpectrogramScreen").GetComponent<Renderer>()).ToArray();
+   Assert.That(displays.Length, Is.EqualTo(9));
+   var materials = displays.Select(r => r.sharedMaterial).ToArray();
+   float Pattern(Renderer glass)
    {
-    GamePreferences.SetReducedMotion(false);
-    Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform), Is.True);
-    float deadline = Time.time + 12f;
-    while (panel.localScale.y > normalScale.y * .98f && Time.time < deadline) yield return null;
-    Assert.That(panel.localScale.y, Is.LessThan(normalScale.y * .98f));
-    Assert.That(percent.text, Is.EqualTo(initialReading));
-    GamePreferences.SetReducedMotion(true);
-    yield return null;
-    yield return null;
-    Assert.That(panel.localScale, Is.EqualTo(normalScale));
-    DerelictShipEvent.Active.Finish();
-    GamePreferences.SetReducedMotion(false);
-    yield return null;
-    Assert.That(panel.localScale, Is.EqualTo(normalScale));
+    var props = new MaterialPropertyBlock();
+    glass.GetPropertyBlock(props, 0);
+    Assert.That(props.HasFloat("_GlassTile"), Is.True, glass.name);
+    return props.GetFloat("_GlassTile");
    }
-   finally { GamePreferences.SetReducedMotion(reduced); }
+   var glassPatterns = displays.Select(Pattern).ToArray();
+   Assert.That(glassPatterns.Select(Mathf.FloorToInt).Distinct().Count(), Is.EqualTo(displays.Length));
+   emp.SendMessage("StartTimedevent");
+   for (int i = 0; i < displays.Length; i++)
+   {
+    var effect = displays[i].sharedMaterial;
+    Assert.That(effect.shader.name, Is.EqualTo("Silent Suns/Screen EMP"));
+    Assert.That(effect.GetFloat("_LegendRow"), Is.EqualTo(materials[i].GetFloat("_LegendRow")));
+    Assert.That(effect.GetTexture("_LegendAtlas"), Is.SameAs(materials[i].GetTexture("_LegendAtlas")));
+    Assert.That(effect.GetTexture("_GlassWear"), Is.SameAs(materials[i].GetTexture("_GlassWear")));
+    Assert.That(Pattern(displays[i]), Is.EqualTo(glassPatterns[i]));
+   }
+   yield return null;
+   yield return null;
+   Assert.That(ShipVitals().enabled, Is.False);
+   emp.enabled = false;
+   yield return new WaitForSecondsRealtime(.25f);
+   Assert.That(ShipVitals().enabled, Is.False);
+   CollectionAssert.AreEqual(materials, displays.Select(r => r.sharedMaterial).ToArray());
+   CollectionAssert.AreEqual(glassPatterns, displays.Select(Pattern).ToArray());
+  }
+
+  [UnityTest] public IEnumerator VitalsStayHiddenInOrbitDuringShipInterference()
+  {
+   var hud = ShipVitals();
+   Assert.That(hud.enabled, Is.False);
+   Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform), Is.True);
+   yield return new WaitForSeconds(.85f);
+   Assert.That(hud.enabled, Is.False);
+   DerelictShipEvent.Active.Finish();
+   yield return null;
+   Assert.That(hud.enabled, Is.False);
   }
 
   [UnityTest] public IEnumerator NavigationStartsOnceAndRestoresOnInterruption()
@@ -183,6 +187,9 @@ namespace SilentSuns.Menu.Tests
    var cameraData=camera.GetUniversalAdditionalCameraData();
    var originalColor=cameraData.requiresColorOption;
    var originalDepth=cameraData.requiresDepthOption;
+   // The breaker, radiator and exam lights ease into their idle level after loading.
+   // Compare against the settled cabin, just as it appears when the player reaches GO.
+   yield return new WaitForSeconds(.6f);
    var lamps=Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l=>l.gameObject.scene==window.gameObject.scene).ToArray();
    var intensities=lamps.Select(l=>l.intensity).ToArray();
    var animatedLamps=lamps.Where(l=>l.name=="Lamp" && l.transform.parent?.parent?.name=="Panel Indicator").ToArray();
@@ -215,7 +222,7 @@ namespace SilentSuns.Menu.Tests
    encounter.Finish();
    yield return null;
    for(int i=0;i<lamps.Length;i++)
-    if(!animatedLamps.Contains(lamps[i])) Assert.That(lamps[i].intensity,Is.EqualTo(intensities[i]).Within(.001f));
+    if(!animatedLamps.Contains(lamps[i])) Assert.That(lamps[i].intensity,Is.EqualTo(intensities[i]).Within(.001f),lamps[i].name);
    foreach(var lamp in animatedLamps)
     if(lamp.enabled) Assert.That(lamp.intensity,Is.InRange(.29f,.96f));
     else Assert.That(lamp.intensity,Is.Zero);
@@ -226,6 +233,52 @@ namespace SilentSuns.Menu.Tests
    Assert.That(cameraData.requiresDepthOption,Is.EqualTo(originalDepth));
    Assert.That(DerelictShipEvent.TryStartNavigation(nav.transform),Is.False,"Once per run includes interrupted encounters.");
   }
+  [UnityTest] public IEnumerator DerelictRestoresButtonSeamPower()
+  {
+   Assert.That(DerelictShipEvent.TryStartNavigation(camera.transform), Is.True);
+   yield return new WaitForSeconds(2f);
+   var nav = Object.FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None).First(b => b.GetType().Name == "NavScreen");
+   var key = (Component)nav.GetType().GetField("leftButton").GetValue(nav);
+   var keySurface = new MaterialPropertyBlock();
+   key.GetComponent<Renderer>().GetPropertyBlock(keySurface, 0);
+   Assert.That(keySurface.GetColor("_EmissionColor").maxColorComponent, Is.Zero);
+   DerelictShipEvent.Active.Finish();
+   yield return null;
+   key.GetComponent<Renderer>().GetPropertyBlock(keySurface);
+   Assert.That(keySurface.GetColor("_EmissionColor").maxColorComponent, Is.Zero);
+   key.SendMessage("Interact",camera.gameObject);
+   key.GetComponent<Renderer>().GetPropertyBlock(keySurface);
+   Assert.That(keySurface.GetColor("_EmissionColor").maxColorComponent, Is.Positive);
+   key.SendMessage("StopInteract");
+  }
+
+  [UnityTest] public IEnumerator BreakerCutsLocalFansAndLeavesPumpRunning()
+  {
+   var cabin = Object.FindFirstObjectByType<ShipAmbience>();
+   yield return new WaitForSeconds(2);
+   var fan = cabin.transform.Find("Quarters fans").GetComponent<AudioSource>();
+   var pump = cabin.transform.Find("Return pump").GetComponent<AudioSource>();
+   Assert.IsTrue(fan.isPlaying && pump.isPlaying);
+   Assert.Greater(fan.volume,0);
+   Assert.Greater(pump.volume,0);
+   Assert.Greater(Vector3.Distance(fan.transform.position,pump.transform.position),1);
+   var grille = Object.FindFirstObjectByType<BreakerReadout>().GetComponentsInChildren<MeshRenderer>()
+       .First(r => r.name.StartsWith("Vent louver")).sharedMaterial;
+   Assert.AreEqual("Silent Suns/Cabinet fan",grille.shader.name);
+   var breaker = game.Resources.Breaker;
+   Assert.IsTrue(breaker.Trip(1));
+   try
+   {
+    yield return new WaitForSeconds(1);
+    Assert.AreEqual(0,fan.volume);
+    Assert.Greater(pump.volume,0);
+    foreach (var step in new[] { 0, 2, 5, 2, 0 }) Assert.IsTrue(breaker.Use(step));
+    yield return new WaitForSeconds(2.1f);
+    Assert.Greater(fan.volume,0);
+   }
+   finally { game.Resources.ResetForNewRun(); }
+  }
+
   [UnityTest] public IEnumerator CabinAmbienceTracksPowerAndStaysOnTheShip()
   {
    var cabin = Object.FindFirstObjectByType<ShipAmbience>();

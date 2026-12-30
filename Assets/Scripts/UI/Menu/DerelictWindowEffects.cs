@@ -6,6 +6,7 @@ namespace SilentSuns.Menu
     public sealed class DerelictWindowEffects : MonoBehaviour
     {
         private Light spill, bounce;
+        private readonly System.Collections.Generic.List<Light> portLights = new();
         private LineRenderer[] shafts;
         private ParticleSystem dust;
         private Material dustMaterial;
@@ -19,6 +20,19 @@ namespace SilentSuns.Menu
             sideways = Vector3.Cross(Vector3.up, outward);
             spill = MakeLight("External window light", window - outward * 1.2f, 10, true);
             bounce = MakeLight("Scattered window light", window - outward * 4, 9, false);
+            // Each porthole has two nested rims. Give the pair one spill light
+            // on its cabin side so the wave still has an edge to bend in blackout.
+            var apertures = new System.Collections.Generic.List<Vector3> { window };
+            foreach (var rim in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (rim.gameObject.scene != gameObject.scene || !rim.name.StartsWith("HatchWindow")) continue;
+                var box = rim.bounds;
+                if (apertures.Exists(p => (p-box.center).sqrMagnitude < 2.25f)) continue;
+                apertures.Add(box.center);
+                var normal = box.size.x < box.size.z ? Vector3.right : Vector3.forward;
+                if (Vector3.Dot(window-box.center,normal)<0) normal = -normal;
+                portLights.Add(MakeLight("Porthole spill",box.center+normal*1.85f,4.7f,false));
+            }
             shafts = new LineRenderer[3];
             for (int i = 0; i < shafts.Length; i++)
             {
@@ -88,7 +102,7 @@ namespace SilentSuns.Menu
             Strength = Mathf.Max(0,value);
             spill.intensity = Strength * 2.45f;
             bounce.intensity = Strength * .3f;
-            spill.transform.position = aperture - outward * 1.2f + sideways * departure * 1.25f;
+            spill.transform.position = aperture - outward * 1.2f - outward * departure * 2.1f;
             foreach (var shaft in shafts)
             {
                 shaft.startColor = new Color(.45f,.62f,.7f,.085f * Strength);
@@ -100,8 +114,8 @@ namespace SilentSuns.Menu
             var force = dust.forceOverLifetime;
             force.enabled = departure > 0;
             force.space = ParticleSystemSimulationSpace.World;
-            force.x = outward.x * departure * 1.5f;
-            force.z = outward.z * departure * 1.5f;
+            force.x = -outward.x * departure * 1.5f;
+            force.z = -outward.z * departure * 1.5f;
         }
         public void SetResonance(float red, float age, float threat)
         {
@@ -113,6 +127,11 @@ namespace SilentSuns.Menu
             bounce.color = tint;
             spill.intensity *= .72f + red * 1.2f;
             bounce.intensity *= .7f + red * .65f;
+            foreach (var lamp in portLights)
+            {
+                lamp.color = tint;
+                lamp.intensity = spill.intensity * .77f;
+            }
             var velocity = dust.velocityOverLifetime;
             velocity.x = .02f + (GamePreferences.ReducedMotion ? 0 : red * .22f);
             velocity.y = .035f + (GamePreferences.ReducedMotion ? 0 : red * .1f);

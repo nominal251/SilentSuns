@@ -14,10 +14,10 @@ OcclusionCullingSettings:
 RenderSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 10
-  m_Fog: 0
-  m_FogColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  m_Fog: 1
+  m_FogColor: {r: 0.68, g: 0.77, b: 0.83, a: 1}
   m_FogMode: 3
-  m_FogDensity: 0.01
+  m_FogDensity: 0.006
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
   m_AmbientSkyColor: {r: 0.212, g: 0.227, b: 0.259, a: 1}
@@ -20994,6 +20994,8 @@ GameObject:
   - component: {fileID: 1346540075}
   - component: {fileID: 1346540074}
   - component: {fileID: 1346540073}
+  - component: {fileID: 991671305}
+  - component: {fileID: 1346540077}
   m_Layer: 0
   m_Name: Plane
   m_TagString: Untagged
@@ -21001,6 +21003,43 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &1346540077
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1346540072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f63becb11d04c29a2faa2d46a10954e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::WeatherIntensityDriver
+  landingPoint: {fileID: 1346540076}
+  clearRadius: 15
+  fullWeatherRadius: 95
+  outerDensity: 0.023
+  weatherRig: {fileID: 383449079}
+  driftingIce: {fileID: 945944549}
+  groundMist: {fileID: 1874021101}
+--- !u!114 &991671305
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1346540072}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8f490d856b17a4f41ab1a2277d72b0f8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::BitingWinds
+  heaterPrefab: {fileID: 3696994134045218494, guid: 2eea8b8c8d84b694dab47c9a286f8224, type: 3}
+  heaterOffset: {x: 9, y: 0, z: -7}
+  windAngle: 0
+  maxCoverDistance: 25
+  tickInterval: 5
+  stacksPerTick: 1
 --- !u!64 &1346540073
 MeshCollider:
   m_ObjectHideFlags: 0

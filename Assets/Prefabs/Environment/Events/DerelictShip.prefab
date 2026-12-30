@@ -42,15 +42,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7b515cd04f0264c4990d12cbcb12958a, type: 3}
-  m_Name:
+  m_Name: 
   m_EditorClassIdentifier: SilentSuns.Menu::SilentSuns.Menu.DerelictShipEvent
   holdDuration: 33.5
   departureDuration: 0.65
   distance: 12
-  cubeSize: 1.6
+  hullModel: {fileID: 919132149155446097, guid: 8fad80e148614ea59956f46771a6e093, type: 3}
+  windowCoverage: 0.6
   verticalOffset: 0
   hullMaterial: {fileID: 2100000, guid: 50b94c710e22c3c42bcd0c636d40517d, type: 2}
-  trailMaterial: {fileID: 2100000, guid: 569c0867b877f554e95271e46fc93912, type: 2}
+  apparitionChance: 0.2
   hazeMaterial: {fileID: 2100000, guid: c73472f8212624d4c8b89e199d59343f, type: 2}
   rippleMaterial: {fileID: 2100000, guid: 2601b39099027eb448177f59873c65f8, type: 2}
   interferenceMaterial: {fileID: 2100000, guid: 16ead86cbe756a94bbbde5deba33fabf, type: 2}
@@ -60,5 +61,5 @@ MonoBehaviour:
   arrivalSound: {fileID: 8300000, guid: ae159bc53a315c1428fd1199c170a7a2, type: 3}
   departureSound: {fileID: 8300000, guid: 3de191e09961fd14eab4af21dd496fed, type: 3}
   alienRoar: {fileID: 8300000, guid: c9f9b2c2a7cd98b4fb9aeeb83136c2e0, type: 3}
-  volume: 0.22
   hullRumble: {fileID: 8300000, guid: e3b7643c945e47a688a232eb29826ee7, type: 3}
+  volume: 0.22

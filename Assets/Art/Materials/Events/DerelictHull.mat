@@ -22,10 +22,22 @@ Material:
   m_LockedProperties:
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _HullMap:
+        m_Texture: {fileID: 2800000, guid: 43d3781e453c465f88e0d45ec097eb42, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _LightMap:
+        m_Texture: {fileID: 2800000, guid: 261cfd82517a4a93a70db0dce6b296c6, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoughnessMap:
+        m_Texture: {fileID: 2800000, guid: 2fd9b18fb6c848a997afd9e4f76d4910, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats: []
     m_Colors:
-    - _Color: {r: 0.13999996, g: 0.16999996, b: 0.18999997, a: 1}
+    - _Color: {r: 0.78, g: 0.87, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

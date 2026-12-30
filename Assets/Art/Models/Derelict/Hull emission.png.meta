@@ -1,0 +1,9 @@
+fileFormatVersion: 2
+guid: 261cfd82517a4a93a70db0dce6b296c6
+TextureImporter:
+  serializedVersion: 13
+  mipmaps:
+    enableMipMap: 1
+    sRGBTexture: 1
+  textureSettings:
+    aniso: 4

@@ -31,9 +31,12 @@ namespace SilentSuns.Menu.Tests
                 yield return SceneManager.LoadSceneAsync(TerminalShipIntro.ShipScene);
                 yield return null;
                 GameplayType("SceneSwap").GetMethod("GoToSurface").Invoke(null, new object[] { scene });
-                float deadline = Time.realtimeSinceStartup + 10;
-                while ((bool)GameplayType("SceneSwap").GetProperty("IsBusy").GetValue(null) && Time.realtimeSinceStartup < deadline)
+                // A cold editor import can take longer than ten seconds.
+                var busy = GameplayType("SceneSwap").GetProperty("IsBusy");
+                float deadline = Time.realtimeSinceStartup + 60f;
+                while ((bool)busy.GetValue(null) && Time.realtimeSinceStartup < deadline)
                     yield return null;
+                Assert.IsFalse((bool)busy.GetValue(null), "Surface loading did not finish within 60 seconds");
                 Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(scene));
                 var player = SurfacePlayer();
                 HoldPlayer(player);

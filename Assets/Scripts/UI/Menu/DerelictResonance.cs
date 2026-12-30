@@ -18,8 +18,13 @@ namespace SilentSuns.Menu
         public float WaveAge => redAge;
         public void BeginRoar()
         { previousAge=redAge; redAge=0; if(peaks.Count>0 && peaks[0]<SamplesPerSecond*.5f) nextPeak=1; }
-        public void BeginDeparture(Vector3 position,Vector3 direction)
-        { departureAge=0; ripple.BeginDeparture(position,direction); }
+        public void BeginDeparture(Vector3 direction,float launchTime,float clearance)
+        { departureAge=0; ripple.BeginDeparture(direction,launchTime,clearance); }
+        public void SetTransit(float inside,Vector4 band,float age,float passTime,bool apparition)
+        {
+            handoff = 1 - Mathf.SmoothStep(0,1,inside/3.8f);
+            ripple.SetTransit(inside,band,age,passTime,apparition);
+        }
         public float ScreenResponse(Bounds bounds,float audible)
         { return ripple.ScreenResponse(bounds,redAge,previousAge,departureAge,audible); }
         public float VisorResponse(Vector2 viewport)
@@ -27,6 +32,8 @@ namespace SilentSuns.Menu
         private const float SamplesPerSecond = 20;
         public float Strength { get; private set; }
         public float RedPulse { get; private set; }
+        public float Fire { get; private set; }
+        private float flameTime, afterglow, surge, handoff = 1;
         public int PeakCount => peaks.Count;
         public int PeaksPlayed => nextPeak;
         public float ArrivalProgress
@@ -128,6 +135,18 @@ namespace SilentSuns.Menu
             if(departureAge>=0) departureAge+=dt;
             RedPulse=Strength*.52f;
             if(GamePreferences.ReducedMotion) RedPulse*=.55f;
+            // Follow the same pressure peaks as the distortion. Give the fire
+            // a softer release and hold only the last swell until glass contact.
+            bool steady = GamePreferences.SteadyLights || GamePreferences.ReducedMotion;
+            flameTime += dt * (steady ? .2f : 1f);
+            afterglow = Mathf.Lerp(afterglow,Strength,1-Mathf.Exp(-dt*(Strength>afterglow?10:3.5f)));
+            if (peaks.Count>1 && nextPeak==peaks.Count)
+                surge = Mathf.MoveTowards(surge,1,dt*1.22f);
+            float lift = Mathf.SmoothStep(0,1,surge);
+            float launch = departureAge<0 ? 0 : Mathf.SmoothStep(0,1,departureAge/.65f);
+            float flicker = Mathf.Lerp(.27f,.47f,Mathf.Clamp01((nextPeak-1)/3f))*afterglow;
+            Fire = (flicker+lift*(.60f+.45f*afterglow+.35f*launch))*handoff*(steady ? .3f : 1f);
+            ripple.SetFire(Fire, lift, flameTime);
             ripple.SetAudioHistory(audioHistory);
             ripple.Tick(redAge,previousAge,Strength,departureAge);
         }

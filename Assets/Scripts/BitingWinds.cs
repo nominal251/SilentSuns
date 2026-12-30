@@ -1,50 +1,73 @@
 using UnityEngine;
-using static UnityEngine.UI.Image;
+using UnityEngine.SceneManagement;
 
 public class BitingWinds : MonoBehaviour
 {
-    [Header("References")]
     [SerializeField] private GameObject player;
-    private BodyTemp playerTemp;
+    [SerializeField] private AreaHeater heaterPrefab;
+    [SerializeField] private Vector3 heaterOffset = new Vector3(9,0,-7);
+    [SerializeField] private float windAngle;
+    [SerializeField] private float maxCoverDistance = 25f;
+    [SerializeField] private float tickInterval = 5f;
+    [SerializeField] private int stacksPerTick = 1;
+    [SerializeField, Min(1)] private float stormExposureMultiplier = 1.5f;
+    private WeatherIntensityDriver weather;
+    private BodyTemp suit;
+    private PlayerMovement movement;
+    private Vector3 upwind;
+    private float untilTick;
+    private float retryAt;
 
-    [Header("Parameters")]
-    [SerializeField, Tooltip("Wind blows in the direction of the vector, e.g. at angle 0 it will blow towards positive Z.")] private float windAngle = 0f;
-    [SerializeField, Tooltip("The maximum distance an object can be from you for it to protect you from the wind.")] private float maxCoverDistance = 25f;
-    [SerializeField, Tooltip("How often cold stacks are applied.")] private float tickInterval = 5f;
-    [SerializeField, Tooltip("How many cold stacks are applied.")] private int stacksPerTick = 1;
-
-    private Vector3 windVector;
-    private float currentTickCooldown;
-
-    private void Awake()
+    private void Start()
     {
-        playerTemp = player.GetComponent<BodyTemp>();
-
-        float windRadians = windAngle * Mathf.Deg2Rad;
-        windVector = new Vector3(Mathf.Sin(windRadians), 0, Mathf.Cos(windRadians));
+        untilTick=tickInterval;
+        foreach (var root in gameObject.scene.GetRootGameObjects())
+            if ((weather = root.GetComponentInChildren<WeatherIntensityDriver>())) break;
+        upwind=Quaternion.Euler(0,windAngle,0)*Vector3.back;
+        if(heaterPrefab)
+        {
+            var heater=Instantiate(heaterPrefab,transform.position+heaterOffset,Quaternion.identity);
+            SceneManager.MoveGameObjectToScene(heater.gameObject,gameObject.scene);
+            heater.BuildHousing();
+        }
     }
 
     private void FixedUpdate()
     {
-        Vector3 rayOrigin = player.transform.position - windVector;
-
-        Debug.DrawRay(rayOrigin, windVector * maxCoverDistance, Color.green);
-
-        if (Physics.Raycast(rayOrigin, windVector, out RaycastHit hit, maxCoverDistance))
+        if (!suit)
         {
-            if (hit.collider.CompareTag("Player"))
+            if(Time.time < retryAt) return;
+            retryAt=Time.time+.5f;
+            movement=player ? player.GetComponent<PlayerMovement>() : FindFirstObjectByType<PlayerMovement>();
+            if(!movement && !player) return;
+            if (movement && movement.gameObject.scene != gameObject.scene)
             {
-                currentTickCooldown -= Time.deltaTime;
-                if(currentTickCooldown <= 0)
-                {
-                    currentTickCooldown += tickInterval;
-                    playerTemp.changeColdStacks(stacksPerTick);
-                }
+                // The standalone ice showcase camera must yield to the landed player's camera.
+                foreach(var root in gameObject.scene.GetRootGameObjects())
+                foreach(var camera in root.GetComponentsInChildren<Camera>())
+                    if(camera.CompareTag("MainCamera"))
+                    {
+                        camera.enabled=false;
+                        if(camera.TryGetComponent<AudioListener>(out var listener)) listener.enabled=false;
+                    }
             }
-            else
-            {
-                currentTickCooldown = tickInterval;
-            }
+            var owner=player ? player : movement.gameObject;
+            if(!owner.TryGetComponent(out suit)) suit=owner.AddComponent<BodyTemp>();
         }
+        if ((movement && !movement.IsOnFoot) || gameObject.scene != SceneManager.GetActiveScene())
+        {
+            suit.LeaveWeather(); untilTick=tickInterval; return;
+        }
+        if(SilentSuns.Menu.TerminalPause.BlocksGameplayInput) return;
+        // Cast toward the wind source from inside the suit. Unity ignores the enclosing collider.
+        var origin=suit.transform.position+Vector3.up*.35f;
+        bool cover=Physics.Raycast(origin,upwind,out var hit,maxCoverDistance,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+            && !hit.transform.IsChildOf(suit.transform);
+        suit.SetExposure(!cover);
+        if(cover || suit.IsWarming) { untilTick=tickInterval; return; }
+        float rate = weather && weather.isActiveAndEnabled ? Mathf.Lerp(1,stormExposureMultiplier,weather.Intensity) : 1;
+        untilTick-=Time.fixedDeltaTime*rate;
+        if(untilTick<=0) { untilTick=Mathf.Max(.1f,tickInterval); suit.changeColdStacks(stacksPerTick); }
     }
+    private void OnDisable() { if(suit) suit.LeaveWeather(); }
 }

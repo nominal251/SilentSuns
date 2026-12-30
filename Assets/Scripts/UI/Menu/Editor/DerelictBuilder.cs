@@ -14,8 +14,6 @@ namespace SilentSuns.Menu.Editor
    AssetDatabase.Refresh();
    var hull=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Events/DerelictHull.mat");
    if(hull==null) { hull=new Material(Shader.Find("Silent Suns/Derelict Hull")); AssetDatabase.CreateAsset(hull,"Assets/Art/Materials/Events/DerelictHull.mat"); }
-   var trail=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Events/DerelictTrail.mat");
-   if(trail==null) { trail=new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")); trail.SetFloat("_Surface",1); trail.SetFloat("_SrcBlend",5); trail.SetFloat("_DstBlend",10); trail.SetFloat("_ZWrite",0); trail.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); trail.renderQueue=3000; AssetDatabase.CreateAsset(trail,"Assets/Art/Materials/Events/DerelictTrail.mat"); }
    var haze=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Events/DerelictHaze.mat");
    if(haze==null) { haze=new Material(Shader.Find("Silent Suns/Window Haze")); AssetDatabase.CreateAsset(haze,"Assets/Art/Materials/Events/DerelictHaze.mat"); }
    var ripple=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Events/DerelictRipple.mat");
@@ -25,8 +23,12 @@ namespace SilentSuns.Menu.Editor
    var go=new GameObject("Derelict ship event");
    var sequence=go.AddComponent<DerelictShipEvent>();
    var so=new SerializedObject(sequence);
+   hull.SetTexture("_HullMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Derelict/Hull base color.png"));
+   hull.SetTexture("_LightMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Derelict/Hull emission.png"));
+   hull.SetTexture("_RoughnessMap", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/Models/Derelict/Hull roughness.png"));
+   EditorUtility.SetDirty(hull);
+   so.FindProperty("hullModel").objectReferenceValue=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Models/Derelict/DerelictShip.fbx");
    so.FindProperty("hullMaterial").objectReferenceValue=hull;
-   so.FindProperty("trailMaterial").objectReferenceValue=trail;
    so.FindProperty("rippleMaterial").objectReferenceValue=ripple;
    so.FindProperty("interferenceMaterial").objectReferenceValue=emp;
    so.FindProperty("hazeMaterial").objectReferenceValue=haze;
