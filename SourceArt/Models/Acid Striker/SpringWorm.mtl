@@ -1,0 +1,8 @@
+newmtl WormSkin
+Kd 1 1 1
+map_Kd WormSkin.png
+
+newmtl SpringWater
+Kd 0.09 0.53 0.45
+Ks 0.75 0.9 0.82
+Ns 85
