@@ -182,6 +182,8 @@ public class InteractOrigin : MonoBehaviour
                     _ => hit.collider.bounds.center
                 };
                 float range = item is SurveyLocker ? .84f : item is Button ? .64f : .70f;
+                // Leave room for the suit beside the ramp, still within glove reach.
+                if (item is Button && pilot && pilot.ReadingLander) range = .94f;
                 if (use) queuedCollect = collect;
                 use = approach.Ready(pilot,cam.transform,item,contact,range,use);
                 collect = use && queuedCollect;

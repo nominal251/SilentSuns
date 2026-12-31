@@ -298,6 +298,14 @@ public class PlayerMovement : MonoBehaviour
         jumpPressedTime = -10f;
     }
 
+    internal bool HasFootingAhead(Vector3 ahead)
+    {
+        // The rigidbody origin sits above the capsule centre on the survey suit.
+        var bounds = bodyCollider.bounds;
+        return Physics.Raycast(bounds.center + ahead, Vector3.down, bounds.extents.y + .36f,
+            groundMask, QueryTriggerInteraction.Ignore);
+    }
+
     internal bool TryGetGround(out RaycastHit hit)
     {
         Bounds bounds = bodyCollider.bounds;

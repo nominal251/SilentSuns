@@ -281,13 +281,15 @@ internal sealed class ControlApproach
         speed = Mathf.MoveTowards(speed,limit,8f*dt);
         float travel = Mathf.Clamp(remaining,0,speed*dt);
         var direction = delta.normalized;
-        if (body.SweepTest(direction,out var hit,travel+.025f,QueryTriggerInteraction.Ignore))
+        // The capsule can brush the terrain on a slight rise toward the dock.
+        // Keep normal rigidbody collisions active and stop for actual barriers.
+        if (body.SweepTest(direction,out var hit,travel+.025f,QueryTriggerInteraction.Ignore) &&
+            !(pilot.IsOnFoot && hit.normal.y >= .72f))
         {
             travel = Mathf.Min(travel,Mathf.Max(0,hit.distance-.025f));
             if (travel < .0005f && remaining > .016f) blocked = true;
         }
-        if (pilot.IsOnFoot && !Physics.Raycast(body.position + direction*(travel+.52f),Vector3.down,
-            1.36f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        if (pilot.IsOnFoot && !pilot.HasFootingAhead(direction * (travel + .52f)))
         {
             Stop();
             return;
