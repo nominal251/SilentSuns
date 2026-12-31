@@ -7,6 +7,7 @@ using UnityEngine.UI;
 public sealed class LanderFeedback : MonoBehaviour
 {
     private AudioSource struts, power;
+    private AudioClip ascent, descent;
     private Image shutter;
     private Camera rendering;
     private Quaternion savedRotation;
@@ -17,6 +18,7 @@ public sealed class LanderFeedback : MonoBehaviour
     private void Awake()
     {
         struts = SurfaceSound.Add(gameObject,"Struts");
+        ascent = struts.clip;
         power = SurfaceSound.Add(gameObject,"Ignition");
         power.volume = .36f;
         var canvas = new GameObject("Lander blackout",typeof(Canvas)).GetComponent<Canvas>();
@@ -51,8 +53,18 @@ public sealed class LanderFeedback : MonoBehaviour
         started = Time.time;
         stage = ascending ? Stage.Launch : Stage.Descent;
         duration = Mathf.Max(.01f,seconds);
-        power.pitch = ascending ? .68f : .85f;
-        power.Play();
+        if (!ascending && !descent)
+        {
+            var cabin = FindFirstObjectByType<ShipAmbience>();
+            if (cabin) descent = cabin.DriveLoop;
+        }
+        struts.Stop();
+        struts.clip = ascending || !descent ? ascent : descent;
+        if (ascending)
+        {
+            power.pitch = .68f;
+            power.Play();
+        }
     }
 
     public void Arrive(bool orbit)
@@ -60,8 +72,12 @@ public sealed class LanderFeedback : MonoBehaviour
         if (stage == Stage.Parked) return;
         stage = orbit ? Stage.Docked : Stage.Touchdown;
         started = Time.time;
-        power.pitch = orbit ? .9f : 1.1f;
-        power.Play();
+        // The lander plays its own ground impact. Only relight the jets in orbit.
+        if (orbit)
+        {
+            power.pitch = .9f;
+            power.Play();
+        }
         Shade(orbit ? 1 : 0);
     }
 
@@ -90,7 +106,10 @@ public sealed class LanderFeedback : MonoBehaviour
             float ramp = Mathf.SmoothStep(0,1,progress);
             vibration = (.17f + .83f * ramp) * Mathf.Clamp01(t * 3);
             impact = 0;
-            SurfaceSound.Loop(struts,.42f * vibration,.77f + .5f * ramp);
+            if (stage == Stage.Descent)
+                SurfaceSound.Loop(struts, (descent ? .32f : .09f) * vibration, .74f + .31f * ramp);
+            else
+                SurfaceSound.Loop(struts,.42f * vibration,.77f + .5f * ramp);
             if (stage == Stage.Launch)
                 Shade(Mathf.SmoothStep(0,1,Mathf.InverseLerp(duration-.52f,duration-.05f,t)));
         }
@@ -100,7 +119,10 @@ public sealed class LanderFeedback : MonoBehaviour
             Shade(stage == Stage.Docked ? fade : 0);
             impact = (stage == Stage.Touchdown ? 1f : .48f) * Mathf.Sin(t * 29) * Mathf.Exp(-5 * t);
             vibration = Mathf.Exp(-5 * t);
-            SurfaceSound.Loop(struts,.43f * vibration,.76f);
+            if (stage == Stage.Touchdown)
+                SurfaceSound.Loop(struts,(descent ? .32f : .09f) * vibration, .74f + .31f * vibration);
+            else
+                SurfaceSound.Loop(struts,.43f * vibration,.76f);
             if (t >= .95f) StopFlight();
         }
     }

@@ -124,7 +124,7 @@ namespace SilentSuns.Menu
             if(course.Final)mode.text="LANDING";
             else mode.text=strata[course.Layer];
             clearance.color=(course.Final ? course.LinedUp : !course.Threat) ? Teal : Amber;
-            clearance.text=course.Final ? course.LinedUp ? "HOLD STEADY" : "CENTER SHIP" :
+            clearance.text=course.Final ? course.LinedUp ? "HOLD STEADY" : "ENTER RING" :
                 !course.Started ? "FIND A GAP" : course.Passed ? "CLEAR" : course.Threat ? "OFF COURSE" : "ALIGNED";
             if(hit) { clearance.text="IMPACT"; clearance.color=alarm; }
             if(course.Landed) {

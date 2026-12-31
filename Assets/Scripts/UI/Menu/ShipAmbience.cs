@@ -14,6 +14,7 @@ namespace SilentSuns.Menu
         private const float DriveGain = .13f, FieldGain = .11f, DriftGain = .12f;
         private readonly System.Random random = new System.Random();
         private AudioSource vent, machine, hull, drive, field, drift;
+        public AudioClip DriveLoop => driveIdle;
         private AudioSource[] loops;
         private AudioSource quarters, pump;
         private Transform cabinet, radiator;

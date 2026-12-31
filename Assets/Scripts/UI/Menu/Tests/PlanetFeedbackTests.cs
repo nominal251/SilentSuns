@@ -311,6 +311,38 @@ namespace SilentSuns.Menu.Tests
         }
 
         [Test]
+        public void ConsecutiveGapsRequireNewSteering()
+        {
+            for(int seed=0;seed<256;seed++)
+            {
+                var course=new LandingCourse(13,0,seed);
+                var openings=(Vector4[])ReadMember(course,"Openings");
+                var rim=(Vector2[])ReadMember(course,"rim");
+                int samples=rim.Length/openings.Length;
+                float Radius(int index)
+                {
+                    float radius=0;
+                    for(int j=0;j<samples;j++)
+                    {
+                        var vertex=rim[index*samples+j];
+                        radius=Mathf.Max(radius,Vector2.Distance(vertex,(Vector2)openings[index]));
+                    }
+                    return radius;
+                }
+                for(int i=0;i<openings.Length;i++)
+                {
+                    int next=i==LandingCourse.Levels ? 1 : i+1;
+                    float radius=Radius(i);
+                    var centre=(Vector2)openings[i];
+                    Assert.Less(centre.magnitude+radius,1f);
+                    Assert.Greater(centre.magnitude,radius);
+                    if(i!=LandingCourse.Levels-1)
+                        Assert.Greater(Vector2.Distance(centre,(Vector2)openings[next]),radius+Radius(next));
+                }
+            }
+        }
+
+        [Test]
         public void DescentFitsTheScopeAtDifferentFrameRates()
         {
             foreach (int rate in new[]{15,30,60,120})
@@ -355,13 +387,16 @@ namespace SilentSuns.Menu.Tests
         }
 
         [Test]
-        public void DescentOnlyHitsAtCrossingAndChecksWingtips()
+        public void DescentUsesCentreAtCrossing()
         {
             var run=new LandingCourse(13,0);
             var edges=(Vector2[])ReadMember(run,"rim");
             var vertex=edges[0];
             var toward=(run.Target-vertex).normalized;
-            Assert.IsFalse(run.Fits(vertex+toward*(LandingCourse.ShipRadius-.01f)),"Wing clips the rim");
+            Assert.IsTrue(run.Fits(vertex+toward*.01f),"The centre is just inside the opening");
+            Assert.IsFalse(run.Fits(vertex-toward*.01f),"The centre is outside the opening");
+            var other = edges[edges.Length-128];
+            Assert.IsTrue(run.Fits(Vector2.Lerp(other,-run.Target,.04f)));
             Assert.IsTrue(run.Fits(run.Target),"Both wings clear");
             run.Step(Vector2.right,.01f);
             while(!run.Passed)
@@ -475,6 +510,91 @@ namespace SilentSuns.Menu.Tests
             Assert.AreEqual(0,ship.ShipParts);
             Assert.AreEqual(hull-1,ship.HullPips);
             Assert.IsTrue(ship.SectionDamaged(ResourceManager.HullSection.Reactor));
+        }
+
+        [UnityTest]
+        public IEnumerator WalkLanderRampsWithoutJumping()
+        {
+            yield return LoadSurface("AcidSprings");
+            var player = SurfacePlayer();
+            var body = player.GetComponent<Rigidbody>();
+            var capsule = (CapsuleCollider)ReadMember(player, "playerCollider");
+            IEnumerator Walk(Vector3 start, float yaw, float distance, string route)
+            {
+                TestField(player, "yRotation", yaw);
+                TestField(player, "cameraXRotation", 5f);
+                body.isKinematic = true;
+                body.rotation = player.transform.rotation = Quaternion.Euler(0, yaw, 0);
+                start.y += body.position.y - capsule.bounds.min.y + .03f;
+                body.position = player.transform.position = start;
+                Physics.SyncTransforms();
+                body.isKinematic = false;
+                body.detectCollisions = true;
+                body.linearVelocity = Vector3.zero;
+                yield return new WaitForSeconds(.28f);
+                var origin = body.position;
+                var forward = Quaternion.Euler(0, yaw, 0) * Vector3.forward;
+                float deadline = Time.time + distance * .65f + 1.15f;
+                float travel = 0;
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+                while (Time.time < deadline && travel < distance)
+                {
+                    yield return new WaitForFixedUpdate();
+                    travel = Vector3.Dot(body.position - origin, forward);
+                }
+                InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+                yield return new WaitForSeconds(.2f);
+                Assert.GreaterOrEqual(travel, distance, route);
+            }
+
+            // Walk with gravity enabled, from each end of the deployed paths.
+            yield return Walk(new Vector3(0, -1.26f, -22.96f), 0, 10.95f, "Console to hall");
+            yield return Walk(new Vector3(0, -.67f, -20.55f), 90, 9.7f, "Exit");
+            yield return Walk(new Vector3(9.35f, -2.34f, -20.55f), -90, 9.1f, "Reboard");
+            yield return Walk(new Vector3(0, -1.1f, -11.55f), 180, 11.12f, "Hall to console");
+            yield return Walk(new Vector3(0, -1.1f, -12.3f), -90, 4.1f, "Quarters");
+        }
+
+        [UnityTest]
+        public IEnumerator LaunchButtonReachableWithoutJumping() =>
+            LaunchFrom(Vector3.left * 1.45f);
+
+        [UnityTest]
+        public IEnumerator LaunchButtonReachableFromRampSide() =>
+            LaunchFrom(new Vector3(-.46f, 0, .84f));
+
+        private IEnumerator LaunchFrom(Vector3 offset)
+        {
+            yield return LoadSurface("AcidSprings");
+            var player = SurfacePlayer();
+            var body = player.GetComponent<Rigidbody>();
+            var capsule = (CapsuleCollider)ReadMember(player, "playerCollider");
+            var lander = (Component)Object.FindAnyObjectByType(GameplayType("Lander"));
+            var button = (Component)ReadMember(lander, "landerButton");
+            var start = button.transform.position + offset;
+            Assert.IsTrue(Physics.Raycast(start, Vector3.down, out var floor, 3, ~0, QueryTriggerInteraction.Ignore));
+            start.y = floor.point.y + player.transform.position.y - capsule.bounds.min.y + .02f;
+            body.position = player.transform.position = start;
+            body.detectCollisions = true;
+            body.isKinematic = false;
+            TestField(player, "yRotation", 90f);
+            Physics.SyncTransforms();
+            yield return new WaitForSeconds(1);
+            TestField(lander, "objectivesComplete", true);
+            var aim = button.transform.position - Camera.main.transform.position;
+            TestField(player, "yRotation", Quaternion.LookRotation(aim).eulerAngles.y);
+            TestField(player, "cameraXRotation", Mathf.DeltaAngle(0, Quaternion.LookRotation(aim).eulerAngles.x));
+            yield return null;
+            yield return null;
+            yield return Press(Key.F);
+            yield return new WaitForSeconds(1.6f);
+            Assert.IsTrue((bool)ReadMember(lander, "launching"),
+                $"Button {button.transform.position}, eye {Camera.main.transform.position}, feet {capsule.bounds.min.y}");
+            float deadline = Time.realtimeSinceStartup + 25;
+            var idle = GameplayType("SceneSwap").GetProperty("IsIdle");
+            while (!(bool)idle.GetValue(null) && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue((bool)idle.GetValue(null));
+            Assert.AreEqual(TerminalShipIntro.ShipScene, UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
         }
 
         [UnityTest]

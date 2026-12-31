@@ -55,19 +55,35 @@ namespace SilentSuns.Menu
             seconds = Mathf.Max(1.95f,duration / (Levels+1));
             var random = new System.Random(seed);
             float Range(float a,float b) => Mathf.Lerp(a,b,(float)random.NextDouble());
-            float angle = bearing+Range(0,360);
+            Vector2 previous=Vector2.zero;
             for(int i=0;i<Levels;i++)
             {
-                // Bound each turn so both first routes lead to a reachable next gap.
-                if(i>0) angle+=(random.Next(2)==0 ? -1 : 1)*Range(66,128);
-                float radius=Range(.46f,.54f);
-                float x=radius*Mathf.Cos(angle*Mathf.Deg2Rad);
-                float y=radius*Mathf.Sin(angle*Mathf.Deg2Rad);
-                float width=Range(.334f,.37f)-i*.013f;
-                float height=Range(.378f,.43f)-i*.016f;
-                Openings[i]=new Vector4(x,y,width,height);
-                float tilt=(angle+Range(-29,29))*Mathf.Deg2Rad;
+                // A quarter turn is always reachable, even from the alternate entrance.
+                // Sample across the whole scope first so the route can cut across the
+                // centre, change direction, and vary its distance from the rim.
+                Vector2 centre=Vector2.Perpendicular(previous).normalized*.63f;
+                for(int attempt=0;attempt<32;attempt++)
+                {
+                    float angle=(bearing+Range(0,360))*Mathf.Deg2Rad;
+                    var point=new Vector2(Mathf.Cos(angle),Mathf.Sin(angle))*Range(i<2 ? .52f : .39f,.64f);
+                    if(i>0)
+                    {
+                        // The largest pair of irregular rims spans less than .69.
+                        // No stationary position should fit two consecutive layers.
+                        float travel=Vector2.Distance(previous,point);
+                        if(travel<.70f || travel>1.16f)continue;
+                        if(i==1 && Vector2.Distance(-previous,point)<.70f)continue;
+                        if(i>=2 && Vector2.Distance((Vector2)Openings[i-2],point)<.38f)continue;
+                    }
+                    centre=point;
+                    break;
+                }
+                float width=Range(.217f,.245f)-i*.009f;
+                float height=Range(.24f,.27f)-i*.01f;
+                Openings[i]=new Vector4(centre.x,centre.y,width,height);
+                float tilt=Range(0,Mathf.PI);
                 Axes[i]=new Vector4(Mathf.Cos(tilt),Mathf.Sin(tilt),0,0);
+                previous=centre;
             }
             var first=Openings[0];
             Openings[Levels]=new Vector4(-first.x,-first.y,first.z,first.w);
@@ -104,8 +120,7 @@ namespace SilentSuns.Menu
             {
                 var b=rim[start+i];
                 var ab=b-a;
-                float u=Mathf.Clamp01(Vector2.Dot(p-a,ab)/ab.sqrMagnitude);
-                if((p-(a+u*ab)).sqrMagnitude<ShipRadius*ShipRadius)return false;
+                // The centre pip is the collision point, including for the alternate opening.
                 if((a.y>p.y)!=(b.y>p.y) && p.x<a.x+ab.x*(p.y-a.y)/ab.y)inside=!inside;
                 a=b;
             }

@@ -17,7 +17,13 @@ public class Lander : MonoBehaviour
     public LanderSurface surfaceLander;
 
     [SerializeField] private MeshRenderer[] cabinSections = {};
+    [SerializeField] private GameObject landingWalkways;
+    private GameObject deployedWalkways;
     private static Lander landedCabin;
+
+    internal static bool IsWalkway(Collider surface) =>
+        landedCabin && landedCabin.deployedWalkways && surface &&
+        surface.transform.IsChildOf(landedCabin.deployedWalkways.transform);
 
     public static bool Shelters(Vector3 point)
     {
@@ -30,6 +36,10 @@ public class Lander : MonoBehaviour
 
     private void SetCabinLanded(bool landed)
     {
+        if (landed && landingWalkways && !deployedWalkways)
+            deployedWalkways = Instantiate(landingWalkways, transform, false);
+        if (deployedWalkways) deployedWalkways.SetActive(landed);
+        SurveyLocker.Deploy(landed ? deployedWalkways : null);
         if (landed) landedCabin = this;
         else if (landedCabin == this) landedCabin = null;
         foreach (var section in cabinSections)
@@ -370,7 +380,7 @@ public class Lander : MonoBehaviour
         feedback.Arrive(false);
         ReleaseButton();
         SetCabinLanded(true);
-        PlaySound(touchdownSound);
+        if (touchdownSound) landerAudio.PlayOneShot(touchdownSound, .58f);
         SilentSuns.Menu.EquipmentCaption.Play("Landing struts hit the ground");
         onLanderLand?.Invoke();
 

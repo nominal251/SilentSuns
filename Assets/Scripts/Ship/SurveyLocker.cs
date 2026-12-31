@@ -25,6 +25,37 @@ public sealed class SurveyLocker : MonoBehaviour, Interactable
         _ => new Vector3(.195f, -.005f, -.104f)
     };
 
+    private static Transform rack;
+    private static Pose cabinMount;
+    internal static void Deploy(GameObject walkways)
+    {
+        if (!rack) return;
+        rack.SetPositionAndRotation(cabinMount.position,cabinMount.rotation);
+        if (!walkways) return;
+        // The rail rides the outside edge of the extended ramp. Leave the entire lane clear.
+        foreach (var ramp in walkways.GetComponentsInChildren<Collider>())
+        {
+            if (ramp.name != "Boarding ramp") continue;
+            var center = ramp.bounds.center;
+            rack.SetPositionAndRotation(new Vector3(center.x, ramp.bounds.center.y+1.57f,
+                ramp.bounds.min.z-.06f), Quaternion.Euler(0,180,0));
+            // Bolt the case to the rail at both ends, allowing for the deck slope.
+            var mesh = ramp.GetComponent<MeshFilter>();
+            var finish = ramp.GetComponent<Renderer>();
+            if (mesh && finish && !walkways.transform.Find("Locker support"))
+                foreach (float x in new[] {-.95f,.95f})
+                {
+                    var post = new GameObject("Locker support");
+                    post.transform.SetParent(walkways.transform,false);
+                    float length = 1.59f+x*.256f;
+                    post.transform.position = rack.position + new Vector3(x,-length*.5f,.065f);
+                    post.transform.localScale = new Vector3(.079f,length,.082f);
+                    post.AddComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
+                    post.AddComponent<MeshRenderer>().sharedMaterial = finish.sharedMaterial;
+                }
+            break;
+        }
+    }
     public static bool Prepared(string id) => prepared.Contains(id);
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -40,6 +71,8 @@ public sealed class SurveyLocker : MonoBehaviour, Interactable
         prepared.Clear();
         var wall=Instantiate(Resources.Load<GameObject>("StationKit/Locker"),new Vector3(3.006f,1.26f,-5.53f),Quaternion.Euler(0,90,0));
         SceneManager.MoveGameObjectToScene(wall,scene);
+        rack=wall.transform;
+        cabinMount=new Pose(rack.position,rack.rotation);
         var shared=new Rack();
         var web=Resources.Load<GameObject>("StationKit/DiskStand").transform.Find("Chassis/Sloping tray/Retainer1");
         for(int i=0;i<Tools.Length;i++)
@@ -72,7 +105,7 @@ public sealed class SurveyLocker : MonoBehaviour, Interactable
 
     public void Interact(GameObject source)
     {
-        if(owner.active || TerminalPause.BlocksGameplayInput || !SceneSwap.IsIdle)return;
+        if(owner.active || TerminalPause.BlocksGameplayInput || SceneSwap.IsBusy)return;
         owner.active=this;
         bool take=prepared.Add(name);
         if(!take)prepared.Remove(name);
@@ -138,7 +171,7 @@ public sealed class SurveyLocker : MonoBehaviour, Interactable
             var point=Vector3.Lerp(press,module.localPosition+module.localRotation*SideGrip(name),grip);
             float arc=Mathf.Sin(Mathf.PI*grip);
             point+=new Vector3(.073f,.021f,-.056f)*arc+Vector3.back*(.06f*Mathf.Sin(Mathf.PI*Ramp(0,.24f)));
-            if((eye.position-transform.position).sqrMagnitude<1f && !SceneSwap.OnSurface)
+            if((eye.position-transform.position).sqrMagnitude<1f)
             {
                 owner.hand.Handle(module,Ramp(.34f,.51f),Ramp(.21f,.44f));
                 owner.hand.PoseAt(transform,module,point,grip,Ramp(.353f,.525f),1-Ramp(0,.23f)+arc);

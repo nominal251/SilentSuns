@@ -120,7 +120,7 @@ namespace SilentSuns.Menu
                 if(i>0)
                 {
                     float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.58f,1.04f,z));
-                    var nested=previous+(target-previous).normalized*(previousScale*.105f);
+                    var nested=previous+(target-previous).normalized*(previousScale*.066f);
                     centre=Vector2.Lerp(centre,nested,blend);
                 }
                 projection[i]=new Vector4(centre.x,centre.y,inverse,z);

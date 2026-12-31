@@ -129,7 +129,7 @@ public class PlayerMovement : MonoBehaviour
         if (!endurance) endurance = Resources.Load<SuitEndurance>("SuitEndurance");
         if (!GetComponent<SuitBreathing>()) gameObject.AddComponent<SuitBreathing>();
         if (!GetComponent<SuitFall>()) gameObject.AddComponent<SuitFall>();
-        bodyCollider = GetComponentInChildren<Collider>();
+        bodyCollider = playerCollider ? playerCollider : GetComponentInChildren<Collider>();
         if (!playerBodyRenderer && playerCollider) playerBodyRenderer = playerCollider.GetComponent<Renderer>();
         if (!playerBodyRenderer)
         {
@@ -262,6 +262,14 @@ public class PlayerMovement : MonoBehaviour
         inputDirection.Normalize();
 
         if (thermalSuit) inputDirection *= thermalSuit.MovementScale;
+        // A smooth boarding ramp should support a stationary suit while the operator reaches.
+        if (inputDirection.sqrMagnitude < .001f && rBody.linearVelocity.y < .1f &&
+            TryGetGround(out var support) && support.normal.y >= .72f && support.normal.y < .9999f &&
+            Lander.IsWalkway(support.collider))
+        {
+            Vector3 slide = Vector3.ProjectOnPlane(Physics.gravity, support.normal);
+            rBody.AddForce(-slide, ForceMode.Acceleration);
+        }
         if (inputHandler.sprintInput)
         {
             float bonus = Mathf.Lerp(1f, endurance.remainingSprintBonus, Exhaustion);

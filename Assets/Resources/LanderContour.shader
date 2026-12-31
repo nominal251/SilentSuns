@@ -207,7 +207,12 @@ Shader "SilentSuns/LanderContour"
                 site+=float3(.034,.077,.10)*step(min(grid.x,grid.y),.014);
                 float2 a=abs(pad);
                 float footprint=tex2D(_Footprint,pad*.5+.5).a*_HasFootprint*step(max(a.x,a.y),1);
-                site=lerp(site,float3(.53,.94,1),saturate(footprint*1.45));
+                // Extrude the real footprint by a couple of display pixels.
+                float2 baseUV=pad*.5+.5;
+                float shadeMask=tex2D(_Footprint,baseUV+float2(-.012,.019)).a*_HasFootprint;
+                float deck=tex2D(_Footprint,baseUV+float2(.004,-.008)).a*_HasFootprint;
+                site=lerp(site,float3(.013,.068,.12),shadeMask);
+                site=lerp(site,lerp(float3(.63,.95,1),float3(.22,.62,.77),deck),saturate(footprint*1.45));
                 float rim=length(pad)-_PadRadius;
                 float angle=clockAngle(pad);
                 float brackets=step(.65,frac(angle*4+.825));
@@ -333,6 +338,10 @@ Shader "SilentSuns/LanderContour"
                 if(y>=4 && y<=8-x && y>=6-x)hull=float3(1,.74,.12);
                 if(y>=4 && y<6-x)hull=float3(.08,.18,.32);
                 if(x<=2 && y<=-3)hull=float3(.13,.23,.36);
+                // Bevel the leading edge and mark the actual crossing point.
+                hull*=lerp(1.08,.77,step(0,v.x)*step(2,x));
+                if(y==0 && x<=1 || x==0 && abs(y)<=1) hull=float3(.014,.07,.14);
+                if(x==0 && y==0) hull=cue;
                 c=lerp(c,hull,craft(v));
                 return float4(c,1);
             }
